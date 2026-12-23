@@ -1,0 +1,5 @@
+// panic: integer overflow
+proc main() {
+    let x: u32 = 0;
+    let y = x - 1;
+}

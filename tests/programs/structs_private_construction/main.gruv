@@ -1,0 +1,7 @@
+// error: `Player` has private fields
+import player;
+
+proc main() i32 {
+    let hero = player::Player { level: 1 };
+    return 0;
+}

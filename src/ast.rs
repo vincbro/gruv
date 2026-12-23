@@ -1,0 +1,258 @@
+//! The program as written, before names and types are resolved.
+
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Position {
+    pub(crate) line: u32,
+    pub(crate) col: u32,
+}
+
+impl fmt::Display for Position {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}:{}", self.line, self.col)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UnaryOp {
+    Negate,
+    Not,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BinaryOp {
+    Add,
+    WrappingAdd,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
+}
+
+impl BinaryOp {
+    pub(crate) fn symbol(self) -> &'static str {
+        match self {
+            Self::Add => "+",
+            Self::WrappingAdd => "+%",
+            Self::Subtract => "-",
+            Self::Multiply => "*",
+            Self::Divide => "/",
+            Self::Remainder => "%",
+            Self::Equal => "==",
+            Self::NotEqual => "!=",
+            Self::Less => "<",
+            Self::LessEqual => "<=",
+            Self::Greater => ">",
+            Self::GreaterEqual => ">=",
+            Self::And => "&&",
+            Self::Or => "||",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Expr {
+    pub(crate) kind: ExprKind,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) enum ExprKind {
+    Integer(u64),
+    Float(f64),
+    Bool(bool),
+    /// A string literal, which is a `&c::char` that lives for the whole program.
+    Str(Box<str>),
+    Name(Box<str>),
+    /// `base.field`.
+    Field(Box<Expr>, Box<str>),
+    Call(Callee, Box<[Expr]>),
+    /// `receiver.name(args)`.
+    Method {
+        receiver: Box<Expr>,
+        name: Box<str>,
+        args: Box<[Expr]>,
+    },
+    Struct(StructLiteral),
+    /// `&inner` or `&mut inner`.
+    Borrow {
+        inner: Box<Expr>,
+        mutable: bool,
+    },
+    /// `@inner` or `@mut inner`.
+    Move {
+        inner: Box<Expr>,
+        mutable: bool,
+    },
+    Unary(UnaryOp, Box<Expr>),
+    Binary(BinaryOp, Box<Expr>, Box<Expr>),
+}
+
+/// `Point { x: 1, y: 2 }`, or `player::Player { .. }` from another file.
+#[derive(Debug)]
+pub(crate) struct StructLiteral {
+    pub(crate) module: Option<Box<str>>,
+    pub(crate) name: Box<str>,
+    pub(crate) fields: Box<[FieldInit]>,
+}
+
+#[derive(Debug)]
+pub(crate) struct FieldInit {
+    pub(crate) name: Box<str>,
+    pub(crate) value: Expr,
+    pub(crate) position: Position,
+}
+
+/// The proc a call names: `level_up`, or `player::level_up` with a module.
+#[derive(Debug)]
+pub(crate) struct Callee {
+    pub(crate) module: Option<Box<str>>,
+    pub(crate) name: Box<str>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Stmt {
+    pub(crate) kind: StmtKind,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) enum StmtKind {
+    Let {
+        name: Box<str>,
+        /// `let mut x`: `x` can be assigned a new value.
+        mutable: bool,
+        /// `let x = mut value`: the value can be written to.
+        writable: bool,
+        annotation: Option<TypeName>,
+        value: Expr,
+    },
+    Assign {
+        /// A variable, or a field of one: the parser only lets those through.
+        target: Expr,
+        op: Option<BinaryOp>,
+        value: Expr,
+    },
+    Expr(Expr),
+    If {
+        condition: Expr,
+        then: Box<[Stmt]>,
+        otherwise: Box<[Stmt]>,
+    },
+    While {
+        condition: Expr,
+        step: Option<Box<Stmt>>,
+        body: Box<[Stmt]>,
+    },
+    Break,
+    Continue,
+    Return(Option<Expr>),
+}
+
+/// What is written in front of a type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Modifier {
+    /// Nothing: `u32`.
+    Bare,
+    /// `@T` or `@mut T`.
+    Own { mutable: bool },
+    /// `&T` or `&mut T`.
+    Borrow { mutable: bool },
+}
+
+#[derive(Debug)]
+pub(crate) struct TypeName {
+    pub(crate) modifier: Modifier,
+    /// `*T`: a raw pointer to the type.
+    pub(crate) pointer: bool,
+    /// The file the type is in, as in `player::Player`.
+    pub(crate) module: Option<Box<str>>,
+    pub(crate) name: Box<str>,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) struct Param {
+    pub(crate) name: Box<str>,
+    pub(crate) ty: TypeName,
+}
+
+#[derive(Debug)]
+pub(crate) struct Module {
+    pub(crate) imports: Box<[Import]>,
+    /// The `raw { .. }` items: C text that is copied into the file as it is.
+    pub(crate) raws: Box<[RawText]>,
+    pub(crate) structs: Box<[Struct]>,
+    pub(crate) abilities: Box<[Ability]>,
+    pub(crate) procs: Box<[Proc]>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Struct {
+    pub(crate) visibility: Visibility,
+    /// `open struct`: every field is visible wherever the type is.
+    pub(crate) open: bool,
+    pub(crate) name: Box<str>,
+    pub(crate) fields: Box<[Field]>,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) struct Field {
+    pub(crate) name: Box<str>,
+    pub(crate) ty: TypeName,
+    pub(crate) position: Position,
+}
+
+/// `Stats has Copy;`.
+#[derive(Debug)]
+pub(crate) struct Ability {
+    pub(crate) ty: Box<str>,
+    pub(crate) name: Box<str>,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) struct Import {
+    pub(crate) name: Box<str>,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Visibility {
+    Private,
+    Public,
+}
+
+#[derive(Debug)]
+pub(crate) struct Proc {
+    pub(crate) visibility: Visibility,
+    pub(crate) name: Box<str>,
+    pub(crate) params: Box<[Param]>,
+    pub(crate) returns: Option<TypeName>,
+    pub(crate) body: ProcBody,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug)]
+pub(crate) enum ProcBody {
+    Gruv(Box<[Stmt]>),
+    /// `raw proc`: C text, which the checker does not read.
+    Raw(RawText),
+}
+
+/// C text from a `raw` block or a `raw proc`, and where it starts.
+#[derive(Debug, Clone)]
+pub(crate) struct RawText {
+    pub(crate) text: Box<str>,
+    pub(crate) position: Position,
+}

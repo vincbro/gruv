@@ -1,0 +1,4 @@
+// error: 256 does not fit in `u8`
+proc main() {
+    let x: u8 = 256;
+}

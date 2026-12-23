@@ -1,0 +1,4 @@
+// error: this string never ends
+proc main() {
+    let a = "no;
+}

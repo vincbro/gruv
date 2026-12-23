@@ -1,0 +1,9 @@
+// exit: 8
+raw proc read(n: &i32) i32 {
+    return *n + 4;
+}
+
+proc main() i32 {
+    let n = 4;
+    return read(&n);
+}

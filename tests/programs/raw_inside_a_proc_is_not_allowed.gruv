@@ -1,0 +1,4 @@
+// error: expected an expression
+proc main() {
+    raw { }
+}

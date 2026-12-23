@@ -1,0 +1,12 @@
+// prints: 7 and 8
+raw {
+    #include <stdio.h>
+}
+
+raw proc show(a: i32, b: i32) {
+    printf("%d and %d\n", a, b);
+}
+
+proc main() {
+    show(7, 8);
+}

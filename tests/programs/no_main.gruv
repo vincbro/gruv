@@ -1,0 +1,2 @@
+// error: there is no `main` proc
+proc f() {}

@@ -1,0 +1,10 @@
+// error: a borrow can only be passed straight to a call for now
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    let view = &p;
+    return 0;
+}

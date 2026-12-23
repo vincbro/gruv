@@ -1,0 +1,8 @@
+// exit: 8
+proc main_0() i32 {
+    return 7;
+}
+proc main() i32 {
+    let p_main = 1;
+    return main_0() + p_main;
+}

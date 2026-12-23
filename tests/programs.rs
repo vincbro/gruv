@@ -1,0 +1,130 @@
+//! Compiles every file in `tests/programs/`, and every example in `book.md`, with the real
+//! `gruv` binary.
+//!
+//! A program is a single file, or a folder that starts in its `main.gruv`. The first line
+//! of the file it starts in says what should happen:
+//! `// exit: 5`, `// prints: <the line it writes>`, `// panic: <part of the message>` or
+//! `// error: <part of the message>`.
+//!
+//! An example in the book is a code block fenced as `gruv`, and it starts with the same line.
+//! Blocks fenced any other way are fragments and are not compiled.
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        env, fs,
+        path::{Path, PathBuf},
+        process::{self, Command},
+        thread,
+    };
+
+    fn expectation(path: &Path) -> (String, String) {
+        let source = fs::read_to_string(path).unwrap();
+        let header = source.lines().next().unwrap_or_default();
+        let parsed = header
+            .strip_prefix("// ")
+            .and_then(|header| header.split_once(": "));
+        let (kind, expected) = parsed.unwrap_or(("missing", "an expectation on the first line"));
+        (kind.to_owned(), expected.to_owned())
+    }
+
+    /// Returns what went wrong, or `None` if the program did what its first line says.
+    fn failure(path: &Path) -> Option<String> {
+        let (kind, expected) = expectation(path);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_gruv"));
+        let output = command.arg("run").arg(path).output();
+        let output = match output {
+            Ok(output) => output,
+            Err(err) => return Some(format!("could not start gruv: {err}")),
+        };
+        let code = output.status.code();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let passed = match kind.as_str() {
+            "exit" => code == expected.parse().ok() && stderr.is_empty(),
+            "prints" => code == Some(0) && stdout == format!("{expected}\n") && stderr.is_empty(),
+            "panic" => code == Some(101) && stderr.starts_with(&format!("panic: {expected}")),
+            "error" => code == Some(1) && stderr.contains(&expected),
+            _ => false,
+        };
+        let name = path.display();
+        (!passed).then(|| format!("{name}: wanted {kind} {expected}, got {code:?}\n{stderr}"))
+    }
+
+    fn programs() -> Vec<PathBuf> {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .map(|path| {
+                if path.is_dir() {
+                    path.join("main.gruv")
+                } else {
+                    path
+                }
+            })
+            .collect()
+    }
+
+    // one test and a thread per program: `gruv run` names its temp folder after its process
+    #[test]
+    fn programs_do_what_their_first_line_says() {
+        let programs = programs();
+        assert!(!programs.is_empty(), "the programs folder was found");
+        let failures: Vec<String> = thread::scope(|scope| {
+            let running: Vec<_> = programs
+                .iter()
+                .map(|path| scope.spawn(|| failure(path)))
+                .collect();
+            running
+                .into_iter()
+                .filter_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// The runnable examples of the book, as (line in the book, source).
+    fn book_examples() -> Vec<(usize, String)> {
+        let book = Path::new(env!("CARGO_MANIFEST_DIR")).join("book.md");
+        let text = fs::read_to_string(book).unwrap();
+        let mut examples = Vec::new();
+        let mut current: Option<(usize, String)> = None;
+        for (index, line) in text.lines().enumerate() {
+            match (&mut current, line) {
+                (None, "```gruv") => current = Some((index + 2, String::new())),
+                (Some(_), "```") => examples.extend(current.take()),
+                (Some((_, source)), code) => {
+                    source.push_str(code);
+                    source.push('\n');
+                }
+                (None, _) => {}
+            }
+        }
+        examples
+    }
+
+    #[test]
+    fn book_examples_do_what_their_first_line_says() {
+        let folder = env::temp_dir().join(format!("gruv-book-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let examples = book_examples();
+        assert!(!examples.is_empty(), "the book has examples");
+        let failures: Vec<String> = thread::scope(|scope| {
+            let running: Vec<_> = examples
+                .iter()
+                .map(|(line, source)| {
+                    let path = folder.join(format!("book_line_{line}.gruv"));
+                    fs::write(&path, source).unwrap();
+                    scope.spawn(move || failure(&path))
+                })
+                .collect();
+            running
+                .into_iter()
+                .filter_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+}

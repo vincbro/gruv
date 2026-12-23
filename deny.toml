@@ -1,0 +1,56 @@
+# cargo-deny: `just deps`. Checks the dependency graph for known
+# vulnerabilities, licenses the project can't ship under, duplicate versions,
+# and crates from anywhere but crates.io.
+# Starting point from code-standards: adjust [licenses] to the project's own license.
+
+[graph]
+all-features = true
+
+[advisories]
+# Vulnerable, unmaintained, unsound or yanked crates fail. To accept one, add
+# its RUSTSEC id here with a reason.
+ignore = []
+
+[licenses]
+# Permissive licenses only. Trim or extend to fit the project's license.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+confidence-threshold = 0.8
+# gruv has no license yet and is not published. Remove this once one is chosen.
+private = { ignore = true }
+# The list is policy, not inventory: allowed before any dependency needs it.
+unused-allowed-license = "allow"
+
+[bans]
+# Two versions of one crate in the tree: shown, not failed. We don't control
+# our dependencies' trees, but each one is worth a look.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+# Every dependency is declared once, in [workspace.dependencies], and inherited
+# with `.workspace = true`, so members can't drift onto different versions.
+[bans.workspace-dependencies]
+duplicates = "deny"
+include-path-dependencies = true
+unused = "deny"
+
+# S-ERRORS: library crates return typed thiserror errors. anyhow is for binary
+# crates, where errors stop being handled and start being shown. List the binary
+# crates in `wrappers`, plus any dependency that uses anyhow internally.
+[[bans.deny]]
+crate = "anyhow"
+wrappers = ["gruv"]
+reason = "S-ERRORS: anyhow is only for binary crates"
+
+[sources]
+unknown-git = "deny"
+unknown-registry = "deny"

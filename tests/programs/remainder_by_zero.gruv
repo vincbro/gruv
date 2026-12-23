@@ -1,0 +1,5 @@
+// panic: division by zero
+proc main() i32 {
+    let zero = 0;
+    return 1 % zero;
+}

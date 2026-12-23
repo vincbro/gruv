@@ -1,0 +1,7 @@
+// error: a number can only be borrowed with `&` for now
+proc bump(n: &mut i32) {
+}
+
+proc main() i32 {
+    return 0;
+}

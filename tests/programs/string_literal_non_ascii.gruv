@@ -1,0 +1,12 @@
+// prints: héllo ✓
+raw {
+    #include <stdio.h>
+}
+
+raw proc print(text: &c::char) {
+    puts(text);
+}
+
+proc main() {
+    print("héllo ✓");
+}

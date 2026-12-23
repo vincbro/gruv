@@ -1,0 +1,10 @@
+// error: `Counter` has no method `nope`
+struct Counter {
+    value: @i32,
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    c.nope();
+    return 0;
+}

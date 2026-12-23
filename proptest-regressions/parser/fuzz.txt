@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 90a3781fc7c59eebb7f27722dad0457deaf2160fd3312f3b00790ae236954b76 # shrinks to body = "if p.x == Point { x: 1 }.x { }"

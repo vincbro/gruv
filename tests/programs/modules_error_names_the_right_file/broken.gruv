@@ -1,0 +1,3 @@
+pub proc f() i32 {
+    return nope;
+}

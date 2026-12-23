@@ -1,0 +1,12 @@
+// exit: 8
+proc main() i32 {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5 : (i += 1) {
+        if i == 2 {
+            continue;
+        }
+        sum += i;
+    }
+    return sum.copy();
+}

@@ -1,0 +1,4 @@
+import b;
+pub proc one() i32 {
+    return b::two();
+}

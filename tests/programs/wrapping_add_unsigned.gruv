@@ -1,0 +1,8 @@
+// exit: 4
+proc main() i32 {
+    let x: u8 = 250;
+    if x +% 10 == 4 {
+        return 4;
+    }
+    return 0;
+}

@@ -1,0 +1,17 @@
+// exit: 10
+struct Total {
+    sum: @mut i32,
+}
+
+proc add(total: &mut Total, n: i32) {
+    total.sum += n;
+}
+
+proc main() i32 {
+    let total = mut Total { sum: 0 };
+    let mut i = 1;
+    while i <= 4 : (i += 1) {
+        add(&mut total, i.copy());
+    }
+    return total.sum.copy();
+}

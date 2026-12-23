@@ -1,0 +1,12 @@
+// error: `p` is a borrow, assign to one of its fields instead
+struct Point {
+    x: @i32,
+}
+
+proc reset(p: &mut Point) {
+    p = Point { x: 0 };
+}
+
+proc main() i32 {
+    return 0;
+}

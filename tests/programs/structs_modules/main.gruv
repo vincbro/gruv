@@ -1,0 +1,9 @@
+// exit: 19
+import player;
+
+proc main() i32 {
+    let hero = mut player::new(3, 4);
+    hero.level_up();
+    let moved = player::Position { x: 1, y: 2 };
+    return hero.power() + moved.x + moved.y;
+}

@@ -1,0 +1,11 @@
+// exit: 1
+proc half(x: f64) f64 {
+    return x / 2.0;
+}
+proc main() i32 {
+    let small: f32 = 0.5;
+    if half(3.0) == 1.5 && small < 1.0 {
+        return 1;
+    }
+    return 0;
+}

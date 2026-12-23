@@ -1,0 +1,4 @@
+// exit: 14
+proc main() i32 {
+    return 2 + 3 * 4;
+}

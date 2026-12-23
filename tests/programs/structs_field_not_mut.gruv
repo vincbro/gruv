@@ -1,0 +1,10 @@
+// error: field `x` of `Point` is not `mut`
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = mut Point { x: 1 };
+    p.x = 2;
+    return 0;
+}

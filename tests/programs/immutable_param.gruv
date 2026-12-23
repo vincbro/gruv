@@ -1,0 +1,5 @@
+// error: `x` is not mutable
+proc f(x: i32) {
+    x = 2;
+}
+proc main() {}

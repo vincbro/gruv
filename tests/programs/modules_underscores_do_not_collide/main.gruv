@@ -1,0 +1,6 @@
+// exit: 3
+import a;
+import a_b;
+proc main() i32 {
+    return a::b_c() + a_b::c();
+}

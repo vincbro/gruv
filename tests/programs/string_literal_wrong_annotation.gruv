@@ -1,0 +1,4 @@
+// error: a string literal is a `&c::char`, and this type says otherwise
+proc main() {
+    let a: i32 = "no";
+}

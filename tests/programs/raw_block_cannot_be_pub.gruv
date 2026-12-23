@@ -1,0 +1,4 @@
+// error: expected `proc` after `pub`
+pub raw { }
+
+proc main() { }

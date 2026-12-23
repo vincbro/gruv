@@ -1,0 +1,13 @@
+// error: this takes a borrow, write `&` before the argument
+struct Point {
+    x: @i32,
+}
+
+proc look(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return look(@p);
+}

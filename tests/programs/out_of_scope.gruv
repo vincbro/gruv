@@ -1,0 +1,7 @@
+// error: unknown variable `x`
+proc main() i32 {
+    if true {
+        let x = 1;
+    }
+    return x;
+}

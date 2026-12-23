@@ -1,0 +1,7 @@
+// error: field `level` of `Player` is private to `player`
+import player;
+
+proc main() i32 {
+    let hero = player::new();
+    return hero.level;
+}

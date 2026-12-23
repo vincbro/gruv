@@ -1,0 +1,14 @@
+// exit: 10
+struct Counter {
+    value: @mut i32,
+}
+
+proc bumped(c: @mut Counter) i32 {
+    c.value += 10;
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 0 };
+    return bumped(@mut c);
+}

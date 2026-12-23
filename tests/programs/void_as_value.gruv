@@ -1,0 +1,5 @@
+// error: does not return a value
+proc f() {}
+proc main() {
+    let x = f();
+}

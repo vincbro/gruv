@@ -1,0 +1,17 @@
+// prints: }{ // not a comment
+raw {
+    #include <stdio.h>
+}
+
+raw proc say() {
+    /* a } in a comment */
+    if (1) {
+        puts("}{ // not a comment");   // and a } here
+    }
+    char brace = '}';
+    (void)brace;
+}
+
+proc main() {
+    say();
+}

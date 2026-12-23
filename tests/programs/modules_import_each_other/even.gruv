@@ -1,0 +1,7 @@
+import odd;
+pub proc is_even(n: u32) bool {
+    if n == 0 {
+        return true;
+    }
+    return odd::is_odd(n - 1);
+}

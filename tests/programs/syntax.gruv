@@ -1,0 +1,4 @@
+// error: expected `;`
+proc main() {
+    let x = 1
+}

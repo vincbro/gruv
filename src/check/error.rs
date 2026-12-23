@@ -1,0 +1,209 @@
+use std::result;
+
+use crate::ast::Position;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Error {
+    /// An error in one of the files of the program: an index into the files given to `declare`.
+    #[error("{1}")]
+    InFile(usize, Box<Self>),
+    #[error("1:1: there is no `main` proc")]
+    NoMain,
+    #[error("{0}: `main` takes no parameters and returns `i32` or nothing")]
+    MainSignature(Position),
+    #[error("{0}: there is already a proc called `{1}`")]
+    DuplicateProc(Position, Box<str>),
+    #[error("{0}: `{1}` is already declared in this scope")]
+    DuplicateVariable(Position, Box<str>),
+    #[error("{0}: two parameters are called `{1}`")]
+    DuplicateParam(Position, Box<str>),
+    #[error("{0}: unknown type `{1}`")]
+    UnknownType(Position, Box<str>),
+    #[error("{0}: unknown variable `{1}`")]
+    UnknownVariable(Position, Box<str>),
+    #[error("{0}: unknown proc `{1}`")]
+    UnknownProc(Position, Box<str>),
+    #[error("{0}: `{1}` is not imported, add `import {1};`")]
+    NotImported(Position, Box<str>),
+    #[error("{position}: `{module}::{name}` is private, mark it `pub` to use it from another file")]
+    Private {
+        position: Position,
+        module: Box<str>,
+        name: Box<str>,
+    },
+    #[error("{0}: `{1}` is not mutable, declare it with `let mut`")]
+    NotMutable(Position, Box<str>),
+    #[error("{position}: expected `{expected}`, found `{found}`")]
+    Mismatch {
+        position: Position,
+        expected: String,
+        found: String,
+    },
+    #[error("{position}: `{op}` does not work on `{ty}`")]
+    InvalidOperand {
+        position: Position,
+        op: &'static str,
+        ty: String,
+    },
+    #[error("{position}: {value} does not fit in `{ty}`")]
+    OutOfRange {
+        position: Position,
+        value: i128,
+        ty: String,
+    },
+    #[error("{position}: `{name}` takes {expected} arguments, found {found}")]
+    ArgumentCount {
+        position: Position,
+        name: Box<str>,
+        expected: usize,
+        found: usize,
+    },
+    #[error("{0}: `{1}` does not return a value")]
+    NoValue(Position, Box<str>),
+    #[error("{0}: only a call can be used as a statement")]
+    UnusedExpression(Position),
+    #[error("{0}: `break` and `continue` can only be used in a loop")]
+    OutsideLoop(Position),
+    #[error("{0}: this proc does not return a value")]
+    UnexpectedReturnValue(Position),
+    #[error("{0}: `{1}` can reach its end without returning a value")]
+    MissingReturn(Position, Box<str>),
+    #[error("{0}: struct names start with an uppercase letter, `{1}` does not")]
+    StructName(Position, Box<str>),
+    #[error("{0}: there is already a struct called `{1}`")]
+    DuplicateStruct(Position, Box<str>),
+    #[error("{0}: `{1}` has no fields, a struct needs at least one")]
+    EmptyStruct(Position, Box<str>),
+    #[error("{0}: `{1}` has two fields called `{2}`")]
+    DuplicateField(Position, Box<str>, Box<str>),
+    #[error("{0}: `{1}` contains itself, so it would be infinitely large")]
+    RecursiveStruct(Position, Box<str>),
+    #[error("{0}: a field cannot hold a borrow yet, only an owned value (`@T`)")]
+    StoredBorrow(Position),
+    #[error("{0}: a proc cannot return a borrow yet, return an owned value (`@T`)")]
+    ReturnedBorrow(Position),
+    #[error(
+        "{0}: a number can only be borrowed with `&` for now, writing through the borrow of a number is undecided"
+    )]
+    BorrowedNumber(Position),
+    #[error("{0}: `{1}` is private, mark it `pub` to use it from another file")]
+    PrivateType(Position, Box<str>),
+    #[error("{position}: `pub` `{name}` shows the private type `{ty}`, mark it `pub` too")]
+    PrivateTypeInPublic {
+        position: Position,
+        name: Box<str>,
+        ty: Box<str>,
+    },
+    #[error("{0}: no ability called `{1}`, only `Copy` exists so far")]
+    UnknownAbility(Position, Box<str>),
+    #[error("{0}: `{1}` already has `Copy`")]
+    DuplicateAbility(Position, Box<str>),
+    #[error("{0}: `{1}` cannot have `Copy`, its field `{2}` does not")]
+    NotCopyable(Position, Box<str>, Box<str>),
+    #[error("{0}: `{1}` has no `Copy`, add `{1} has Copy;` after the struct")]
+    NoCopy(Position, Box<str>),
+    #[error("{position}: `{name}` has no field `{field}`")]
+    UnknownField {
+        position: Position,
+        name: Box<str>,
+        field: Box<str>,
+    },
+    #[error("{position}: field `{field}` of `{name}` is private to `{module}`")]
+    PrivateField {
+        position: Position,
+        name: Box<str>,
+        field: Box<str>,
+        module: Box<str>,
+    },
+    #[error("{position}: `{name}` has private fields, make one with a proc from `{module}`")]
+    PrivateConstruction {
+        position: Position,
+        name: Box<str>,
+        module: Box<str>,
+    },
+    #[error("{0}: `{1}` is `{2}`, which has no fields")]
+    NoFields(Position, Box<str>, String),
+    #[error("{0}: this `{1}` is missing the field `{2}`")]
+    MissingField(Position, Box<str>, Box<str>),
+    #[error("{0}: the field `{1}` is set twice")]
+    FieldSetTwice(Position, Box<str>),
+    #[error(
+        "{position}: `{text}` holds a `{ty}`: write `@{text}` to move it, `&{text}` to borrow it or `{text}.copy()` to copy it"
+    )]
+    NeedsMode {
+        position: Position,
+        text: String,
+        ty: String,
+    },
+    #[error("{0}: `@`, `&` and `.copy()` apply to a variable or a field")]
+    NotAPlace(Position),
+    #[error("{0}: a borrow can only be passed straight to a call for now")]
+    BorrowPlacement(Position),
+    #[error("{0}: `{1}` was moved and cannot be used")]
+    UseAfterMove(Position, Box<str>),
+    #[error("{0}: `{1}` is moved in a loop, so the next pass would use it after it moved")]
+    MovedInLoop(Position, Box<str>),
+    #[error("{0}: `{1}` is moved and used in the same call, and the order is not defined")]
+    MovedAndUsed(Position, Box<str>),
+    #[error("{0}: `{1}` is a borrow, so it cannot be moved")]
+    MoveBorrow(Position, Box<str>),
+    #[error("{0}: moving a field out of a struct is not supported yet, use `.copy()`")]
+    MoveField(Position),
+    #[error("{0}: `{1}` is read-only here, so it cannot be written to or borrowed with `&mut`")]
+    NotWritable(Position, String),
+    #[error("{position}: field `{field}` of `{name}` is not `mut`, so it cannot change")]
+    FieldNotMutable {
+        position: Position,
+        name: Box<str>,
+        field: Box<str>,
+    },
+    #[error("{0}: `{1}` is a borrow, assign to one of its fields instead")]
+    AssignBorrow(Position, Box<str>),
+    #[error("{position}: this takes a {wanted}, write `{wanted_text}` before the argument")]
+    NeedsBorrow {
+        position: Position,
+        wanted: &'static str,
+        wanted_text: &'static str,
+    },
+    #[error("{position}: this takes ownership, write `{wanted}` before the argument")]
+    NeedsMove {
+        position: Position,
+        wanted: &'static str,
+    },
+    #[error("{0}: `{1}` takes ownership, write `@` in front of the call, as in `@x.{1}()`")]
+    NeedsConsume(Position, Box<str>),
+    #[error("{0}: `{1}` only borrows, so the call should not start with `@`")]
+    NoConsume(Position, Box<str>),
+    #[error("{0}: `@mut` on a method receiver is not supported yet, call `{1}` as a proc")]
+    ConsumeMut(Position, Box<str>),
+    #[error("{0}: `{1}` has no method `{2}`")]
+    UnknownMethod(Position, String, Box<str>),
+    #[error(
+        "{0}: `c::{1}` has no fixed size, because it depends on the target. Use a fixed-width type such as `c::int32_t` or `c::uint8_t`, and let the C code do the conversion"
+    )]
+    SizedByTarget(Position, Box<str>),
+    #[error("{0}: there is no `c::{1}`")]
+    UnknownCType(Position, Box<str>),
+    #[error("{0}: `c::void` is only used behind a pointer, as `*c::void`")]
+    VoidNeedsPointer(Position),
+    #[error(
+        "{0}: a pointer is `*c::void` or a pointer to another `c::` type for now, as `*c::char`"
+    )]
+    PointerNeedsC(Position),
+    #[error(
+        "{0}: a string literal is a `&c::char`, so it goes straight to a parameter that takes one or into `let`"
+    )]
+    StringNeedsBorrow(Position),
+    #[error("{0}: a string literal is a `&c::char`, and this type says otherwise")]
+    StringType(Position),
+    #[error(
+        "{0}: the C text of a `raw proc` names the parameter `{1}`, which is a C keyword. Rename it"
+    )]
+    CKeywordParam(Position, Box<str>),
+    #[error("{0}: a variable's type is written without `@` or `&`")]
+    LocalModifier(Position),
+    #[error("{0}: `.copy()` takes no arguments")]
+    CopyArguments(Position),
+}
+
+pub(crate) type Result<T> = result::Result<T, Error>;

@@ -1,0 +1,9 @@
+// exit: 6
+import a;
+import b;
+proc value() i32 {
+    return 1;
+}
+proc main() i32 {
+    return value() + a::value() + b::value();
+}

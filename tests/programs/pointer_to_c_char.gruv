@@ -1,0 +1,24 @@
+// prints: owned text
+raw {
+    #include <stdio.h>
+    #include <stdlib.h>
+    #include <string.h>
+}
+
+raw proc make(text: &c::char) *c::char {
+    return strdup(text);
+}
+
+raw proc show(text: *c::char) {
+    puts(text);
+}
+
+raw proc release(text: *c::char) {
+    free(text);
+}
+
+proc main() {
+    let owned = make("owned text");
+    show(owned.copy());
+    release(@owned);
+}

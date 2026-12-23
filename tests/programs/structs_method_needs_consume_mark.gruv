@@ -1,0 +1,13 @@
+// error: `finish` takes ownership, write `@`
+struct Counter {
+    value: @i32,
+}
+
+proc finish(c: @Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return c.finish();
+}

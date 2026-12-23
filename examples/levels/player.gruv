@@ -1,0 +1,3 @@
+pub proc level_up(level: i32) i32 {
+    return level + 1;
+}

@@ -1,0 +1,12 @@
+// error: `pub` `make` shows the private type `Point`
+struct Point {
+    x: @i32,
+}
+
+pub proc make() @Point {
+    return Point { x: 1 };
+}
+
+proc main() i32 {
+    return 0;
+}

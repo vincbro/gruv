@@ -1,0 +1,16 @@
+raw {
+    #include <stdio.h>
+}
+
+raw proc first() {
+    fputs("first", stdout);
+}
+
+raw proc second() {
+    puts(" and second");
+}
+
+pub proc say() {
+    first();
+    second();
+}

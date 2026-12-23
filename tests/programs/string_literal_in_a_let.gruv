@@ -1,0 +1,13 @@
+// prints: kept "quoted" \ and tabbed	here
+raw {
+    #include <stdio.h>
+}
+
+raw proc print(text: &c::char) {
+    puts(text);
+}
+
+proc main() {
+    let a: &c::char = "kept \"quoted\" \\ and tabbed\there";
+    print(a);
+}

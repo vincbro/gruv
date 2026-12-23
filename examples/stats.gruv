@@ -1,0 +1,48 @@
+// Structs, borrows, moves and copies on pure data. Exits with 0 if everything adds up.
+struct Stats {
+    level: @mut i32,
+    strength: @i32,
+}
+Stats has Copy;
+
+struct Player {
+    id: @i32,
+    stats: @mut Stats,
+}
+
+proc new(id: @i32, strength: @i32) @Player {
+    return Player { id: id.copy(), stats: Stats { level: 1, strength: strength.copy() } };
+}
+
+proc level_up(player: &mut Player) {
+    player.stats.level += 1;
+}
+
+proc power(player: &Player) i32 {
+    return player.stats.level * player.stats.strength;
+}
+
+// Takes ownership, so the caller has to give the player away with `@`.
+proc retire(player: @Player) i32 {
+    return player.id.copy();
+}
+
+proc main() i32 {
+    let hero = mut new(7, 10);
+    hero.level_up();
+    hero.level_up();
+
+    let snapshot = hero.stats.copy();   // a new, independent Stats
+    hero.level_up();
+
+    if snapshot.level != 3 {
+        return 1;
+    }
+    if hero.power() != 40 {
+        return 2;
+    }
+    if @hero.retire() != 7 {
+        return 3;
+    }
+    return 0;
+}

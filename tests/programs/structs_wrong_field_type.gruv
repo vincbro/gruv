@@ -1,0 +1,9 @@
+// error: expected `i32`, found `bool`
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = Point { x: true };
+    return 0;
+}

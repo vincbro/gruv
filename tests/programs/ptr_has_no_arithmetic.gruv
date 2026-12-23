@@ -1,0 +1,10 @@
+// error: `+` does not work on `*c::void`
+raw proc alloc() *c::void {
+    return 0;
+}
+
+proc main() {
+    let a = alloc();
+    let b = alloc();
+    let c = a + b;
+}

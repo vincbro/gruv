@@ -1,0 +1,13 @@
+// exit: 12
+raw {
+    #define FACTOR 4
+    static int triple(int n) { return n * FACTOR / 4 * 3; }
+}
+
+raw proc run(n: i32) i32 {
+    return triple(n);
+}
+
+proc main() i32 {
+    return run(4);
+}

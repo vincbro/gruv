@@ -1,0 +1,4 @@
+// error: `c::int` has no fixed size
+raw proc f(n: c::int) { }
+
+proc main() { }

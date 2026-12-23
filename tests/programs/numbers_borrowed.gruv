@@ -1,0 +1,13 @@
+// exit: 9
+proc read(n: &i32) i32 {
+    return n + 1;               // an operator reads through the borrow
+}
+
+proc keep(n: &i32) i32 {
+    return n.copy();            // .copy() turns a borrow into a new number
+}
+
+proc main() i32 {
+    let a = 4;
+    return read(&a) + keep(&a);
+}

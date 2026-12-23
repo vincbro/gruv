@@ -1,0 +1,5 @@
+// error: `player::secret` is private
+import player;
+proc main() i32 {
+    return player::secret();
+}

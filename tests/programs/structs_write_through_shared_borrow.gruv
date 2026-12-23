@@ -1,0 +1,12 @@
+// error: `p` is read-only here
+struct Point {
+    x: @mut i32,
+}
+
+proc poke(p: &Point) {
+    p.x = 1;
+}
+
+proc main() i32 {
+    return 0;
+}

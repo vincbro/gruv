@@ -1,0 +1,14 @@
+// error: field `level` of `Stats` is not `mut`
+struct Stats {
+    level: @i32,
+}
+
+struct Player {
+    stats: @mut Stats,
+}
+
+proc main() i32 {
+    let p = mut Player { stats: Stats { level: 1 } };
+    p.stats.level = 2;
+    return 0;
+}

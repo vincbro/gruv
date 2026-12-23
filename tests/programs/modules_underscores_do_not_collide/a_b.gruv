@@ -1,0 +1,3 @@
+pub proc c() i32 {
+    return 2;
+}

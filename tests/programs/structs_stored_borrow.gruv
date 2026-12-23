@@ -1,0 +1,12 @@
+// error: a field cannot hold a borrow yet
+struct Point {
+    x: @i32,
+}
+
+struct View {
+    point: &Point,
+}
+
+proc main() i32 {
+    return 0;
+}

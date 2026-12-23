@@ -1,0 +1,13 @@
+// error: `Outer` cannot have `Copy`, its field `inner` does not
+struct Inner {
+    x: @i32,
+}
+
+struct Outer {
+    inner: @Inner,
+}
+Outer has Copy;
+
+proc main() i32 {
+    return 0;
+}

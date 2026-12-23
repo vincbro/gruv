@@ -1,0 +1,9 @@
+// error: no ability called `Clone`
+struct Point {
+    x: @i32,
+}
+Point has Clone;
+
+proc main() i32 {
+    return 0;
+}

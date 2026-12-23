@@ -1,0 +1,14 @@
+// exit: 9
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+raw proc sum(p: &Point) i32 {
+    return p->x + p->y;
+}
+
+proc main() i32 {
+    let p = Point { x: 4, y: 5 };
+    return sum(&p);
+}

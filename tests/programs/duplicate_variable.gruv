@@ -1,0 +1,5 @@
+// error: already declared in this scope
+proc main() {
+    let x = 1;
+    let x = 2;
+}

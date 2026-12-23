@@ -1,0 +1,4 @@
+// error: already a proc called `f`
+proc f() {}
+proc f() {}
+proc main() {}

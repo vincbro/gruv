@@ -1,0 +1,6 @@
+// error: `a` holds a `i32`: write `@a` to move it, `&a` to borrow it or `a.copy()` to copy it
+proc main() i32 {
+    let a = 1;
+    let b = a;
+    return 0;
+}

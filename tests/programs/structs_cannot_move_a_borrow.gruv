@@ -1,0 +1,16 @@
+// error: `p` is a borrow, so it cannot be moved
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc look(p: &Point) i32 {
+    return eat(@p);
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,6 @@
+// prints: first and second
+import helper;
+
+proc main() {
+    helper::say();
+}

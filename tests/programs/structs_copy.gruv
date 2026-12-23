@@ -1,0 +1,17 @@
+// exit: 8
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+Point has Copy;
+
+proc sum(p: @Point) i32 {
+    return p.x + p.y;
+}
+
+proc main() i32 {
+    let p = Point { x: 3, y: 5 };
+    let first = sum(p.copy());
+    let second = sum(p.copy());
+    return first + second - 8;
+}

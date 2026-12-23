@@ -1,0 +1,4 @@
+// error: unknown type `int32`
+proc main() int32 {
+    return 0;
+}

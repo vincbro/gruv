@@ -1,0 +1,13 @@
+// prints: plain
+raw {
+    #include <stdio.h>
+}
+
+raw proc print(text: &c::char) {
+    puts(text);
+}
+
+proc main() {
+    let a = "plain";
+    print(a);
+}

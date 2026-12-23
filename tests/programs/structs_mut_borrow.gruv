@@ -1,0 +1,20 @@
+// exit: 14
+struct Counter {
+    value: @mut i32,
+}
+
+proc add(c: &mut Counter, amount: i32) {
+    c.value += amount;
+}
+
+proc add_twice(c: &mut Counter, amount: i32) {
+    add(c, amount.copy());
+    add(c, amount.copy());
+}
+
+proc main() i32 {
+    let c = mut Counter { value: 0 };
+    add(&mut c, 3);
+    add_twice(&mut c, 4);
+    return c.value + 3;
+}

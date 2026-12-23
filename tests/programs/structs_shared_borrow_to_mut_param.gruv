@@ -1,0 +1,14 @@
+// error: this takes a writable borrow, write `&mut` before the argument
+struct Point {
+    x: @mut i32,
+}
+
+proc poke(p: &mut Point) {
+    p.x = 1;
+}
+
+proc main() i32 {
+    let p = mut Point { x: 1 };
+    poke(&p);
+    return 0;
+}

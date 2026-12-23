@@ -1,0 +1,4 @@
+// error: `player` is not imported
+proc main() i32 {
+    return player::level();
+}

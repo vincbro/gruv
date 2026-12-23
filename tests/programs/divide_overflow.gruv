@@ -1,0 +1,5 @@
+// panic: division by zero or overflow
+proc main() {
+    let x: i64 = -9223372036854775808;
+    let y = x / -1;
+}

@@ -1,0 +1,9 @@
+// error: `Point` has two fields called `x`
+struct Point {
+    x: @i32,
+    x: @i32,
+}
+
+proc main() i32 {
+    return 0;
+}

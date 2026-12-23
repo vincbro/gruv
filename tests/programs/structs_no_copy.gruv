@@ -1,0 +1,10 @@
+// error: `Point` has no `Copy`
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    let q = p.copy();
+    return 0;
+}

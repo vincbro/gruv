@@ -1,0 +1,12 @@
+// error: `A` contains itself
+struct A {
+    b: @B,
+}
+
+struct B {
+    a: @A,
+}
+
+proc main() i32 {
+    return 0;
+}

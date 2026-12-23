@@ -1,0 +1,5 @@
+// error: `b` is not imported
+import a;
+proc main() i32 {
+    return b::two();
+}

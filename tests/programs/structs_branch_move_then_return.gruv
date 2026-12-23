@@ -1,0 +1,16 @@
+// exit: 3
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 3 };
+    if p.x > 100 {
+        return eat(@p);
+    }
+    return eat(@p);
+}

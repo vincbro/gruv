@@ -1,0 +1,5 @@
+// error: takes 1 arguments, found 0
+proc f(x: i32) {}
+proc main() {
+    f();
+}

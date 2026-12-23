@@ -1,0 +1,2 @@
+// error: `main` takes no parameters
+proc main(x: i32) {}

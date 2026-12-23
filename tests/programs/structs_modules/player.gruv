@@ -1,0 +1,21 @@
+pub open struct Position {
+    x: @i32,
+    y: @i32,
+}
+
+pub struct Player {
+    level: @mut i32,
+    strength: @i32,
+}
+
+pub proc new(level: i32, strength: i32) @Player {
+    return Player { level: level.copy(), strength: strength.copy() };
+}
+
+pub proc level_up(player: &mut Player) {
+    player.level += 1;
+}
+
+pub proc power(player: &Player) i32 {
+    return player.level * player.strength;
+}

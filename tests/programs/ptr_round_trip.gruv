@@ -1,0 +1,31 @@
+// exit: 77
+raw {
+    #include <stdlib.h>
+}
+
+raw proc alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+
+raw proc release(p: *c::void) {
+    free(p);
+}
+
+raw proc store(p: *c::void, at: usize, value: u8) {
+    ((uint8_t *)p)[at] = value;
+}
+
+raw proc load(p: *c::void, at: usize) u8 {
+    return ((uint8_t *)p)[at];
+}
+
+proc main() i32 {
+    let p = alloc(16);
+    store(p.copy(), 3, 77);
+    let got = load(p.copy(), 3);
+    release(@p);
+    if got == 77 {
+        return 77;
+    }
+    return 1;
+}

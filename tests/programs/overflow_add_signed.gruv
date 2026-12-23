@@ -1,0 +1,5 @@
+// panic: integer overflow
+proc main() i32 {
+    let x = 2147483647;
+    return x + 1;
+}

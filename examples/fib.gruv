@@ -1,0 +1,33 @@
+
+raw {
+    #include<stdio.h>
+}
+
+proc fib(n: u32) u64 {
+    let mut a: u64 = 0;
+    let mut b: u64 = 1;
+    let mut i: u32 = 0;
+    while i < n : (i += 1) {
+        let next = a + b;
+        a = b.copy();
+        b = next.copy();
+    }
+    return a.copy();
+}
+
+proc main() i32 {
+    let a: &c::char = "Hello, World\n";
+    print(a);
+
+    if fib(10) == 55 {
+        return 0;
+    }
+
+
+    return 1;
+}
+
+
+raw proc print(str: &c::char) {
+    printf(str);
+}

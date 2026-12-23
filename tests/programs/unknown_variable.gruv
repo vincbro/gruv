@@ -1,0 +1,4 @@
+// error: unknown variable `nope`
+proc main() i32 {
+    return nope;
+}

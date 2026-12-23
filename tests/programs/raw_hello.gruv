@@ -1,0 +1,12 @@
+// prints: Hello, World
+raw {
+    #include <stdio.h>
+}
+
+raw proc say_hello() {
+    printf("Hello, World\n");
+}
+
+proc main() {
+    say_hello();
+}

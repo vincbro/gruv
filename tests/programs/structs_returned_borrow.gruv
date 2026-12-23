@@ -1,0 +1,12 @@
+// error: a proc cannot return a borrow yet
+struct Point {
+    x: @i32,
+}
+
+proc first(p: &Point) &Point {
+    return p;
+}
+
+proc main() i32 {
+    return 0;
+}

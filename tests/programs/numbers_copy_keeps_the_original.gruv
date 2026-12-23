@@ -1,0 +1,10 @@
+// exit: 9
+proc twice(n: i32) i32 {
+    return n + n;
+}
+
+proc main() i32 {
+    let a = 3;
+    let b = twice(a.copy());
+    return b + a;
+}

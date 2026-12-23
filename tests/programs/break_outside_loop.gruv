@@ -1,0 +1,4 @@
+// error: can only be used in a loop
+proc main() {
+    break;
+}

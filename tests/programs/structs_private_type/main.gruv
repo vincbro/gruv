@@ -1,0 +1,10 @@
+// error: `Secret` is private
+import hidden;
+
+proc look(s: &hidden::Secret) i32 {
+    return 0;
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,3 @@
+// error: `a__b` can't be used as a module name
+import a__b;
+proc main() {}

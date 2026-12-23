@@ -1,0 +1,4 @@
+// error: a string literal is a `&c::char`
+proc main() i32 {
+    return "no";
+}

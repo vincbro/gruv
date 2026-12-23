@@ -1,0 +1,4 @@
+// error: there is no `c::quad`
+raw proc f(n: c::quad) { }
+
+proc main() { }

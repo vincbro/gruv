@@ -1,0 +1,5 @@
+// panic: integer overflow
+proc main() {
+    let x: i8 = -128;
+    let y = -x;
+}

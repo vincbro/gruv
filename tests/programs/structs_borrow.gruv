@@ -1,0 +1,16 @@
+// exit: 12
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+proc area(p: &Point) i32 {
+    return p.x * p.y;
+}
+
+proc main() i32 {
+    let p = Point { x: 3, y: 4 };
+    let first = area(&p);
+    let second = area(&p);
+    return first + second - 12;
+}

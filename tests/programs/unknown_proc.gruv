@@ -1,0 +1,4 @@
+// error: unknown proc `nope`
+proc main() {
+    nope();
+}

@@ -1,0 +1,5 @@
+import player;
+
+proc main() i32 {
+    return player::level_up(41);
+}

@@ -1,0 +1,25 @@
+// exit: 6
+struct Stats {
+    level: @mut i32,
+    strength: @i32,
+}
+Stats has Copy;
+
+struct Player {
+    id: @i32,
+    stats: @mut Stats,
+}
+
+proc level_up(player: &mut Player) {
+    player.stats.level += 1;
+}
+
+proc power(player: &Player) i32 {
+    return player.stats.level * player.stats.strength;
+}
+
+proc main() i32 {
+    let player = mut Player { id: 1, stats: Stats { level: 1, strength: 3 } };
+    level_up(&mut player);
+    return power(&player);
+}

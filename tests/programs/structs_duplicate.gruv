@@ -1,0 +1,12 @@
+// error: there is already a struct called `Point`
+struct Point {
+    x: @i32,
+}
+
+struct Point {
+    y: @i32,
+}
+
+proc main() i32 {
+    return 0;
+}

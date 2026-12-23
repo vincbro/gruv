@@ -1,0 +1,13 @@
+// exit: 6
+struct Point {
+    x: @i32,
+}
+
+raw proc make(x: i32) @Point {
+    return (Point){ .x = x };
+}
+
+proc main() i32 {
+    let p = make(6);
+    return p.x.copy();
+}
