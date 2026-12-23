@@ -1,0 +1,149 @@
+# Holes
+
+Places where the design or the checker could accept an unsafe program, or reject a safe one. We note a hole when we find it, decide what to do, and give it a test program in `tests/programs/` that covers it. A hole is closed when its test exists and passes.
+
+Status: **open** (no decision), **decided** (decision written in the spec, no test yet), **closed** (decided and tested).
+
+## Entries
+
+### insert at the front moves what a borrow points at
+
+- **Status:** open
+- **Found:** while changing the invalidation rule, 2026-12-17.
+- **Hole:** `let first = &names[0]; names.insert(0, x);`. By the rule "a borrow requires that what its key names still exists", `first` stays valid, but the element it saw moved to index 1, so it now reads `x`.
+- **Leaning:** a borrow points at a place, so it reads `x`. This is memory safe, and it is the same reason `name[0] = 'B'` changes what `first` sees. The alternative is that `insert` kills borrows of the shifted range.
+- **Test:** none yet.
+
+### a slice through the middle of a UTF-8 character
+
+- **Status:** open
+- **Found:** while deciding strings, 2026-12-17.
+- **Hole:** `&name[0..1]` of `"Åsa"` cuts a character in half, and `name[0] = 'B'` can overwrite half of one.
+- **Leaning:** `String` ensures valid UTF-8 and indexes are bytes that must be on a character boundary.
+- **Test:** none yet.
+
+### borrows across `swap`
+
+- **Status:** open
+- **Found:** reading the spec for `swap`, 2026-12-17.
+- **Hole:** `swap` exchanges the bytes of two values. A borrow into `a`'s contents points at a place, so after `swap(&mut a, &mut b)` it would see `b`'s old contents, and a stored `&a.items[0]` may require a length that `b` doesn't have.
+- **Leaning:** `swap` writes both values, so it kills borrows into both unless the keys and lengths are proven to survive.
+- **Test:** none yet.
+
+### growing a list while looping over it
+
+- **Status:** open
+- **Found:** after the invalidation change, 2026-12-17.
+- **Hole:** `language-spec.md` says a `push` inside `for (&xs)` is an error because it invalidates the items. Under the new rule `push` doesn't invalidate existing items, so the loop's borrow stays valid, but whether the loop then visits the new item is undecided.
+- **Leaning:** keep it an error, because the iterator's position and end can't be proven against a changing length.
+- **Test:** none yet.
+
+### a borrow into a buffer reached through another buffer
+
+- **Status:** open
+- **Found:** while working out the codegen for slices, 2026-12-17.
+- **Hole:** a slice of a string inside a list of lists. A borrow reaches its bytes through the owner, but the owner itself lives in a buffer that can move.
+- **Leaning:** every step of the path is re-resolved from the first stable root. The cost and the stored-borrow case are open.
+- **Test:** none yet.
+
+### the order C runs arguments and operands in
+
+- **Status:** open
+- **Found:** while checking moves in a call, 2026-12-18.
+- **Hole:** C does not say in which order the arguments of a call, the operands of an operator or the fields of a compound literal run. `f(g(), h())` can run `h` first, and when both panic or have effects, the program does something the source doesn't say. This was already true of the V0 compiler's calls and operators, and struct literals add a third place.
+- **Today:** the checker rejects a variable that is moved by one operand and used by another (`both(&p, @p)`), because that would make the result depend on the order. It does nothing for effects and panics.
+- **Leaning:** the language runs operands left to right, always. The emitter hoists them into temporaries when more than one has an effect or can panic.
+- **Test:** none yet.
+
+### a borrow that is not an argument
+
+- **Status:** open (rejects safe programs)
+- **Found:** while adding borrow parameters, 2026-12-18.
+- **Hole:** `let view = &p;`, a struct field that holds a borrow and a proc that returns a borrow are all safe in the spec, and the V0 compiler rejects all three. A borrow can only be passed straight into a call, where it lives for exactly that call. Anything longer needs the keys and invalidation of `trust-spec.md`.
+- **Leaning:** this is the work of Phase 2, not a design question.
+- **Test:** `structs_borrow_in_let`, `structs_stored_borrow` and `structs_returned_borrow` pin today's errors.
+
+### moving a field out of a struct
+
+- **Status:** open (rejects safe programs)
+- **Found:** while adding moves, 2026-12-18.
+- **Hole:** `@player.stats` moves a field out. The spec allows it through `&mut` if the field is restored before the function returns, and for an owner it leaves a partly moved struct. Neither has a rule for the checker yet, so it is an error and `.copy()` is the way out for pure data.
+- **Leaning:** an owner that is partly moved cannot be used as a whole until the field is set again, and the same rule covers `&mut`.
+- **Test:** none yet.
+
+### a value moved on only some paths
+
+- **Status:** open
+- **Found:** while writing the loop check, 2026-12-18.
+- **Hole:** a variable moved in one branch of an `if`, or in the right side of `&&`, is treated as moved afterwards, so using it is an error. That is safe. It is also the whole story only while every value is pure data: once a value owns memory, the spec's rule is that it is freed or moved on every path, and "moved on some" needs a decision. Either a flag at run time (hidden cost, against the spirit of the language) or an error at the join.
+- **Leaning:** an error at the join, so a value is either surely moved or surely still there.
+- **Test:** `structs_moved_in_one_branch` pins the use case. Nothing covers freeing yet.
+
+### a user proc called `copy`
+
+- **Status:** open
+- **Found:** while adding `.copy()`, 2026-12-18.
+- **Hole:** `x.copy()` is built in and always wins, so a user's `proc copy(p: &Point)` can only be called as `copy(&p)` or `module::copy(&p)`. It is not unsafe, but it is a surprise.
+- **Leaning:** forbid defining a proc called `copy` whose first parameter is a struct.
+- **Test:** none yet.
+
+### aliasing between a `&mut` and another borrow of the same value
+
+- **Status:** decided by the spec, noted here so it is not rediscovered as a bug
+- **Found:** while adding `&mut` parameters, 2026-12-18.
+- **Hole:** `f(&mut a, &mut a)` and `f(&mut a, &a)` are accepted, since the spec says several mutable borrows may coexist within a thread. The generated C passes two pointers to one object and never marks them `restrict`, so it is defined behavior. A later optimization pass must not assume the pointers differ.
+- **Test:** none yet.
+
+### the body of a `raw proc` is not checked, and its signature is trusted
+
+- **Status:** decided by the spec (`raw` is where the person takes responsibility), noted here with what V0 does
+- **Found:** while building `raw`, 2026-12-18.
+- **Hole:** `raw proc f(p: &Point) { p->x = 1; }` writes through a `const` pointer, which the C compiler rejects, but a cast compiles and breaks the promise that `&` only reads. The body can also free or keep a pointer it was given, and can return a pointer to its own stack. The compiler checks the calls and nothing else, and the tags that survive a `raw proc` are undecided.
+- **Leaning:** the same as the spec. A CI ratchet that counts `raw` items (Phase 10) keeps them few, and only the standard library port is meant to use them.
+- **Test:** none yet.
+
+### `longjmp` and `exit` from a `raw proc`
+
+- **Status:** open
+- **Found:** while building `raw`, 2026-12-18.
+- **Hole:** C text can `longjmp` or `exit`, which skips everything after it, including a later `defer`. The spec says preventing `longjmp` from escaping is the programmer's responsibility.
+- **Test:** none yet.
+
+### `*c::void` can be copied, leaked and freed twice
+
+- **Status:** open
+- **Found:** while building `*c::void`, 2026-12-18.
+- **Hole:** `p.copy()` works on a `*c::void` as it does on a number, so `release(p.copy()); release(p.copy());` compiles and frees twice, and a pointer that is never released leaks. `tests/programs/ptr_round_trip.gruv` shows the pattern, with the last use moved.
+- **Leaning:** `*c::void` is not `Copy`, and `Box` owns it and releases it once.
+- **Test:** none yet.
+
+### a parameter that has the name of a C macro
+
+- **Status:** open
+- **Found:** while building `raw proc`, 2026-12-18.
+- **Hole:** a `raw proc` parameter keeps its name in C. A C keyword is a clear error (`raw_param_named_like_a_c_keyword`), but a name that a header defines as a macro, like `NULL`, `EOF` or `errno`, gives a confusing C error in the proc's text.
+- **Leaning:** none needed if the language server shows the C error where it happens.
+- **Test:** none yet.
+
+### a raw text that defines a name the generated code uses
+
+- **Status:** open
+- **Found:** while adding short struct names, 2026-12-18.
+- **Hole:** the file's structs are also `typedef`ed under their short names (`Point`) before the first raw text. A raw text that defines the same name, or an `#include` that does, is a C error at that line. That is the intended loud failure, but nothing stops two Gruv structs of different files from having a short name that clashes with a header only in one of them. Names that start with `gruv_`, `g_` or `gs_` are the compiler's, and C text that defines one can break the program.
+- **Test:** none yet.
+
+### a frozen value that holds a pointer someone else can write
+
+- **Status:** open
+- **Found:** while discussing freezing, 2026-12-23.
+- **Hole:** freezing rejects contents that "still allow mutation, such as `&mut` fields", but the spec says nothing about `*` raw pointers. A struct with a `*c::void` field can be frozen, and since a `*c::void` can be copied (see above), another copy still reaches the same memory and can write to it from another thread. The frozen value is then not read-only.
+- **Leaning:** only pure data can be frozen (numbers, chars, enums and structs made of pure data), and pure data holds no pointers of any kind, so this cannot happen. Needs the pure rule to be written in the spec.
+- **Test:** none yet.
+
+### a func that calls a raw function with side effects
+
+- **Status:** decided
+- **Found:** while splitting `func` and `proc`, 2026-12-23.
+- **Hole:** a `func` may call a `raw` function, and nothing checks that its C body has no side effects. A raw `write` called from a func prints from a function that is supposed to have none, and a raw that reads a global makes a func's result depend on more than its arguments.
+- **Decision:** accepted. `raw` is trusted, like `unsafe` in Rust, and is the first place to look. The toolchain counts raw functions and lists the funcs that reach one (`language-spec.md`, *Funcs and procs*).
+- **Test:** none yet.
