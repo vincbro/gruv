@@ -5,24 +5,27 @@ A tour of the language. Gruv is a draft, so everything here may change. The [lan
 ## Contents
 
 1. [Overview](#overview)
-2. [Modules and visibility](#modules-and-visibility)
-3. [Structs and pure data](#structs-and-pure-data)
-4. [Ownership and borrowing](#ownership-and-borrowing)
-5. [Mutability](#mutability)
-6. [Lifetimes](#lifetimes)
-7. [Changing owned data through `&mut`](#changing-owned-data-through-mut)
-8. [Memory and allocators](#memory-and-allocators)
-9. [Functions and methods](#functions-and-methods)
-10. [Abilities](#abilities)
-11. [Generics](#generics)
-12. [Enums, `Maybe` and `Fate`](#enums-maybe-and-fate)
-13. [The `?` operator](#the--operator)
-14. [`defer`](#defer)
-15. [Threads and frozen data](#threads-and-frozen-data)
-16. [C interop](#c-interop)
-17. [How it compiles to C](#how-it-compiles-to-c)
-18. [The toolchain](#the-toolchain)
-19. [Open questions](#open-questions)
+2. [Primitive types](#primitive-types)
+3. [Modules and visibility](#modules-and-visibility)
+4. [Structs and pure data](#structs-and-pure-data)
+5. [Ownership and borrowing](#ownership-and-borrowing)
+6. [Mutability](#mutability)
+7. [Lifetimes](#lifetimes)
+8. [Changing owned data through `&mut`](#changing-owned-data-through-mut)
+9. [Memory and allocators](#memory-and-allocators)
+10. [Functions and methods](#functions-and-methods)
+11. [Abilities](#abilities)
+12. [Generics](#generics)
+13. [Enums, `Maybe` and `Result`](#enums-maybe-and-result)
+14. [The `?` operator](#the--operator)
+15. [`defer`](#defer)
+16. [Loops](#loops)
+17. [Strings](#strings)
+18. [Threads and frozen data](#threads-and-frozen-data)
+19. [C interop](#c-interop)
+20. [How it compiles to C](#how-it-compiles-to-c)
+21. [The toolchain](#the-toolchain)
+22. [Open questions](#open-questions)
 
 ## Overview
 
@@ -35,6 +38,15 @@ gruv is a modern subset of C with additions, and it compiles to C23. It is not s
 - **No null in safe values.** Absence is `Maybe<T>`.
 - **Trust with visible limits.** You manage memory and the compiler checks it. Unchecked work is marked `raw`.
 
+## Primitive types
+
+- Unsigned integers: `u8` `u16` `u32` `u64` `usize`
+- Signed integers: `i8` `i16` `i32` `i64` `isize`
+- Floats: `f32` `f64`
+- Booleans: `bool`
+
+There are no implicit conversions between them. `+` panics on overflow unless it is proven to fit, and `+%` wraps.
+
 ## Modules and visibility
 
 Each file is a namespace, accessed with `::`, as in `fs::open`. Everything is private to its file unless marked `pub`.
@@ -45,6 +57,8 @@ import player;
 
 player::new(1, @name);
 ```
+
+A file uses another by importing it, as in `import player;`, and then calls its `pub` procs as `player::level_up(3)`. File names are lowercase letters, digits and single underscores.
 
 ## Structs and pure data
 
@@ -65,7 +79,9 @@ pub struct User {
 }
 ```
 
-**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Only pure data may have `Copy`, and it must opt in with `has Copy`.
+A struct is made with a literal that names every field once, as in `Stats { level: 1, strength: 10 }`, and another file's struct is named `player::Stats`. Struct names start with an uppercase letter, and a struct needs at least one field. In the header of an `if` or `while` a literal needs parentheses. A literal can only be written where all fields are visible, so a struct that isn't `open` is made by a `pub` function of its own file.
+
+**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers, `bool`, enums of pure data and structs whose fields are all pure data are pure data, with nothing to opt into. A pointer or a borrow in a field makes a struct not pure. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen.
 
 ## Ownership and borrowing
 
@@ -77,12 +93,11 @@ Nothing is passed as a bare named value. Code passes a borrow, moves ownership o
 | `&mut user` | Writable borrow | Write access |
 | `@user` | Move ownership | Ownership |
 | `@mut user` | Move ownership and request write access | Ownership |
-| `#@user` | Freeze, consuming the owner; gives `@#User` | Ownership and no live borrows |
-| `&#user` | Borrow a frozen value; gives `&#User` | A frozen value |
+| `#user` | Freeze, consuming the owner; gives `#User` | Ownership, no live borrows and pure data |
 | `stats.copy()` | New owned copy; cannot fail | `has Copy` |
 | `user.clone()?` | New owned deep clone; may fail | `has Clone` |
 
-Numbers follow the same rule: pass `@id` to give it away or `id.copy()` to keep it.
+Numbers follow the same rule: pass `@id` to give it away or `id.copy()` to keep it. `.copy()` turns a `@T` or a `&T` into a new `@T` for any `T` that has `Copy`, so on a `&i32` it reads through the borrow. Operators read in place and need neither: `a + b`, `a < b` and `if ready` work on variables, fields and borrows as they are.
 
 ```c
 let user = User::new();       // owner, read-only
@@ -98,7 +113,7 @@ let bad = &mut view;          // error: cannot gain mut
 
 - Everything is immutable by default.
 - `let mut a` allows `a` to be reassigned. `let a = mut User::new()` makes the new value writable.
-- An owner can gain write access unless the value is frozen for threads. A borrower cannot upgrade a read-only borrow.
+- An owner can gain write access unless the value is frozen. A borrower cannot upgrade a read-only borrow.
 - Writing a field needs write access to the struct and `mut` on the field.
 - A read-only borrow does not freeze a value. Other mutable borrows may change it.
 
@@ -115,7 +130,7 @@ A mutable borrow of a struct gives indirect ownership of the data inside it. Thr
 `swap` is a byte-for-byte swap of two values of the same type. `replace` is a `Maybe` function that wraps `swap`: it puts in a new `Maybe` and returns the old one.
 
 ```c
-func set_title(player: &mut Player, title: @String) {
+proc set_title(player: &mut Player, title: @String) {
     let old = player.title.replace(Maybe::Some(@title));
     @old.free();
 }
@@ -159,12 +174,19 @@ Memory returns to the allocator it came from, and a chosen allocator is passed t
 
 ## Functions and methods
 
+A function is a `func` or a `proc`. **A `func` has no side effects, and a `proc` may have any.** The V0 compiler only has `proc`, and `func` is not built yet.
+
 ```c
-func inspect(user: &User)
-func update(user: &mut User)
-func store(user: @User)
+func power(user: &User) @u32
 func new(name: @String) @User
+proc inspect(user: &User)
+proc update(user: &mut User)
+proc store(user: @User)
 ```
+
+A `func` calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate and reads no mutable global state. It can still change an owned value it was given and hand it back, which counts as pure because the caller can no longer see the old one. A func that needs room is given it: a string that arrives with enough capacity leaves with the text written in it. A `proc` can do anything, including IO and allocation, so procs allocate and funcs compute. A `func` can be used where a `proc` is expected, but not the other way. The keyword is always written, never inferred.
+
+What the compiler knows about a value is written after its type in brackets, as in `@u8[<= 64]`, and `[P -> Q]` says that P holds at the call and Q at the return. This is a proposal, described in [`trust-spec.md`](../trust-spec.md).
 
 A function whose first parameter is a type from its own file can use dot syntax.
 
@@ -178,8 +200,8 @@ An `ability` is a set of required functions. A type opts in explicitly with `has
 
 ```c
 ability Clone {
-    func clone(self: &Self, alloc: &mut Allocator = alloc::global)
-        @Fate<@Self, @AllocError>
+    proc clone(self: &Self, alloc: &mut Allocator = alloc::global)
+        @Result<@Self, @AllocError>
 }
 
 Stats has Copy;       // generated implementation
@@ -192,7 +214,7 @@ File has Close {
 
 `has Ability;` asks for the generated implementation, and is an error if one can't be generated. `has Ability { }` supplies your own.
 
-`.copy()` needs `has Copy`, is only for pure data and cannot fail. `.clone()` needs `has Clone`, may allocate, and returns a `Fate`. Files, locks and similar resources need their own definition of cloning, or none.
+`.copy()` needs `has Copy`, is only for pure data and cannot fail. `.clone()` needs `has Clone`, may allocate, and returns a `Result`. Files, locks and similar resources need their own definition of cloning, or none.
 
 ## Generics
 
@@ -200,7 +222,7 @@ Generics use `<T>`, and bounds use `has`. A plain `T` takes the argument's actua
 
 | Parameter | Accepts | Body can |
 | --- | --- | --- |
-| `a: T` | Any mode, including `&`, `&mut`, `@`, `@mut`, `&#` and `@#` | Read it and pass it on |
+| `a: T` | Any mode, including `&`, `&mut`, `@`, `@mut` and `#` | Read it and pass it on |
 | `a: mut T` | `&mut` or `@mut` | Also write to it |
 | `a: @T` | Ownership | Move, free or leak it |
 | `a: &T` | A borrow | Read it and pass the borrow around freely |
@@ -208,14 +230,14 @@ Generics use `<T>`, and bounds use `has`. A plain `T` takes the argument's actua
 A plain `T` or `mut T` might be owned, so the body must pass it on exactly once on every path. To use a value freely without taking ownership, require `&T`.
 
 ```c
-func some<T>(a: T) Maybe<T> {
+proc some<T>(a: T) Maybe<T> {
     return Maybe::Some(a);
 }
 
 let x = some(&name);         // Maybe<&String>, you keep name
 let y = some(@name);         // Maybe<@String>, name is consumed
 
-func duplicate<T has Clone>(value: &T) @Fate<@T, @AllocError> {
+proc duplicate<T has Clone>(value: &T) @Result<@T, @AllocError> {
     return value.clone();
 }
 ```
@@ -224,9 +246,9 @@ Multiple bounds use `+`, as in `<T has Clone + Print>`. Generic code is checked 
 
 Closures use Rust's syntax, such as `|x| x + 1`. How captures follow the ownership rules is still open, and the first version of `.map` takes closures that capture nothing.
 
-## Enums, `Maybe` and `Fate`
+## Enums, `Maybe` and `Result`
 
-Variants can hold data and are always qualified, both when creating and matching them. `Maybe<T>` is `Maybe::Some` or `Maybe::None`. `Fate<T, E>` is `Fate::Ok` or `Fate::Err`.
+Variants can hold data and are always qualified, both when creating and matching them. `Maybe<T>` is `Maybe::Some` or `Maybe::None`. `Result<T, E>` is `Result::Ok` or `Result::Err`.
 
 ```c
 enum Shape {
@@ -240,16 +262,16 @@ if &shape is Shape::Circle(radius) {
 }
 
 match &result {
-    Fate::Ok(file) => file.print(),
-    Fate::Err(error) => error.print(),
+    Result::Ok(file) => file.print(),
+    Result::Err(error) => error.print(),
 }
 ```
 
-Matching `&value` borrows its contents, and matching `@value` consumes it. `Maybe` has `.is_some()`, `.is_none()` and `.map`; `Fate` has `.is_ok()`, `.is_err()` and `.map`.
+Matching `&value` borrows its contents, and matching `@value` consumes it. `Maybe` has `.is_some()`, `.is_none()` and `.map`; `Result` has `.is_ok()`, `.is_err()` and `.map`.
 
 ## The `?` operator
 
-`?` alone passes failure up. `? { }` handles it in your own block. Both work on `Maybe` and `Fate`, and neither asserts or crashes.
+`?` alone passes failure up. `? { }` handles it in your own block. Both work on `Maybe` and `Result`, and neither asserts or crashes.
 
 ```c
 let boss = &user.manager?;          // pass failure up
@@ -260,7 +282,7 @@ let port = config.port()? {
 
 let backup = hero.clone()? (error) {
     error.print();
-    return Fate::Err(@error);       // leaves the function
+    return Result::Err(@error);       // leaves the function
 };
 ```
 
@@ -286,65 +308,145 @@ If one variant with data remains, `rest` is its data. If several remain, `rest` 
 `defer` is the only exit cleanup construct. It runs on every exit from its scope, including through `?` and handler blocks. A panic runs none. `defer (&output)` also borrows the value the function is about to return, which allows cleanup on errors only.
 
 ```c
-func copy_both(a: &User, b: &User) @Fate<@Pair<@User>, @AllocError> {
+proc copy_both(a: &User, b: &User) @Result<@Pair<@User>, @AllocError> {
     let x = a.clone()?;
     defer (&output) {
-        if output is Fate::Err(_) {
+        if output is Result::Err(_) {
             @x.free();
         }
     }
     let y = b.clone()?;
-    return Fate::Ok(Pair<@User> { first: @x, second: @y });
+    return Result::Ok(Pair<@User> { first: @x, second: @y });
 }
 ```
 
 Deferred actions run in reverse order, only if execution reached them. `return` and `?` cannot leave a deferred block. `defer (&output)` is only allowed in a function's outermost scope.
+
+## Loops
+
+Loops take inspiration from Zig. Pass `&` to read each item, `&mut` to change it and `@` to take it.
+
+```c
+for (&players) |p| {
+    p.print();
+}
+
+for (&mut players) |p| {
+    p.hp = 100;
+}
+
+for (@players) |p| {            // players is consumed
+    @p.free();
+}
+
+for (0..10) |i| {               // a range, without the end
+    xs.push(i.copy());
+}
+
+for (&players, 0..) |p, i| {    // with the index
+    io::println("{}: {}", i, &p.name);
+}
+
+for (&names, &scores) |name, score| {   // several at once, of the same length
+    io::println("{}: {}", name, score);
+}
+```
+
+Changing a list in a way that invalidates its items, such as a `push`, is an error while you loop over it. Leaving a loop over `@` early with `break`, `return` or `?` is an error if what you never reached needs freeing. For a `break`, add `? (rest)` after the loop to receive it. The block runs only if the loop is left with `break`; for now `return` and `?` don't go through it.
+
+```c
+for (@numbers) |n| {
+    if n == 0 {
+        break;
+    }
+}? (rest) {
+    @rest.free();       // the items not reached, and the list's buffer
+}
+```
+
+`while` can take an expression that runs after each pass:
+
+```c
+while i < n : (i += 1) {
+    step();
+}
+```
+
+Loops can be labeled:
+
+```c
+outer: for (&rows) |row| {
+    for (&row) |cell| {
+        if done(cell) {
+            break :outer;
+        }
+    }
+}
+```
+
+Your own types work with `for` by having the `Iter` ability, as in `Tree has Iter { ... }`.
+
+## Strings
+
+There is one string type: `@String` owns its text and `&String` points at some. Literals are `&String`, and a slice is a borrow, so it sees changes to the text.
+
+```c
+let name = mut String::from("Ada Lovelace")?;
+let first = &name[0..3];    // "Ada"
+
+name[0] = 'B';
+io::println(first);         // "Bda"
+```
+
+A slice stays valid for as long as its range exists: `push` keeps it, `clear` invalidates it, and `pop` invalidates it unless the range is proven to survive.
 
 ## Threads and frozen data
 
 **A thread cannot use data that another thread may change.** A read-only borrow alone is not enough, since someone else may hold `&mut`.
 
 - A thread owns the data it changes.
-- Data shared between threads must be frozen.
+- Data shared between threads must be frozen. Only pure data can be frozen for now.
 - Channels, modeled on Go's, move owned values between threads.
 
 Threads start with `std::thread::spawn()`. The standard library details will be designed later.
 
-`@#T` is a frozen owner and `&#T` is a frozen borrow. Freezing consumes the owner and needs no live borrows. There is no thawing.
+`#T` is a frozen value. Only an owned value of pure data can be frozen, and `#a` consumes it. A borrow has to become an owner first, with `.copy()` or `.clone()?`. A frozen value cannot change and has nothing to free, so it is passed by its name, as often as you like, and there is no frozen borrow. There is no thawing: to change one, make a copy with `.copy()`.
 
 ```c
-let config = #@config_data;   // @#Config
-start_worker(&#config);       // &#Config
-start_worker(&#config);
-
-// after both workers finish
-@config.free();
+let config = #config_data;    // #Config, and config_data is gone
+start_worker(config);
+start_worker(config);
 ```
+
+Since it cannot change, each thread can hold its own copy or share one, and reads need no lock and no atomic. Freezing data that owns heap memory is not decided. Not built yet.
 
 ## C interop
 
-`import c;` gives access to C under the `c` namespace. Direct C calls require `raw`.
-
-`raw` is still gruv. It permits unchecked operations, such as raw pointers and direct C calls, while ownership, borrowing and `defer` are otherwise checked as usual.
+`raw` is how Gruv reaches C, and it exists to port the C standard library: `malloc`, `free`, `write` and the rest get wrapped once, and strings, lists and maps are then plain Gruv on top. It is only allowed at the top of a file.
 
 ```c
 raw {
-    c::stdio::puts(text_ptr);
+    #include <stdio.h>
+}
+
+raw print(text: &c::char) {
+    fputs(text, stdout);
+}
+
+proc main() {
+    print("Hello, World\n");
 }
 ```
 
-A `c` block holds real C with listed inputs and at most one typed result. It must sit inside a `raw` block, and the language compiler doesn't check its body.
-
-```c
-let a = raw {
-    let result = c(@len) @u32 {
-        return MY_C_MACRO(len);
-    };
-    out @result;
-};
-```
-
-**The signature is trusted.** `&` promises that C only borrows, `@` that it takes ownership, and an `@T` result that the caller receives ownership. The C code must uphold this.
+- `raw { .. }` is copied into the generated C file as it is. Nothing is included for you.
+- A named `raw` has a Gruv signature and a C body, and is called like any function. Moves and borrows are checked at the call. The V0 compiler still reads `raw proc`. `@T` is a value in C, `&T` is a `const T *` and `&mut T` is a `T *`.
+- **The signature is trusted.** `&` promises that C only reads, and `@` that it takes ownership. A raw function can be called from a `func` too, and nothing checks that it has no side effects, so like `unsafe` in Rust it is the first place to look when something breaks.
+- **The `c` namespace uses C's own names**: `c::char`, `c::int32_t`, `c::size_t`, `c::double`. C's `int` and `long` are not there, because their size depends on the target, and naming one is an error. These types are not numbers: you can hold, pass and return them, and nothing else.
+- **`*c::void` is a raw pointer** (`void *`), and `*c::char` and the other `c::` types work the same. A pointer can be held (in a variable or a field), passed and returned, and only raw code looks at what it points to. `&` is a different thing: a checked borrow.
+- **A string literal is a `&c::char`** that lives for the whole program. It can go to a parameter that takes one, or be kept with `let`.
+- **Short struct names.** In a file with a `raw` item, the structs of the file are also named without their prefix in C, so raw text writes `Point`. A clash with a header's name is a C error.
+- **Errors point at the `.gruv` line** of the raw text, through `#line` directives.
+- Gruv's numbers are the exact-width C types (`i32` is `int32_t`). The plan is for them to be written in Gruv on top of the `c::` types.
 
 ## How it compiles to C
 
@@ -356,7 +458,7 @@ Ownership and lifetimes exist only as compile-time rules, and the output is ordi
 | `&mut User` | `User *` |
 | `@User` | `User` |
 | `@*User` and `*User` | `User *` |
-| `@#User` and `&#User` | `User` and `const User *` |
+| `#User` | `User`, or `const User *` |
 
 The compiler emits explicit C types rather than `auto`, inserts `defer` actions at the relevant exits, never marks pointers `restrict`, and monomorphizes generics. This avoids runtime dispatch but can increase code size.
 
@@ -409,4 +511,11 @@ These are undecided. See the spec for the current list.
 - Closures: how captures and parameter modes follow ownership.
 - Shared pointers and threads: handles, joining and channel types.
 - Naming checks: GitHub's extension list, whether `gruv` is taken, registries, domains and trademarks.
+- Abilities with type arguments and bodies, as in `i32 has Eq<i32> { .. }`, which the built-in numbers will use.
+- Structs: which abilities exist (`has Eq` and friends, in the style of Rust's traits), and how an empty struct is made.
+- Borrows that live longer than a call, with tags for where the data lives and how long.
+- `func` and `proc`: `&mut` in a func, how a func in a tag is known to terminate, and which kind each ability function and closure is.
+- Frozen data: whether a frozen value may be passed by its bare name, how generic code asks for pure data, and how heap data is shared between threads.
+- Fixed-size arrays, which the spec does not have yet, so a lookup table cannot be pure data.
+- Tags on types: `Type[tags]` and `[in -> out]`, and what an empty exit part means.
 - Mines: how a mine's manifest is structured and how its ores depend on each other.

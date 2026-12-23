@@ -2,7 +2,7 @@
 
 A small systems language that compiles to C23. It keeps C's performance and adds a checked ownership model, with no hidden copies, no hidden frees and no null.
 
-> **Status: draft.** Gruv is being designed. There is no compiler yet, and the syntax and semantics will change. Source files use the `.gruv` extension.
+> **Status: draft.** Gruv is being designed, and the syntax and semantics will change. There is an early V0 compiler for a small subset: procs, primitive types, `let`, `if`, `while`, structs of plain data with moves, borrows and `copy`, string literals, and `raw` functions with C bodies (still written `raw proc`), which is how a program prints for now (`tests/programs/raw_hello.gruv`). Try it with `cargo run -- run examples/fib.gruv`, `examples/stats.gruv` for structs, or `examples/levels/main.gruv` for a program in two files. [The book](book.md) walks through what works today. Source files use the `.gruv` extension.
 
 ## Ideas
 
@@ -10,8 +10,11 @@ A small systems language that compiles to C23. It keeps C's performance and adds
 - **Ownership manages lifetimes, not exclusive mutation.** Within a thread, several mutable borrows may coexist.
 - **Explicit cleanup.** There is no RAII. You `free`, move or `leak` every owner, and the compiler fails the build if a path doesn't.
 - **One mental model.** Stack and heap values follow the same rules.
-- **No null.** Absence is `Maybe<T>`, and failure is `Fate<T, E>`.
-- **Unchecked work is marked.** C interop and raw pointers live in `raw` blocks.
+- **No null.** Absence is `Maybe<T>`, and failure is `Result<T, E>`.
+- **Unchecked work is marked.** C interop and raw pointers live in `raw` blocks and functions. A `raw` function is trusted, like `unsafe` in Rust, and is the first place to look when something breaks.
+- **Pure and effectful are different keywords.** A `func` has no side effects and a `proc` may have any, so a reader can see which is which. Decided in direction, and the V0 compiler only has `proc`.
+- **Frozen data.** `#a` freezes an owned value of pure data (numbers, enums and structs of them), which can then be passed to any thread with no lock. Decided in direction, not built.
+- **Checked logic (proposed).** Tags in brackets, such as `@u8[<= 64]`, say what is known about a value, and the compiler rejects code that could break them. See the [trust spec](trust-spec.md).
 - **Plain C output.** The compiler enforces ownership and lifetimes at compile time and emits ordinary C23, with generics monomorphized.
 
 Rust is still the stronger choice when you want safety. Gruv trusts the developer to manage memory and has the compiler check it.
@@ -36,12 +39,12 @@ The name comes from the Swedish word for a mine, and from the *gruvrå*, a mine 
 ## A taste
 
 ```c
-pub func set_title(player: &mut Player, title: @String) {
+pub proc set_title(player: &mut Player, title: @String) {
     let old = player.title.replace(Maybe::Some(@title));
     @old.free();
 }
 
-func main() @Fate<@i32, @AllocError> {
+proc main() @Result<@i32, @AllocError> {
     let name = String::from("Ada")?;       // `?` passes failure up
     let hero = mut player::new(1, @name);  // name is moved
     defer @hero.free();
@@ -51,7 +54,7 @@ func main() @Fate<@i32, @AllocError> {
 
     hero.level_up();
     backup.print();                        // still level 1
-    return Fate::Ok(0);
+    return Result::Ok(0);
 }
 ```
 
@@ -60,6 +63,7 @@ func main() @Fate<@i32, @AllocError> {
 - [Guide](docs/guide.md): a tour of the language.
 - [Language spec](language-spec.md): the full draft, including open questions.
 - [Toolchain spec](toolchain-spec.md): the `gruv` command, ores, mines and naming.
+- [Trust spec](trust-spec.md): a proposal for tags, `func` and `proc`, and checking program logic at compile time.
 - [AGENTS.md](AGENTS.md): notes for AI agents working in this repo.
 
 ## Contributing
