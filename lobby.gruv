@@ -1,0 +1,210 @@
+// A dummy program for trust-spec.md. There is no compiler yet, and all syntax
+// is tentative. `String`, `List`, `io` and literal syntax are placeholders.
+//
+//   error:  a line that must not compile, commented out
+//
+// A `func` has no side effects and a `proc` may have any. A tag in brackets
+// says what is known about a value, and `[P -> Q]` says that P holds at the
+// call and Q at the return.
+//
+// List is assumed to have:
+//   func len<T>(xs: &List<T>) @usize
+//   proc push<T>(xs: &mut List<T>[-> .len() == was(.len()) + 1], x: @T)
+//   proc clear<T>(xs: &mut List<T>[-> .len() == 0])
+
+import io;
+import alloc;
+
+pub struct Player {
+    name: @mut String,
+    hp: @mut u8[<= 100],
+}
+
+pub struct Lobby {
+    players: @mut List<@Player>[.len() <= 64],
+}
+
+pub struct Teams[red + blue == 64] {
+    red: @mut u8,
+    blue: @mut u8,
+}
+
+struct Banner {
+    title: &String,         // points at one String forever
+    label: mut &String,     // can be pointed at another String
+}
+
+
+// Tags on a parameter and on a return type.
+
+func heal(hp: @u8[<= 100]) @u8[<= 100] {
+    if hp > 90 {
+        return 100;
+    }
+    return hp + 10;                 // hp is <= 90 here, so this is <= 100
+}
+
+proc hurt(player: &mut Player, amount: @u8) {
+    if amount > player.hp {
+        player.hp = 0;
+        return;
+    }
+    player.hp -= amount.copy();     // amount <= hp, so this cannot underflow
+}
+
+
+// push knows nothing about the limit. The caller proves it.
+
+proc join(lobby: &mut Lobby, player: @Player) @bool {
+    // error: len might be 64
+    // lobby.players.push(@player);
+
+    if lobby.players.len() > 63 {
+        @player.free();
+        return false;
+    }
+    lobby.players.push(@player);    // <= 63, plus 1, is <= 64
+    return true;
+}
+
+
+// A requirement is never inferred. It is handled or written.
+
+func name_at(lobby: &Lobby, i: @usize[< lobby.players.len()]) &String {
+    return &lobby.players[i].name;  // inferred: the result is in lobby
+}
+
+func first_name(lobby: &Lobby) @Maybe<&String> {
+    // error: nothing proves that 0 < lobby.players.len()
+    // return Maybe::Some(name_at(lobby, 0));
+
+    if lobby.players.len() == 0 {
+        return Maybe::None;
+    }
+    return Maybe::Some(name_at(lobby, 0));
+}
+
+
+// Without &, len is read at return. With &, the index stays tied to the list.
+
+func last(xs: &List<u8>[.len() > 0]) @usize[< xs.len()] {
+    return xs.len() - 1;
+}
+
+func last_locked(xs: &List<u8>[.len() > 0]) @usize[< &xs.len()] {
+    return xs.len() - 1;
+}
+
+proc indexes(xs: &mut List<u8>) {
+    if xs.len() != 5 {
+        return;
+    }
+
+    let i = last(&xs);              // i < 5
+    xs.push(@9);
+    io::println("{}", &xs[i]);      // ok: len is 6
+    xs.clear();                     // ok: i is not tied to xs
+    // error: i < 5, but len is 0
+    // io::println("{}", &xs[i]);
+
+    xs.push(@1);
+    let j = last_locked(&xs);
+    // error: j is tied to xs.len(), and j is used below
+    // xs.clear();
+    io::println("{}", &xs[j]);
+}
+
+
+// A returned borrow that depends on an argument.
+
+func pick(first: @bool, a: &String, b: &String) &String[if first { is a } else { is b }] {
+    if first {
+        return a;
+    }
+    return b;
+}
+
+
+// A stored borrow, once inferred and once written.
+
+proc attach(banner: &mut Banner, text: &String) {
+    banner.label = text;            // inferred: banner.label is text
+}
+
+proc attach_locked(banner: &mut Banner[-> .label is text], text: &String) {
+    banner.label = text;
+}
+
+
+// A tag over two fields.
+
+proc split_evenly(teams: &mut Teams) {
+    // error: red + blue == 64 might not hold after this write alone
+    // teams.red = 32;
+
+    unsafe {
+        teams.red = 32;
+        // error: the tags of teams are not valid until the block ends
+        // report(&teams);
+        teams.blue = 32;
+    }
+    report(&teams);
+}
+
+proc report(teams: &Teams) {
+    io::println("{} vs {}", &teams.red, &teams.blue);
+}
+
+
+proc main() @Result<@i32, @AllocError> {
+    let hp = @mut heal(50);
+
+    // Returned borrows.
+    let x = String::from("red wins")?;
+    defer @x.free();
+    let y = String::from("blue wins")?;
+
+    let winner = pick(true, &x, &y);
+    @y.free();                      // ok: first was true, so winner is x
+    io::println("{}", winner);
+
+    // Stored borrows.
+    let new_text = String::from("starting")?;
+    defer @new_text.free();
+    let old_text = String::from("waiting")?;
+
+    let banner = mut Banner { title: &x, label: &old_text };
+    attach(&mut banner, &old_text);
+
+    // error: banner.label points at old_text, and banner is used below
+    // @old_text.free();
+    // error: title is not mut
+    // banner.title = &new_text;
+
+    attach_locked(&mut banner, &new_text);
+    @old_text.free();               // ok: banner.label is new_text now
+    io::println("{}: {}", banner.title, banner.label);
+
+    // Invalidation.
+    let lobby = mut Lobby { players: List::from([]) };
+    defer @lobby.free();
+
+    let ada = Player { name: String::from("Ada")?, hp: @hp };
+    lobby.players.push(@ada);       // len was 0, now 1
+
+    let health = &lobby.players[0].hp;
+    lobby.players[0].hp = 80;
+    io::println("{}", health);      // ok: nothing is inside a u8
+
+    let first = &lobby.players[0];  // requires players.len() > 0
+    let bo = Player { name: String::from("Bo")?, hp: 100 };
+    lobby.players.push(@bo);        // len was 1, now 2
+    first.name.print();             // ok: players[0] still exists
+
+    io::println("{}", name_at(&lobby, 1));  // ok: 1 < 2
+
+    let teams = mut Teams { red: 40, blue: 24 };
+    split_evenly(&mut teams);
+
+    return Result::Ok(0);
+}
