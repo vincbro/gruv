@@ -167,6 +167,30 @@ impl Checker<'_> {
             );
             return Err(Error::TryReturn(position, what));
         }
+        let giving = Self::failure_value(shape, local, returned, index, position);
+        let (mut stmts, last, kept) = if self.defers.is_empty() {
+            (Vec::new(), ir::Stmt::Return(Some(giving)), None)
+        } else {
+            let (kept, returned) = self.keep_returned(giving);
+            let last = ir::Stmt::Return(Some(Self::read_returned(&returned, position)));
+            (vec![kept], last, Some(returned))
+        };
+        stmts.extend(self.return_defers(kept.as_ref())?);
+        stmts.push(last);
+        self.exit_scopes(0, position, "is still owned when `?` returns");
+        self.graph.jump();
+        Ok(ir::Exit::Return(stmts.into_iter().collect()))
+    }
+
+    /// The value `?` returns on failure: the failure variant of the proc's return type, holding
+    /// what the failure held.
+    fn failure_value(
+        shape: &Shape,
+        local: &str,
+        returned: EnumId,
+        index: usize,
+        position: Position,
+    ) -> ir::Expr {
         let data: Vec<ir::Expr> = shape
             .failure_ty
             .map(|ty| ir::Expr {
@@ -181,23 +205,11 @@ impl Checker<'_> {
             })
             .into_iter()
             .collect();
-        let giving = ir::Expr {
+        ir::Expr {
             kind: ir::ExprKind::Variant(returned, index, data.into_iter().collect()),
             ty: Some(Type::Enum(returned)),
             position,
-        };
-        let (mut stmts, last, kept) = if self.defers.is_empty() {
-            (Vec::new(), ir::Stmt::Return(Some(giving)), None)
-        } else {
-            let (kept, returned) = self.keep_returned(giving);
-            let last = ir::Stmt::Return(Some(Self::read_returned(&returned, position)));
-            (vec![kept], last, Some(returned))
-        };
-        stmts.extend(self.return_defers(kept.as_ref())?);
-        stmts.push(last);
-        self.exit_scopes(0, position, "is still owned when `?` returns");
-        self.graph.jump();
-        Ok(ir::Exit::Return(stmts.into_iter().collect()))
+        }
     }
 
     /// The handler block, with the failure bound to its name if it has one. Returns what the
