@@ -913,7 +913,11 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 
 Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says in a line what it means. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
 
+`gruv c file.gruv` prints the generated C of a program that has no errors, with a `// from file.gruv:LINES` line before each part. `--lines 3-9` gives the functions, structs and `raw` items that touch those lines, whole, and `--item name` gives the function or struct with that name. A program with errors prints them instead.
+
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
+
+> **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct comes out of `gruv.h`, where all the structs are.
 
 ## 15. Not yet
 
@@ -955,5 +959,6 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 20 | `raw` without `proc`. | **Decided** in direction, not built. |
 | 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
+| 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 
 Also open, and only in the spec and `HOLES.md` so far: the order C runs arguments and operands in and what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

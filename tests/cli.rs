@@ -154,4 +154,65 @@ mod tests {
         let output = gruv().args(["explain", "E9999"]).output().unwrap();
         assert_eq!(output.status.code(), Some(1), "an unknown code fails");
     }
+
+    #[test]
+    fn c_prints_one_item_with_the_lines_it_came_from() {
+        let folder =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("c-item-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("main.gruv");
+        fs::write(
+            &file,
+            "proc twice(a: i32) i32 {\n    return a * 2;\n}\n\nproc main() { }\n",
+        )
+        .unwrap();
+        let by_name = gruv()
+            .arg("c")
+            .arg(&file)
+            .args(["--item", "twice"])
+            .output()
+            .unwrap();
+        let by_lines = gruv()
+            .arg("c")
+            .arg(&file)
+            .args(["--lines", "2"])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&by_name.stdout);
+        assert!(by_name.status.success(), "{stdout}");
+        assert!(stdout.starts_with("// from main.gruv:1-3\n"), "{stdout}");
+        assert!(
+            stdout.contains("g_main__twice("),
+            "the whole function: {stdout}"
+        );
+        assert!(
+            !stdout.contains("g_main__main"),
+            "and nothing else: {stdout}"
+        );
+        assert_eq!(
+            by_lines.stdout, by_name.stdout,
+            "a line inside it gives the same item"
+        );
+        let missing = gruv()
+            .arg("c")
+            .arg(&file)
+            .args(["--item", "nope"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&missing.stderr);
+        assert_eq!(missing.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("error[E0009]"), "{stderr}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn c_of_a_broken_program_prints_its_errors() {
+        let file = two_broken_procs("c-broken");
+        let output = gruv().arg("c").arg(&file).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("error[E0307]"), "{stderr}");
+        assert!(output.stdout.is_empty(), "no C for a program with errors");
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
 }
