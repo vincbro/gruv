@@ -551,7 +551,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### a generic proc can drop a bare `T`, and `T` has no methods but gives an empty message
 
-- **Status:** open (a leak is possible, nothing unsafe; it waits for the ownership step)
+- **Status:** closed by C7 (ownership). A generic body that drops a plain `T` is `E0400`, and `@a.free()` on a `T` is accepted. `attack4_generic_overflow_inside_a_generic_proc`, `attack4_generic_default_argument_before_the_maybe` and `attack4_generic_return_the_same_owner_in_two_paths` now hand over what they do not return with `@x.leak()`.
 - **Found:** attacking generics (slice P3d), 2026-12-24.
 - **Hole:** the spec says the body of a generic proc must pass a plain `T` on exactly once on every path, and cannot drop it. The checker accepts a body that never uses it:
 
@@ -571,7 +571,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
   The pointer is lost. A non-generic proc that drops an `@Holder` is accepted the same way until `free`, `leak` and "freed, moved or leaked on every path" are built (C7). Also, `@value.free()` on a `T` (the spec's `consume<T>`) gives `E0309` "`` is not imported, add `import ;`", with an empty name, where `@x.free()` on an `i32` says "`i32` has no method `free`".
 - **Observed:** it compiles, and the empty-named import error. **Expected:** the first is an error once ownership is checked; the second says "`T` has no method `free`".
 - **Leaning:** both with C7.
-- **Test:** none yet.
+- **Test:** `own_generic_drops_a_bare_t` is not needed: the three attack4 programs above carry it.
 
 ### a generic proc cannot ask for pure data, so `#Box<T>` is rejected for numbers too
 

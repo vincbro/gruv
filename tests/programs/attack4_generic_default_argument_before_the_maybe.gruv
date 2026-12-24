@@ -1,7 +1,7 @@
 // exit: 5
 proc unwrap_or<T>(d: T, m: @Maybe<T>) T {
     match @m {
-        Maybe::Some(x) => { return @x; }
+        Maybe::Some(x) => { @d.leak(); return @x; }
         Maybe::None => { return @d; }
     }
 }
