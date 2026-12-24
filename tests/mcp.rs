@@ -111,7 +111,8 @@ mod tests {
                 "explain",
                 "c",
                 "signature",
-                "inspect"
+                "inspect",
+                "diff"
             ]
         );
 

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use super::{Error, Result, book, c, examples, inspect, search, signature};
+use super::{Error, Result, book, c, diff, examples, inspect, search, signature};
 use crate::{
     driver,
     query::{self, Diagnostic, Source},
@@ -111,7 +111,44 @@ pub(crate) fn list() -> Vec<Value> {
             }),
             &[],
         ),
+        diff_tool(),
     ]
+}
+
+/// The description of `diff`.
+fn diff_tool() -> Value {
+    tool(
+        "diff",
+        "What a change did to the guarantees of a program, so that an error cannot be \
+         made to go away unnoticed. Compares an `old` and a `new` program, which both have \
+         to pass `check` (otherwise you get the errors of the old one, or of the new one, \
+         and no diff). Returns the changes, each with its `kind`, `item`, `file`, `line` \
+         and `detail`: raw_added, raw_removed, copy_added, copy_removed, func_became_proc, \
+         proc_became_func, freeze_added, freeze_removed, param_changed, signature_changed, \
+         item_added, item_removed, visibility_changed. Empty for code that only changed \
+         in layout or comments.",
+        &json!({
+            "old": program_property("The old program."),
+            "new": program_property("The new program."),
+            "old_path": text("The path of the old entry file, instead of `old`."),
+            "new_path": text("The path of the new entry file, instead of `new`."),
+        }),
+        &[],
+    )
+}
+
+/// A program given as text, for `diff`.
+fn program_property(about: &str) -> Value {
+    json!({
+        "type": "object",
+        "description": about,
+        "properties": {
+            "source": text("The text of the entry file."),
+            "name": text("The module name of `source`, default `main`."),
+            "imports": imports_property(),
+        },
+        "required": ["source"],
+    })
 }
 
 /// The `imports` property that the tools that take a program share.
@@ -151,6 +188,7 @@ pub(crate) fn call(name: &str, arguments: &Map<String, Value>) -> Result<String>
         "c" => c::call(arguments),
         "signature" => signature::call(arguments),
         "inspect" => inspect::call(arguments),
+        "diff" => diff::call(arguments),
         other => Err(Error::UnknownTool(other.to_owned())),
     }
 }
@@ -369,6 +407,26 @@ mod tests {
             !files.is_empty(),
             "the primer shows a file that is imported"
         );
+    }
+
+    #[test]
+    fn primer_diff_example_gives_the_changes_it_shows() {
+        let block = |marker: &str| {
+            book::primer()
+                .split("```")
+                .find(|block| block.contains(marker))
+                .and_then(|block| block.split_once('\n'))
+                .map(|(_, text)| text)
+                .unwrap()
+        };
+        let source = |text| Source { name: "main", text };
+        let changes = query::diff(
+            (source(block("// before")), &[]),
+            (source(block("// after")), &[]),
+        )
+        .unwrap();
+        let shown = diff::text_of(&changes);
+        assert_eq!(shown, block("main.gruv:2: copy_added"));
     }
 
     #[test]

@@ -27,6 +27,10 @@ pub(crate) enum Error {
     BothLineAndName,
     #[error("give `line` (and maybe `column`), or `name`")]
     NothingToInspect,
+    #[error("give `{0}`, a program as {{source, imports}}, or `{0}_path`, a file on disk")]
+    NoSide(&'static str),
+    #[error("give `{0}` or `{0}_path`, not both")]
+    BothSides(&'static str),
     #[error(transparent)]
     Driver(#[from] driver::Error),
 }

@@ -280,3 +280,12 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 - **Observed:** no answer, exit 1, an error message and no panic. **Expected:** a `-32700` answer for line 1 and `{}` for line 2.
 - **Test:** `mcp_stops_with_a_message_on_input_that_is_not_utf8` in `tests/robust.rs` pins today's end.
+
+### `gruv diff` counts only the expression forms it knows
+
+- **Status:** open
+- **Found:** writing `gruv diff` (step T3), 2026-12-24.
+- **Hole:** `.copy()` and `#x` are counted by a visitor over the parse tree in `src/query/diff.rs`, whose `match` on statements and expressions ends in a wildcard, because those enums are about to grow (`match`, `if ... is`). A new form that holds other expressions is not walked until it is added there, so a `.copy()` or `#x` inside it is not counted and a change that adds one is missing from the diff. That is a missed guarantee change, not an unsafe program, but it is the kind of thing `diff` exists to show.
+- **Leaning:** every step that adds a statement or expression form adds it to `count_stmt` and `count_expr`, with a case in the table of `src/query/diff.rs`. A wildcard-free match would turn the omission into a compile error at the cost of a harder merge.
+- **Also not reported:** a changed body of a `raw` function (the C is not read) and a `raw` item moved from one file to another with the same text (it is `raw_removed` and `raw_added`).
+- **Test:** none yet.
