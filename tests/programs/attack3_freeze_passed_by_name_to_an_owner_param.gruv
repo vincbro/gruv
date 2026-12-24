@@ -1,0 +1,8 @@
+// error: expected `P`, found `#P`
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+
+proc main() i32 {
+    let f = #P { x: 3 };
+    return eat(f);
+}

@@ -1,0 +1,10 @@
+// error: not pure data
+struct In { p: @*c::void, }
+struct Out { i: @In, }
+enum E {
+    A(Out),
+    B,
+}
+E has Copy;
+
+proc main() i32 { return 0; }

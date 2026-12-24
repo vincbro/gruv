@@ -1,0 +1,16 @@
+// exit: 9
+enum E {
+    A(i32),
+    B,
+}
+E has Copy;
+
+proc main() i32 {
+    let e = #E::A(3);
+    let mut c = e.copy();
+    c = E::A(9);
+    match @c {
+        E::A(n) => { return n.copy(); }
+        E::B => { return 0; }
+    }
+}

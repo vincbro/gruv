@@ -1,0 +1,7 @@
+// error: `H` is not pure data, its field `s.Full.0.p` is a pointer
+struct H { s: @Slot, }
+enum Slot { Full(Inner), Empty, }
+struct Inner { p: @*c::char, }
+func f(h: #H) i32 { return 0; }
+
+proc main() i32 { return 0; }

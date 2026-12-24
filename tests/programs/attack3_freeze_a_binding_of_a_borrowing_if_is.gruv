@@ -1,0 +1,14 @@
+// error: `p` is not an owned variable, so it cannot be frozen
+struct P { x: @i32, }
+enum E {
+    A(P),
+    B,
+}
+
+proc main() i32 {
+    let e = E::A(P { x: 1 });
+    if &e is E::A(p) {
+        let f = #p;
+    }
+    return 0;
+}

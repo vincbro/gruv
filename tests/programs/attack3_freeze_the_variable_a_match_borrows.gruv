@@ -1,0 +1,11 @@
+// error: is borrowed by the `match` or `is`
+enum E { A(i32), B, }
+
+proc main() i32 {
+    let e = E::A(1);
+    match &e {
+        E::A(n) => { let f = #e; }
+        E::B => { }
+    }
+    return 0;
+}

@@ -1,0 +1,24 @@
+// prints: 55
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct P { x: @i32, }
+P has Copy;
+enum E {
+    A(P),
+    B,
+}
+
+func read(p: @P) i32 { return p.x.copy(); }
+
+proc main() {
+    let a = E::A(P { x: 5 });
+    match &a {
+        E::A(p) => { let q = p.copy(); t(read(q.copy())); t(read(q.copy())); }
+        E::B => { }
+    }
+    end();
+}

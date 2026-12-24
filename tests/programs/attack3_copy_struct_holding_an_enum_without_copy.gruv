@@ -1,0 +1,9 @@
+// error: `S` cannot have `Copy`, its field `e` does not
+enum E {
+    A(i32),
+    B,
+}
+struct S { e: @E, }
+S has Copy;
+
+proc main() i32 { return 0; }

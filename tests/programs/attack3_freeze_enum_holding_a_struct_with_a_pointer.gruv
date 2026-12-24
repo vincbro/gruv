@@ -1,0 +1,19 @@
+// error: not pure data
+raw {
+    #include <stdlib.h>
+}
+raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+
+struct Handle {
+    p: @*c::void,
+}
+
+enum Slot {
+    Full(Handle),
+    Empty,
+}
+
+proc main() i32 {
+    let s = #Slot::Full(Handle { p: alloc(8) });
+    return 0;
+}

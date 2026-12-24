@@ -1,0 +1,11 @@
+// exit: 9
+struct P { x: @i32, }
+func id(p: #P) #P { return p; }
+func make() #P { return #P { x: 9 }; }
+func read(p: #P) i32 { return p.x.copy(); }
+
+proc main() i32 {
+    let f = make();
+    let g = id(f);
+    return read(f) + read(g) - 9;
+}

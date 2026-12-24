@@ -1,0 +1,9 @@
+// error: `E` already has `Copy`
+enum E {
+    A(i32),
+    B,
+}
+E has Copy;
+E has Copy;
+
+proc main() i32 { return 0; }

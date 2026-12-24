@@ -1,0 +1,9 @@
+// exit: 6
+struct P { x: @i32, }
+struct H { p: #P, }
+func look(p: #P) i32 { return p.x.copy(); }
+
+proc main() i32 {
+    let h = H { p: #P { x: 3 } };
+    return look(h.p) + look(h.p);
+}

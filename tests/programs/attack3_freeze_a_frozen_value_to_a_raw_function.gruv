@@ -1,0 +1,8 @@
+// exit: 6
+struct P { x: @i32, }
+raw peek(p: #P) i32 { return p.x; }
+
+proc main() i32 {
+    let f = #P { x: 3 };
+    return peek(f) + peek(f);
+}
