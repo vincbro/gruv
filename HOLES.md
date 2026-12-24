@@ -65,6 +65,39 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Leaning:** `disposal` is a list of the ways that paths end, or `mixed`, in the way that `moved` says `some_path`.
 - **Test:** none yet. `tests/attack5.rs` pins the single-path cases.
 
+### UNSAFE PROGRAM ACCEPTED: an owner freed before a loop and given a new value inside it leaks
+
+- **Status:** open (**unsafe: the compiler accepts a program that leaks**)
+- **Found:** by the stress test of slice P3e (`tests/own_stress.rs`, seeds 1735554601 and 1735554684), 2026-12-24.
+- **Hole:** an owner that has been freed, moved or leaked can be given a new value (the rule that lets a loop renew a buffer). When that happens inside a loop, the value it gets in one pass is still owned when the next pass starts, and when the loop is left, and neither is looked at:
+
+  ```gruv
+  raw {
+      #include <stdlib.h>
+  }
+
+  raw alloc(n: usize) @*c::void {
+      return calloc(n, 1);
+  }
+
+  proc main() {
+      let mut p = alloc(4);
+      @p.free();
+      let mut i = 0;
+      while i < 2 {
+          i += 1;
+          p = alloc(4);       // the second pass overwrites the first pass's pointer
+      }
+      // and the last one is never freed
+  }
+  ```
+
+  The same holds with `@p.leak()` or a move in place of the `free`, with the new value given in only one branch of an `if` in the loop, and with a `free` in one branch of the loop body only (`p = alloc(4); if n == 1 { @p.free(); }`). Without the first `free` the program is `E0402`, and so is a `free` before the new value in the same pass, which is the form that is safe (`own_loop_replaces_an_owner_after_freeing_it`).
+- **Observed:** exit 0, nothing on stderr. Under macOS `leaks --atExit` the program above reports `2 leaks for 32 total leaked bytes`. **Expected:** `E0402` at `p = alloc(4)` (a pass can start with `p` still owned), and `E0400` at the end of `main`.
+- **Reading of the cause:** `src/check/graph.rs` walks a loop as its first pass and compares only what is moved at the back edge with what was moved at the entry (`ClosedLoop::again`). Where an owner stands at the back edge is not compared, and the first pass never joins it into the loop's exit, so "owned again at the end of the body" reaches neither the overwrite check nor the exit of the scope.
+- **Leaning:** compare the owned set at the back edge with the owned set at the entry as well: an owner that is gone at the entry and owned at the back edge is `E0402`, and the owned set at the back edge joins the loop's exit.
+- **Test:** none: the suite cannot hold a program that is accepted and leaks. The two seeds are skipped in `tests/own_stress.rs`, which points here.
+
 ### a `while true` that leaves through `break` after freeing is rejected
 
 - **Status:** open (rejects a safe program)
