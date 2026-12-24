@@ -1,0 +1,9 @@
+// error: Result
+proc main() i32 {
+    let t: Maybe<i32> = Maybe::None;
+    match &t {
+        Maybe::Some(n) => { return 1; }
+        Result::Err(e) => { return 2; }
+    }
+    return 0;
+}

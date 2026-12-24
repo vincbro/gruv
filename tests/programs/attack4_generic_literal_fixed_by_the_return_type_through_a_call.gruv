@@ -1,0 +1,12 @@
+// exit: 200
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let x: u8 = keep(200);
+    if x == 200 {
+        return 200;
+    }
+    return 0;
+}

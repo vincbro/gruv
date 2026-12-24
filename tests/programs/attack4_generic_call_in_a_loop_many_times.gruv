@@ -1,0 +1,18 @@
+// exit: 0
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let mut i = 0;
+    let mut total = 0;
+    while i < 1000 {
+        let x = keep(i.copy());
+        total += x;
+        i += 1;
+    }
+    if total != 499500 {
+        return 1;
+    }
+    return 0;
+}

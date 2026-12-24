@@ -1,0 +1,14 @@
+// exit: 2
+enum Result<T> {
+    Fine(T),
+    Broken,
+}
+
+proc main() i32 {
+    let r = Result::Fine(2);
+    let m: Maybe<i32> = Maybe::None;
+    match @r {
+        Result::Fine(n) => { return n.copy(); }
+        Result::Broken => { return 0; }
+    }
+}

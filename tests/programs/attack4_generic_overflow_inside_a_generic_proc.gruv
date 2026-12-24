@@ -1,0 +1,9 @@
+// panic: integer overflow
+proc bump<T>(a: T, n: u8) u8 {
+    return n + 1;
+}
+
+proc main() i32 {
+    let r = bump(true, 255);
+    return 0;
+}

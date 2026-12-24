@@ -1,0 +1,8 @@
+// error: missing
+proc main() i32 {
+    let t: Maybe<i32> = Maybe::None;
+    match &t {
+        Maybe::Some(n) => { return 1; }
+    }
+    return 0;
+}

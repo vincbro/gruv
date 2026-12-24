@@ -1,0 +1,6 @@
+// error: expected `i32`, found `bool`
+proc main() i32 {
+    let mut m: Maybe<i32> = Maybe::None;
+    m = Maybe::Some(true);
+    return 0;
+}

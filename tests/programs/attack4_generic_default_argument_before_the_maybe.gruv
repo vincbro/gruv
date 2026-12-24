@@ -1,0 +1,12 @@
+// exit: 5
+proc unwrap_or<T>(d: T, m: @Maybe<T>) T {
+    match @m {
+        Maybe::Some(x) => { return @x; }
+        Maybe::None => { return @d; }
+    }
+}
+
+proc main() i32 {
+    let a = unwrap_or(5, Maybe::None);
+    return a.copy();
+}

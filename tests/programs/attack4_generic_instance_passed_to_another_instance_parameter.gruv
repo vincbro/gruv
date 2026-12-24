@@ -1,0 +1,10 @@
+// error: expected `Maybe<bool>`, found `Maybe<i32>`
+proc take(m: @Maybe<bool>) {
+    return;
+}
+
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::None;
+    take(@m);
+    return 0;
+}

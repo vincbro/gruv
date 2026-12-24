@@ -1,0 +1,14 @@
+// error: does not cover `Tri::C`
+enum Tri<T> {
+    A(T),
+    B,
+    C,
+}
+
+proc main() i32 {
+    let t: Tri<i32> = Tri::B;
+    match &t {
+        Tri::A(n) => { return 1; }
+        Tri::B => { return 2; }
+    }
+}
