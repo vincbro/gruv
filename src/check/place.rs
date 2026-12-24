@@ -69,7 +69,7 @@ impl Checker<'_> {
                 })
             }
             ExprKind::Field(base, field) => {
-                let mut info = self.place(base)?;
+                let mut info = self.place_before_dot(base)?;
                 let inside_frozen = matches!(info.ty, Type::Frozen(_));
                 let Type::Struct(id) = info.ty.thaw() else {
                     return Err(Error::NoFields(
@@ -107,6 +107,17 @@ impl Checker<'_> {
             }
             _ => Err(Error::NotAPlace(position)),
         }
+    }
+
+    /// Like [`Self::place`] for what is written before a `.`: a name that is not a variable
+    /// may be a module used the way other languages do.
+    pub(super) fn place_before_dot(&mut self, expr: &ast::Expr) -> Result<PlaceInfo> {
+        self.place(expr).map_err(|error| match (error, &expr.kind) {
+            (Error::UnknownVariable(position, name), ExprKind::Name(_)) => {
+                Error::UnknownBeforeDot(position, name)
+            }
+            (error, _) => error,
+        })
     }
 
     pub(super) fn require_writable(info: &PlaceInfo, position: Position) -> Result<()> {

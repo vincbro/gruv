@@ -4,8 +4,11 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 
 ## The tools
 
-- `gruv check FILE` prints every error with a code (`E0344`) and the places that led to it. `gruv explain E0344` says what a code means, with a wrong and a right program. In this server: the `check` and `explain` tools.
+- `gruv check FILE` prints every error with a code (`E0344`) and the places that led to it, or `ok: no errors in FILE` when there are none (the `check` tool returns `ok: true`). `gruv explain E0344` says what a code means, with a wrong and a right program. In this server: the `check` and `explain` tools.
 - `gruv run FILE` compiles and runs, `gruv build FILE` writes the C to `build/NAME/`.
+- `gruv signature FILE [NAME]` says how each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), what it returns, whether it is `pub` or `raw`, and what the structs hold, as JSON. `gruv c FILE [--lines A-B | --item NAME]` prints the C that part became, with the Gruv lines it came from. In this server: the `signature` and `c` tools. Use `signature` before calling a proc you did not write, and `c` to see what `raw` or a borrow turned into.
+- `gruv inspect FILE LINE[:COL]` says what the compiler knows at a line: each variable in scope with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path, or not) and where, and its last use. `gruv inspect FILE --name X` does the same for a variable, and for a proc (signature, what it calls, what calls it) or a struct (fields, abilities). In this server: the `inspect` tool. Use it when `check` says a value was moved and you want to see which paths moved it.
+- `gruv run` and `gruv build` print each error once, in the same form as `check`.
 - Write the program, check it, read the codes, fix, repeat. Don't guess a fix for an error you don't understand: call `explain`.
 
 ## What a program looks like
@@ -35,7 +38,45 @@ proc main() i32 {
 - A struct literal needs `(parentheses)` around it in an `if` or `while` header.
 - Procs can be used before they are defined. A proc that returns a value must return on every path.
 
+## Files and modules: `::`, never `.`
+
+`import shapes;` finds `shapes.gruv` next to the main file. Everything from it is reached as `shapes::item` or `shapes::Type`, and only what it marks `pub`. A dot is for fields and methods, so `shapes.area(..)` is an error (`E0307`).
+
+```gruv
+// file shapes.gruv
+pub struct Rect {
+    w: @i32,
+    h: @i32,
+}
+
+pub proc make(w: i32, h: i32) Rect {
+    return Rect { w: w.copy(), h: h.copy() };
+}
+
+pub proc area(r: &Rect) i32 {
+    return r.w * r.h;
+}
+```
+
+```gruv
+// exit: 12
+import shapes;
+
+proc main() i32 {
+    let r = shapes::make(3, 4);
+    return shapes::area(&r);
+}
+```
+
 ## Ownership: the part that is not Rust
+
+Three patterns come up all the time, so learn them first:
+
+- A bare number variable is not allowed where a value is wanted: write `return n.copy();`, `let c = n.copy();` or `f(n.copy())` (or `@n` to move it). Otherwise `E0341`.
+- Operators read in place, so `x = x + 1;`, `a * b` and `n < 10` need no mark.
+- Any other value is marked at every use: `@p`, `&p`, `&mut p`, `p.copy()`.
+
+A return type needs no `@`: `proc make() Rect` and `proc make() @Rect` are the same, and the primer writes the short form. A parameter of a number type is owned too (`n: i32` means `n: @i32`).
 
 A value that is not a plain number is never used bare. Every use says what happens to it:
 
@@ -75,6 +116,18 @@ proc main() {
 ```
 
 ## Mistakes to expect
+
+Each of these comes from writing Rust, with the code you get and the fix:
+
+| You wrote | You get | Write |
+| --- | --- | --- |
+| `shapes.area(&r)` | `E0307` unknown variable `shapes` | `shapes::area(&r)`, after `import shapes;` |
+| `return n;` or `let b = a;` with a number | `E0341` | `return n.copy();`, `let b = a.copy();` |
+| `let c = Counter { .. }; c.n = 1;`, also with `let mut c` | `E0349` read-only | `let c = mut Counter { .. };` and `n: @mut i32` |
+| `poke(&mut q)` where `let q = ..` | `E0349` `q` is read-only | declare it `let q = mut ..;` |
+| `a = 2;` where `let a = 1;` | `E0311` | `let mut a = 1;` |
+| `eat(@p); eat(@p);` | `E0344` moved | borrow with `&p`, or copy with `p.copy()` |
+| `let r = &mut q;` or `let v = &p;` | `E0343` | pass the borrow straight to a call: `poke(&mut q)` |
 
 - **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `match`, `Vec`, `String`, `println!`, generics, enums, traits, closures, arrays or `for`. Procs, structs, `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
 - **A bare variable where a mark is needed.** `let b = a;`, `f(p)` and `return p;` need `@p`, `&p` or `p.copy()` (`E0341`, `E0352`, `E0353`). `return n;` with a number needs `return n.copy();`.

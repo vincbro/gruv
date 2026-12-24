@@ -42,6 +42,9 @@
 
 use std::collections::HashMap;
 
+pub(crate) use states::MovedLocal;
+pub(super) use states::Point;
+
 use super::{Error, variable};
 use crate::ast::Position;
 
@@ -487,6 +490,7 @@ impl Graph {
 
 #[cfg(test)]
 mod fuzz;
+mod states;
 
 #[cfg(test)]
 mod tests {

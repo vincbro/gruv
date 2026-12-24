@@ -225,7 +225,7 @@ impl Checker<'_> {
         mode: Mode,
     ) -> Result<ir::Expr> {
         let position = receiver.position;
-        let info = self.place(receiver)?;
+        let info = self.place_before_dot(receiver)?;
         match (mode, consuming) {
             (Mode::Frozen, false) => Ok(Self::read(&info, position)),
             (Mode::Own, true) => self.take(&info, receiver, position),
@@ -270,7 +270,7 @@ impl Checker<'_> {
         if name == "copy" {
             return self.copy(receiver, args, consuming, position);
         }
-        let info = self.place(receiver)?;
+        let info = self.place_before_dot(receiver)?;
         let Type::Struct(id) = info.ty.thaw() else {
             return Err(Error::UnknownMethod(
                 position,
@@ -319,7 +319,7 @@ impl Checker<'_> {
         if !args.is_empty() {
             return Err(Error::CopyArguments(position));
         }
-        let info = self.place(receiver)?;
+        let info = self.place_before_dot(receiver)?;
         if let Type::Struct(id) = info.ty.thaw() {
             let definition = self.module.declarations.struct_def(id);
             if !definition.copy {

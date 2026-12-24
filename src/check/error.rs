@@ -21,6 +21,14 @@ pub(crate) enum Error {
     UnknownType(Position, Box<str>),
     #[error("{0}: unknown variable `{1}`")]
     UnknownVariable(Position, Box<str>),
+    #[error(
+        "{0}: unknown variable `{1}`: `{1}` is a module, which is used as `{1}::item`, not `{1}.item`"
+    )]
+    ModuleAsVariable(Position, Box<str>),
+    #[error(
+        "{0}: unknown variable `{1}`: if `{1}` is a module, add `import {1};` and use it as `{1}::item`, not `{1}.item`"
+    )]
+    UnknownBeforeDot(Position, Box<str>),
     #[error("{0}: unknown proc `{1}`")]
     UnknownProc(Position, Box<str>),
     #[error("{0}: `{1}` is not imported, add `import {1};`")]
@@ -248,7 +256,9 @@ impl Error {
             Self::DuplicateVariable(..) => Code::DuplicateVariable,
             Self::DuplicateParam(..) => Code::DuplicateParam,
             Self::UnknownType(..) => Code::UnknownType,
-            Self::UnknownVariable(..) => Code::UnknownVariable,
+            Self::UnknownVariable(..) | Self::ModuleAsVariable(..) | Self::UnknownBeforeDot(..) => {
+                Code::UnknownVariable
+            }
             Self::UnknownProc(..) => Code::UnknownProc,
             Self::NotImported(..) => Code::NotImported,
             Self::Private { .. } => Code::Private,
@@ -342,6 +352,8 @@ impl Error {
             | Self::DuplicateParam(position, ..)
             | Self::UnknownType(position, ..)
             | Self::UnknownVariable(position, ..)
+            | Self::ModuleAsVariable(position, ..)
+            | Self::UnknownBeforeDot(position, ..)
             | Self::UnknownProc(position, ..)
             | Self::NotImported(position, ..)
             | Self::NotMutable(position, ..)

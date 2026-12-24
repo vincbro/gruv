@@ -203,11 +203,14 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [ ] Errors as data: a code, and a source location for each link in the chain
 - [x] A source map from Gruv lines to the generated C (functions, structs and `raw` items; `gruv c FILE [--lines A-B | --item NAME]`)
 - [x] `gruv mcp` with `learn`, `search`, `check` and `explain`, each also a command, and a wrong and a right program for every code a program can give
-- [ ] `gruv mcp`: `inspect`, `signature`, `c`
+- [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
+- [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
+- [x] Fixes from a fresh agent's first programs: a hint on `shapes.item` (`E0307`), `run` and `build` print each error once with its code, `gruv check` says `ok`, and the primer teaches `::`, the number patterns and the mistakes to expect
 - [ ] `gruv diff`: what a change did to the guarantees
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
-- [ ] Language server (lamp): diagnostics, go to definition, completion
+- [x] Language server (lamp), `gruv lsp`: diagnostics, hover and go to definition; setup for wend in `editors/lsp.md`
+- [ ] Language server: completion, hover from the checker's types (so also fields and methods), hover that shows where a value moved
 - [ ] Hover: tags, dropped tags and inferred effects
 - [ ] Show where a value was moved
 - [ ] Formatter (polish), `gruv fmt`

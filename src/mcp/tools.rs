@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use super::{Error, Result, book, examples, search};
+use super::{Error, Result, book, c, examples, inspect, search, signature};
 use crate::{
     driver,
     query::{self, Diagnostic, Source},
@@ -46,15 +46,7 @@ pub(crate) fn list() -> Vec<Value> {
                 "source": text("The text of the entry file."),
                 "name": text("The module name of `source`, default `main`."),
                 "path": text("The path of a .gruv file, instead of `source`."),
-                "imports": {
-                    "type": "array",
-                    "description": "The other files of the program, for `source`.",
-                    "items": {
-                        "type": "object",
-                        "properties": {"name": {"type": "string"}, "text": {"type": "string"}},
-                        "required": ["name", "text"],
-                    },
-                },
+                "imports": imports_property(),
             }),
             &[],
         ),
@@ -64,7 +56,75 @@ pub(crate) fn list() -> Vec<Value> {
             &json!({"code": text("The error code, such as `E0344`.")}),
             &["code"],
         ),
+        tool(
+            "c",
+            "The C that Gruv generates, for the whole file, for the items on some `lines`, or \
+             for one `item`, with a `// from file.gruv:LINES` line before each part, and for \
+             each part the Gruv and C line ranges. Only whole functions, structs and `raw` \
+             items come out. Inputs are as for `check`. A program that does not pass `check` \
+             gets its errors and no C.",
+            &json!({
+                "source": text("The text of the entry file."),
+                "name": text("The module name of `source`, default `main`."),
+                "path": text("The path of a .gruv file, instead of `source`."),
+                "imports": imports_property(),
+                "lines": text("Lines of the entry file, such as `3-9` or `4`."),
+                "item": text("The name of a function or struct, instead of `lines`."),
+            }),
+            &[],
+        ),
+        tool(
+            "signature",
+            "How procs take their values (`@` own, `@mut`, `&` borrow, `&mut`) with their \
+             types, what they return, whether they are `pub` or `raw`, and where they are; and \
+             the fields of structs, whether they are `open`, and what they `has`. With a \
+             `name` (`proc` or `module::proc`, or a struct) only that one, in any file; \
+             without, everything in the entry file. Give `source` or `path` as for `check`.",
+            &json!({
+                "source": text("The text of the entry file."),
+                "module": text("The module name of `source`, default `main`."),
+                "path": text("The path of a .gruv file, instead of `source`."),
+                "imports": imports_property(),
+                "name": text("A proc or struct name, or `module::name`."),
+            }),
+            &[],
+        ),
+        tool(
+            "inspect",
+            "What the compiler knows at a `line` of the entry file (with a `column`, if the line \
+             has several statements) or about a `name`. For a line: the variables in scope with \
+             their type, how each is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether \
+             it can be reassigned or written to, where it is declared, whether it is moved \
+             before and after that statement (on every path, on some path, or not) and where, \
+             and its last use. For a name: the variable (in each proc that has one), the proc \
+             with its signature, what it calls and what calls it, or the struct with its \
+             fields and abilities. A program with errors gets the errors at or before the \
+             line. Give `source` or `path` as for `check`.",
+            &json!({
+                "source": text("The text of the entry file."),
+                "module": text("The module name of `source`, default `main`."),
+                "path": text("The path of a .gruv file, instead of `source`."),
+                "imports": imports_property(),
+                "line": json!({"type": "integer", "description": "A line of the entry file, from 1."}),
+                "column": json!({"type": "integer", "description": "A column on that line, from 1."}),
+                "name": text("A variable, proc or struct name, or `module::name`, instead of `line`."),
+            }),
+            &[],
+        ),
     ]
+}
+
+/// The `imports` property that the tools that take a program share.
+fn imports_property() -> Value {
+    json!({
+        "type": "array",
+        "description": "The other files of the program, for `source`.",
+        "items": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "text": {"type": "string"}},
+            "required": ["name", "text"],
+        },
+    })
 }
 
 /// The description of one tool in the protocol's form.
@@ -88,11 +148,14 @@ pub(crate) fn call(name: &str, arguments: &Map<String, Value>) -> Result<String>
         "search" => Ok(search_text(required_string(arguments, "query")?)),
         "check" => check(arguments),
         "explain" => explain(required_string(arguments, "code")?),
+        "c" => c::call(arguments),
+        "signature" => signature::call(arguments),
+        "inspect" => inspect::call(arguments),
         other => Err(Error::UnknownTool(other.to_owned())),
     }
 }
 
-fn optional_string<'a>(
+pub(super) fn optional_string<'a>(
     arguments: &'a Map<String, Value>,
     key: &'static str,
 ) -> Result<Option<&'a str>> {
@@ -153,19 +216,25 @@ pub(crate) fn search_text(query: &str) -> String {
 
 /// The diagnostics of `arguments`, as JSON text.
 fn check(arguments: &Map<String, Value>) -> Result<String> {
-    let diagnostics = match (
-        optional_string(arguments, "source")?,
-        optional_string(arguments, "path")?,
-    ) {
-        (Some(source), _) => check_source(source, arguments)?,
-        (None, Some(path)) => driver::check(Path::new(path))?,
-        (None, None) => return Err(Error::NothingToCheck),
-    };
+    let diagnostics = with_program(arguments, "name", query::check_sources, driver::check)?;
     Ok(diagnostics_json(&diagnostics))
 }
 
-fn check_source(source: &str, arguments: &Map<String, Value>) -> Result<Vec<Diagnostic>> {
-    let name = optional_string(arguments, "name")?.unwrap_or(DEFAULT_NAME);
+/// Runs `on_source` on the program in `arguments` given as text, or `on_path` on the one given
+/// as a path. The module name of the text is under `module_key`.
+pub(super) fn with_program<T>(
+    arguments: &Map<String, Value>,
+    module_key: &'static str,
+    on_source: impl FnOnce(Source<'_>, &[Source<'_>]) -> T,
+    on_path: impl FnOnce(&Path) -> driver::Result<T>,
+) -> Result<T> {
+    let source = optional_string(arguments, "source")?;
+    let path = optional_string(arguments, "path")?;
+    let Some(text) = source else {
+        let path = path.ok_or(Error::NothingToCheck)?;
+        return Ok(on_path(Path::new(path))?);
+    };
+    let name = optional_string(arguments, module_key)?.unwrap_or(DEFAULT_NAME);
     let imports = match arguments.get("imports") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(files)) => files.iter().map(import).collect::<Result<_>>()?,
@@ -175,10 +244,7 @@ fn check_source(source: &str, arguments: &Map<String, Value>) -> Result<Vec<Diag
         .iter()
         .map(|(name, text)| Source { name, text })
         .collect();
-    Ok(query::check_sources(
-        Source { name, text: source },
-        &sources,
-    ))
+    Ok(on_source(Source { name, text }, &sources))
 }
 
 fn import(file: &Value) -> Result<(&str, &str)> {
@@ -214,8 +280,12 @@ pub(crate) fn diagnostics_json(diagnostics: &[Diagnostic]) -> String {
             })
         })
         .collect();
-    let report = json!({"ok": errors.is_empty(), "errors": errors});
-    serde_json::to_string_pretty(&report).unwrap_or_else(|_| report.to_string())
+    pretty(&json!({"ok": errors.is_empty(), "errors": errors}))
+}
+
+/// `value` as indented JSON text.
+pub(super) fn pretty(value: &Value) -> String {
+    serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
 /// What a code means, with a program that gives it and the same program fixed.
@@ -268,19 +338,53 @@ mod tests {
     #[test]
     fn primer_examples_are_programs_that_check() {
         let mut blocks = 0;
+        let mut files: Vec<(String, String)> = Vec::new();
         for block in book::primer().split("```gruv\n").skip(1) {
             let program = block.split("```").next().unwrap();
+            // `// file NAME.gruv` on the first line: a module that the next program imports
+            if let Some(name) = program
+                .strip_prefix("// file ")
+                .and_then(|rest| rest.lines().next())
+                .and_then(|line| line.strip_suffix(".gruv"))
+            {
+                files.push((name.to_owned(), program.to_owned()));
+                continue;
+            }
+            let imports: Vec<_> = files
+                .iter()
+                .map(|(name, text)| Source { name, text })
+                .collect();
             let found = query::check_sources(
                 Source {
                     name: "main",
                     text: program,
                 },
-                &[],
+                &imports,
             );
             assert!(found.is_empty(), "{program}\n{found:?}");
             blocks += 1;
         }
-        assert!(blocks >= 2);
+        assert!(blocks >= 3);
+        assert!(
+            !files.is_empty(),
+            "the primer shows a file that is imported"
+        );
+    }
+
+    #[test]
+    fn primer_teaches_the_module_path_and_the_number_patterns() {
+        let primer = book::primer();
+        for needed in [
+            "shapes::item",
+            "never `.`",
+            "return n.copy();",
+            "x = x + 1;",
+            "no `@`",
+            "ok: no errors in FILE",
+            "## Mistakes to expect",
+        ] {
+            assert!(primer.contains(needed), "the primer says `{needed}`");
+        }
     }
 
     #[test]
@@ -312,6 +416,162 @@ mod tests {
         ));
         let bad = args(&json!({"source": 3}));
         assert!(matches!(check(&bad), Err(Error::WrongType("source", _))));
+    }
+
+    const TWO: &str = "proc twice(a: i32) i32 {\n    return a * 2;\n}\n\nproc main() { }\n";
+
+    fn json_call(tool: &str, value: &Value) -> Value {
+        serde_json::from_str(&call(tool, &args(value)).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn c_returns_the_c_and_the_line_ranges_of_each_part() {
+        let report = json_call("c", &json!({"source": TWO, "lines": "2"}));
+        assert_eq!(report["ok"], true);
+        let c = report["c"].as_str().unwrap();
+        assert!(c.starts_with("// from main.gruv:1-3\n"), "{c}");
+        let parts = report["parts"].as_array().unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0]["name"], "twice");
+        assert_eq!(parts[0]["kind"], "proc");
+        assert_eq!(parts[0]["gruv"]["first"], 1);
+        assert_eq!(parts[0]["gruv"]["last"], 3);
+        assert_eq!(parts[0]["c"]["file"], "main.c");
+        assert!(parts[0]["c"]["last"].as_u64() >= parts[0]["c"]["first"].as_u64());
+        let by_item = json_call("c", &json!({"source": TWO, "item": "twice"}));
+        assert_eq!(by_item["parts"], report["parts"]);
+        let whole = json_call("c", &json!({"source": TWO}));
+        assert_eq!(whole["parts"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn c_of_a_program_with_errors_is_its_diagnostics() {
+        let report = json_call(
+            "c",
+            &json!({"source": "proc main() { let x: i32 = true; }"}),
+        );
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["errors"][0]["code"], "E0312");
+        assert!(report.get("c").is_none() && report.get("parts").is_none());
+        let nothing = json_call("c", &json!({"source": TWO, "item": "nope"}));
+        assert_eq!(nothing["errors"][0]["code"], "E0009");
+    }
+
+    #[test]
+    fn c_says_what_is_wrong_with_its_inputs() {
+        let both = json!({"source": TWO, "lines": "1", "item": "twice"});
+        assert!(matches!(
+            call("c", &args(&both)),
+            Err(Error::BothLinesAndItem)
+        ));
+        for lines in ["x", "5-2", "0"] {
+            let bad = args(&json!({"source": TWO, "lines": lines}));
+            assert!(
+                matches!(call("c", &bad), Err(Error::BadLines(_))),
+                "{lines}"
+            );
+        }
+        assert!(matches!(call("c", &Map::new()), Err(Error::NothingToCheck)));
+    }
+
+    #[test]
+    fn signature_returns_procs_and_structs_as_json() {
+        let source =
+            "struct P { x: @i32 }\n\nproc get(p: &P) i32 { return p.x.copy(); }\nproc main() { }\n";
+        let all = json_call("signature", &json!({"source": source}));
+        assert_eq!(all["ok"], true);
+        assert_eq!(all["procs"].as_array().unwrap().len(), 2);
+        let get = &all["procs"][0];
+        assert_eq!(get["name"], "get");
+        assert_eq!(get["visibility"], "private");
+        assert_eq!(get["method_of"], "P");
+        assert_eq!(get["params"][0]["how"], "borrow");
+        assert_eq!(get["params"][0]["name"], "p");
+        assert_eq!(get["line"], 3);
+        assert_eq!(all["structs"][0]["fields"][0]["held"], "own");
+        let one = json_call("signature", &json!({"source": source, "name": "main::get"}));
+        assert_eq!(one["procs"].as_array().unwrap().len(), 1);
+        assert_eq!(one["structs"], json!([]));
+        let named = json_call(
+            "signature",
+            &json!({"source": source, "module": "app", "name": "app::get"}),
+        );
+        assert_eq!(named["procs"][0]["module"], "app");
+    }
+
+    #[test]
+    fn signature_of_a_program_with_errors_is_its_diagnostics() {
+        let report = json_call(
+            "signature",
+            &json!({"source": "proc main() { let x = nothing; }"}),
+        );
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["errors"][0]["code"], "E0307");
+        assert!(matches!(
+            call("signature", &Map::new()),
+            Err(Error::NothingToCheck)
+        ));
+    }
+
+    const MOVED: &str = "struct P { x: @i32 }\n\nproc eat(p: @P) {\n}\n\nproc main() {\n    let a = P { x: 1 };\n    eat(@a);\n    let n = 1;\n}\n";
+
+    #[test]
+    fn inspect_a_line_says_what_is_moved_there() {
+        let report = json_call("inspect", &json!({"source": MOVED, "line": 9}));
+        assert_eq!(report["ok"], true);
+        assert_eq!(report["proc"], "main");
+        let first = &report["variables"][0];
+        assert_eq!(first["name"], "a");
+        assert_eq!(first["type"], "P");
+        assert_eq!(first["how"], "own");
+        assert_eq!(first["moved"]["state"], "every_path");
+        assert_eq!(first["moved"]["at"]["line"], 8);
+        assert_eq!(first["owner"], "moved");
+        assert_eq!(first["declared"]["line"], 7);
+        assert_eq!(report["variables"][1]["name"], "n");
+        let before = json_call("inspect", &json!({"source": MOVED, "line": 8}));
+        assert_eq!(before["variables"][0]["moved"]["state"], "no");
+        assert_eq!(before["variables"][0]["moved_after"]["state"], "every_path");
+        assert_eq!(before["variables"][0]["owner"], "still owned");
+    }
+
+    #[test]
+    fn inspect_a_name_gives_the_proc_and_its_callers() {
+        let report = json_call("inspect", &json!({"source": MOVED, "name": "eat"}));
+        assert_eq!(report["procs"][0]["name"], "eat");
+        assert_eq!(report["procs"][0]["called_by"], json!(["main::main"]));
+        assert_eq!(report["procs"][0]["params"][0]["how"], "own");
+        let item = json_call("inspect", &json!({"source": MOVED, "name": "P"}));
+        assert_eq!(item["structs"][0]["fields"][0]["name"], "x");
+    }
+
+    #[test]
+    fn inspect_with_errors_gives_diagnostics_and_bad_input_is_refused() {
+        let broken = "proc main() {\n    let x: i32 = true;\n}\n";
+        let report = json_call("inspect", &json!({"source": broken, "line": 2}));
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["errors"][0]["code"], "E0312");
+        let outside = json_call("inspect", &json!({"source": MOVED, "line": 1}));
+        assert_eq!(outside["errors"][0]["code"], "E0009");
+        for arguments in [
+            json!({"source": MOVED}),
+            json!({"source": MOVED, "column": 3}),
+        ] {
+            let none = call("inspect", &args(&arguments));
+            assert!(matches!(none, Err(Error::NothingToInspect)), "{arguments}");
+        }
+        let both = args(&json!({"source": MOVED, "line": 1, "name": "main"}));
+        assert!(matches!(
+            call("inspect", &both),
+            Err(Error::BothLineAndName)
+        ));
+        for line in [json!(0), json!("3"), json!(-1)] {
+            let bad = args(&json!({"source": MOVED, "line": line}));
+            assert!(matches!(
+                call("inspect", &bad),
+                Err(Error::WrongType("line", _))
+            ));
+        }
     }
 
     #[test]
