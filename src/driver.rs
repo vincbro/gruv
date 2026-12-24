@@ -70,6 +70,17 @@ pub(crate) fn c_for(
     Ok(query::c_for(program.entry(), &program.imports(), selection))
 }
 
+/// The signatures of the procs and structs of the Gruv file at `path`, or of the ones called
+/// `name`, or the errors of the program. The files that it imports are the `.gruv` files in
+/// its folder.
+pub(crate) fn signatures(
+    path: &Path,
+    name: Option<&str>,
+) -> Result<result::Result<query::Signatures, Vec<query::Diagnostic>>> {
+    let program = read_program(path)?;
+    Ok(query::signatures(program.entry(), &program.imports(), name))
+}
+
 fn read_program(path: &Path) -> Result<Program> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let folder = match path.parent() {

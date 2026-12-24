@@ -19,6 +19,10 @@ pub(crate) enum Error {
     UnknownCode(String),
     #[error("give `source`, the text of the entry file, or `path`, a file on disk")]
     NothingToCheck,
+    #[error("`lines` has to be like `3-9` or `4`: {0}")]
+    BadLines(String),
+    #[error("give `lines` or `item`, not both")]
+    BothLinesAndItem,
     #[error(transparent)]
     Driver(#[from] driver::Error),
 }

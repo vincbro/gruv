@@ -68,11 +68,23 @@ enum Command {
         file: PathBuf,
         /// The items on these lines, such as `3-9` or `4`: an item that is touched at all comes
         /// out whole.
-        #[arg(long, value_name = "A-B", value_parser = parse_lines, conflicts_with = "item")]
+        #[arg(long, value_name = "A-B", value_parser = query::parse_lines, conflicts_with = "item")]
         lines: Option<(u32, u32)>,
         /// The function or struct with this name.
         #[arg(long)]
         item: Option<String>,
+        /// Print JSON on stdout, as the `c` tool of `gruv mcp` does, with the line ranges of
+        /// each part.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print how the procs of a file take and return their values, and what its structs
+    /// hold, as JSON: what the `signature` tool of `gruv mcp` returns.
+    Signature {
+        /// The .gruv file the program starts in.
+        file: PathBuf,
+        /// One proc or struct, as `name` or `module::name`. Leave it out for all of the file.
+        name: Option<String>,
     },
     /// Compile a program into build/NAME/, with the generated C next to the executable.
     Build {
@@ -92,14 +104,20 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Learn { topic } => learn(topic.as_deref()),
         Command::Search { query } => Ok(search(&query.join(" "))),
         Command::Mcp => serve(),
-        Command::ShowC { file, lines, item } => {
+        Command::ShowC {
+            file,
+            lines,
+            item,
+            json,
+        } => {
             let selection = match (lines, &item) {
                 (Some((first, last)), _) => query::Selection::Lines { first, last },
                 (None, Some(name)) => query::Selection::Item(name),
                 (None, None) => query::Selection::Whole,
             };
-            show_c(&file, &selection)
+            show_c(&file, &selection, json)
         }
+        Command::Signature { file, name } => signature(&file, name.as_deref()),
         Command::Build { file, emit_c: true } => emit_c(&file),
         Command::Build {
             file,
@@ -137,39 +155,39 @@ const fn exit_code(success: bool) -> ExitCode {
     }
 }
 
-/// `A-B`, or `A` for one line.
-fn parse_lines(text: &str) -> Result<(u32, u32), String> {
-    let (first, last) = text.split_once('-').unwrap_or((text, text));
-    let number = |digits: &str| {
-        digits
-            .parse::<u32>()
-            .ok()
-            .filter(|line| *line > 0)
-            .ok_or_else(|| format!("`{digits}` is not a line number"))
-    };
-    let (first, last) = (number(first)?, number(last)?);
-    if first > last {
-        return Err(format!("{first} is after {last}"));
+fn show_c(file: &Path, selection: &query::Selection<'_>, json: bool) -> anyhow::Result<ExitCode> {
+    let answer = driver::c_for(file, selection)?;
+    let ok = answer.is_ok();
+    match (answer, json) {
+        (answer, true) => finish(Some(mcp::c_json(&answer) + "\n"), &[], ok),
+        (Ok(code), false) => finish(Some(code.render()), &[], ok),
+        (Err(errors), false) => finish(None, &errors, ok),
     }
-    Ok((first, last))
 }
 
-fn show_c(file: &Path, selection: &query::Selection<'_>) -> anyhow::Result<ExitCode> {
-    match driver::c_for(file, selection)? {
-        Ok(code) => {
-            io::stdout()
-                .write_all(code.render().as_bytes())
-                .context("could not write to stdout")?;
-            Ok(ExitCode::SUCCESS)
-        }
-        Err(diagnostics) => {
-            let mut stderr = io::stderr().lock();
-            for diagnostic in &diagnostics {
-                writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
-            }
-            Ok(ExitCode::FAILURE)
-        }
+fn signature(file: &Path, name: Option<&str>) -> anyhow::Result<ExitCode> {
+    match driver::signatures(file, name)? {
+        Ok(found) => finish(Some(mcp::signature_json(&Ok(found)) + "\n"), &[], true),
+        Err(errors) => finish(None, &errors, false),
     }
+}
+
+/// Prints `printed` on stdout and the errors on stderr, and succeeds if `ok`.
+fn finish(
+    printed: Option<String>,
+    errors: &[query::Diagnostic],
+    ok: bool,
+) -> anyhow::Result<ExitCode> {
+    if let Some(text) = printed {
+        io::stdout()
+            .write_all(text.as_bytes())
+            .context("could not write to stdout")?;
+    }
+    let mut stderr = io::stderr().lock();
+    for diagnostic in errors {
+        writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
+    }
+    Ok(exit_code(ok))
 }
 
 fn explain(text: &str) -> anyhow::Result<ExitCode> {
