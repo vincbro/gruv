@@ -8,7 +8,7 @@ mod tests {
         ffi::OsStr,
         fs, io,
         os::unix::ffi::OsStrExt,
-        path::Path,
+        path::{Path, PathBuf},
         process::{self, Command, Stdio},
     };
 
@@ -100,5 +100,58 @@ mod tests {
             "the executable is next to the C"
         );
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// A program with two procs that are wrong, in a folder of its own.
+    fn two_broken_procs(name: &str) -> PathBuf {
+        let folder =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("main.gruv");
+        fs::write(
+            &file,
+            "proc first() { let x = nothing; }\nproc second() { let y: i32 = true; }\nproc main() { }\n",
+        )
+        .unwrap();
+        file
+    }
+
+    #[test]
+    fn run_prints_every_error_and_the_first_comes_first() {
+        let file = two_broken_procs("every-error");
+        let output = gruv().arg("run").arg(&file).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        let lines: Vec<_> = stderr.lines().collect();
+        assert!(
+            lines[0].ends_with("main.gruv:1:24: unknown variable `nothing`"),
+            "the first error is first: {stderr}"
+        );
+        assert!(
+            lines[1].ends_with("main.gruv:2:30: expected `i32`, found `bool`"),
+            "the second proc is checked too: {stderr}"
+        );
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn check_prints_the_code_of_every_error() {
+        let file = two_broken_procs("check-codes");
+        let output = gruv().arg("check").arg(&file).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("error[E0307]: "), "{stderr}");
+        assert!(stderr.contains("error[E0312]: "), "{stderr}");
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn explain_says_what_a_code_means() {
+        let output = gruv().args(["explain", "E0344"]).output().unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success());
+        assert!(stdout.starts_with("E0344: "), "{stdout}");
+        let output = gruv().args(["explain", "E9999"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(1), "an unknown code fails");
     }
 }
