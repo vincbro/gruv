@@ -35,7 +35,7 @@ The current build run takes another order, in [`GOAL.md`](GOAL.md): enums, gener
 - [ ] Empty structs, the Rust way, with a hidden byte in C (rejected until then)
 - [ ] Borrows that live longer than a call, with tags for where the data lives and how long (see Phase 2)
 - [ ] `&mut` of a number, which needs a way to write through a borrow
-- [ ] Decide: evaluation order of arguments and operands
+- [x] Decide: evaluation order of arguments and operands (left to right, always; the V0 compiler uses temporaries)
 - [ ] Decide: what `==` does on enums
 - [ ] Decide: constants and globals
 - [ ] Decide: the signature of `main`, program arguments and exit codes

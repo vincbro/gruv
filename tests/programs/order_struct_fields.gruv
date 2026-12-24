@@ -1,0 +1,24 @@
+// prints: 21
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+struct Pair {
+    a: @i32,
+    b: @i32,
+}
+
+proc main() {
+    let pair = Pair { b: t(2), a: t(1) };
+    end();
+}

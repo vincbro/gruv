@@ -1,0 +1,23 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+proc sum3(a: i32, b: i32, c: i32) i32 {
+    return a + b + c;
+}
+
+proc main() {
+    let total = sum3(t(1), t(2), t(3));
+    end();
+}

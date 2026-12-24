@@ -1,0 +1,28 @@
+// prints: 12
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+struct Counter {
+    value: @mut i32,
+}
+
+proc scale(c: &Counter, a: i32, b: i32) i32 {
+    return c.value * a * b;
+}
+
+proc main() {
+    let c = Counter { value: 1 };
+    let total = c.scale(t(1), t(2));
+    end();
+}

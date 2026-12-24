@@ -1,0 +1,28 @@
+// prints: 12121212
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+proc first(a: i32, b: i32) i32 {
+    return a.copy();
+}
+
+proc main() {
+    let mut i = 0;
+    while i < 4 : (i += first(t(1), t(2))) {
+        if i == 1 {
+            continue;
+        }
+    }
+    end();
+}

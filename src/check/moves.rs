@@ -1,5 +1,5 @@
 use super::{
-    Checker, Error, Moved, Result, ir,
+    Checker, Error, Result, ir,
     place::{self, PlaceInfo},
     variable::{self, Access},
 };
@@ -22,17 +22,9 @@ impl Checker<'_> {
                 place::text(written).into(),
             ));
         }
-        self.moved.insert(info.local.clone(), position);
+        self.graph.move_of(&info.local, position);
         self.check_invariants();
         Ok(Self::read(info, position))
-    }
-
-    pub(super) fn moves_since(&self, before: &Moved) -> Vec<Box<str>> {
-        self.moved
-            .keys()
-            .filter(|local| !before.contains_key(*local))
-            .cloned()
-            .collect()
     }
 
     /// C does not say in which order the operands of a call or an operator run, so a
