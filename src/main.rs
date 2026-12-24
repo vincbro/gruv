@@ -155,8 +155,21 @@ fn main() -> anyhow::Result<ExitCode> {
     }
 }
 
+/// Prints the errors of a program that did not check once each, as `gruv check` does, and
+/// fails. Any other failure is returned for `main` to print.
+fn report_errors<T>(result: driver::Result<T>) -> anyhow::Result<Result<T, ExitCode>> {
+    match result {
+        Ok(done) => Ok(Ok(done)),
+        Err(driver::Error::Diagnostics(errors)) => finish(None, &errors, false).map(Err),
+        Err(other) => Err(other.into()),
+    }
+}
+
 fn run(file: &Path) -> anyhow::Result<ExitCode> {
-    let status = driver::run(file)?;
+    let status = match report_errors(driver::run(file))? {
+        Ok(status) => status,
+        Err(failed) => return Ok(failed),
+    };
     let code = status
         .code()
         .context("the program was stopped by a signal")?;
@@ -169,11 +182,11 @@ fn check(file: &Path, json: bool) -> anyhow::Result<ExitCode> {
         println!("{}", mcp::diagnostics_json(&diagnostics));
         return Ok(exit_code(diagnostics.is_empty()));
     }
-    let mut stderr = io::stderr().lock();
-    for diagnostic in &diagnostics {
-        writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
+    if diagnostics.is_empty() {
+        println!("ok: no errors in {}", file.display());
+        return Ok(ExitCode::SUCCESS);
     }
-    Ok(exit_code(diagnostics.is_empty()))
+    finish(None, &diagnostics, false)
 }
 
 const fn exit_code(success: bool) -> ExitCode {
@@ -268,13 +281,19 @@ fn serve_editor() -> anyhow::Result<ExitCode> {
 
 fn build(file: &Path) -> anyhow::Result<ExitCode> {
     let name = file.file_stem().context("the path has no file name")?;
-    driver::build(file, &Path::new("build").join(name))?;
-    Ok(ExitCode::SUCCESS)
+    match report_errors(driver::build(file, &Path::new("build").join(name)))? {
+        Ok(_) => Ok(ExitCode::SUCCESS),
+        Err(failed) => Ok(failed),
+    }
 }
 
 fn emit_c(file: &Path) -> anyhow::Result<ExitCode> {
     let mut code = String::new();
-    for generated in driver::to_c(file)? {
+    let files = match report_errors(driver::to_c(file))? {
+        Ok(files) => files,
+        Err(failed) => return Ok(failed),
+    };
+    for generated in files {
         code.extend(["// ==== ", &generated.name, "\n", &generated.contents, "\n"]);
     }
     io::stdout()
