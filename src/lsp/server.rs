@@ -58,6 +58,9 @@ struct Document {
 }
 
 /// The state of one connection.
+///
+/// Invariants, after every message: `indexes` and `published` only have keys that are in
+/// `documents`, and a request is only answered while the phase is `Running`.
 #[derive(Debug, Default)]
 pub(super) struct Server {
     phase: Phase,
@@ -85,6 +88,7 @@ impl Server {
                     Flow::Continue
                 }
             };
+            self.check_invariants();
             for message in &sent {
                 frame::write(output, message)?;
             }
@@ -93,6 +97,17 @@ impl Server {
             }
         }
         Ok(false)
+    }
+
+    fn check_invariants(&self) {
+        if !cfg!(debug_assertions) {
+            return;
+        }
+        let open = |path: &PathBuf| self.documents.contains_key(path);
+        assert!(
+            self.indexes.keys().all(open) && self.published.keys().all(open),
+            "what is kept for a file is dropped with the file"
+        );
     }
 
     fn handle(&mut self, message: &Value, sent: &mut Vec<Value>) -> Flow {
@@ -457,4 +472,83 @@ fn diagnostic(found: &Diagnostic, path: &Path, sources: &HashMap<String, String>
         "message": found.message,
         "relatedInformation": related,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILE: &str = "file:///nowhere/gruv-lsp-test/main.gruv";
+
+    fn message(method: &str, params: &Value) -> Value {
+        json!({"jsonrpc": "2.0", "method": method, "params": params})
+    }
+
+    fn text_of(text: &str, version: u32) -> Value {
+        json!({"textDocument": {"uri": FILE, "version": version, "text": text},
+               "contentChanges": [{"text": text}]})
+    }
+
+    /// Sends the messages in one input and returns what the server wrote and how it ended.
+    fn run(messages: &[Value]) -> (Vec<Value>, bool) {
+        let mut input = Vec::new();
+        for found in messages {
+            frame::write(&mut input, found).unwrap();
+        }
+        let mut output = Vec::new();
+        let clean = Server::default()
+            .serve(&mut input.as_slice(), &mut output)
+            .unwrap();
+        let mut answers = Vec::new();
+        let mut rest = output.as_slice();
+        while let Some(Ok(found)) = frame::read(&mut rest).unwrap() {
+            answers.push(found);
+        }
+        (answers, clean)
+    }
+
+    #[test]
+    fn any_order_of_edits_closes_and_bad_messages_keeps_the_server_going() {
+        let broken = "proc main() { let x = ; }";
+        let fine = "proc main() { }";
+        let cursor =
+            json!({"textDocument": {"uri": FILE}, "position": {"line": 9, "character": 99}});
+        let (answers, clean) = run(&[
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            message("textDocument/didChange", &text_of(fine, 1)),
+            message(
+                "textDocument/didClose",
+                &json!({"textDocument": {"uri": FILE}}),
+            ),
+            message("textDocument/didOpen", &text_of(broken, 1)),
+            message(
+                "textDocument/didChange",
+                &json!({"textDocument": {"uri": FILE}, "contentChanges": []}),
+            ),
+            message("textDocument/didChange", &text_of(fine, 2)),
+            message(
+                "textDocument/didOpen",
+                &json!({"textDocument": {"uri": "untitled:x"}}),
+            ),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": cursor}),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/definition", "params": {}}),
+            message(
+                "textDocument/didClose",
+                &json!({"textDocument": {"uri": FILE}}),
+            ),
+            json!({"jsonrpc": "2.0", "id": 4, "method": "shutdown"}),
+            message("exit", &Value::Null),
+        ]);
+        assert!(clean, "shutdown then exit");
+        let ids: Vec<_> = answers
+            .iter()
+            .filter_map(|found| found["id"].as_u64())
+            .collect();
+        assert_eq!(ids, [1, 2, 3, 4], "every request is answered");
+        assert!(
+            answers[2..]
+                .iter()
+                .any(|found| found["error"]["code"] == INVALID_PARAMS)
+        );
+    }
 }
