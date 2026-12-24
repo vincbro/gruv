@@ -1,0 +1,102 @@
+// error: was moved
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+
+proc main() i32 {
+    let p = P { x: 1 };
+    let n = 40;
+    if n == 0 {
+        eat(@p);
+    } else if n == 1 {
+        eat(@p);
+    } else if n == 2 {
+        eat(@p);
+    } else if n == 3 {
+        eat(@p);
+    } else if n == 4 {
+        eat(@p);
+    } else if n == 5 {
+        eat(@p);
+    } else if n == 6 {
+        eat(@p);
+    } else if n == 7 {
+        eat(@p);
+    } else if n == 8 {
+        eat(@p);
+    } else if n == 9 {
+        eat(@p);
+    } else if n == 10 {
+        eat(@p);
+    } else if n == 11 {
+        eat(@p);
+    } else if n == 12 {
+        eat(@p);
+    } else if n == 13 {
+        eat(@p);
+    } else if n == 14 {
+        eat(@p);
+    } else if n == 15 {
+        eat(@p);
+    } else if n == 16 {
+        eat(@p);
+    } else if n == 17 {
+        eat(@p);
+    } else if n == 18 {
+        eat(@p);
+    } else if n == 19 {
+        eat(@p);
+    } else if n == 20 {
+        eat(@p);
+    } else if n == 21 {
+        eat(@p);
+    } else if n == 22 {
+        eat(@p);
+    } else if n == 23 {
+        eat(@p);
+    } else if n == 24 {
+        eat(@p);
+    } else if n == 25 {
+        eat(@p);
+    } else if n == 26 {
+        eat(@p);
+    } else if n == 27 {
+        eat(@p);
+    } else if n == 28 {
+        eat(@p);
+    } else if n == 29 {
+        eat(@p);
+    } else if n == 30 {
+        eat(@p);
+    } else if n == 31 {
+        eat(@p);
+    } else if n == 32 {
+        eat(@p);
+    } else if n == 33 {
+        eat(@p);
+    } else if n == 34 {
+        eat(@p);
+    } else if n == 35 {
+        eat(@p);
+    } else if n == 36 {
+        eat(@p);
+    } else if n == 37 {
+        eat(@p);
+    } else if n == 38 {
+        eat(@p);
+    } else if n == 39 {
+        eat(@p);
+    } else {
+        end();
+    }
+    return peek(&p);
+}

@@ -1,0 +1,140 @@
+// exit: 0
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+
+proc main() i32 {
+    let v0 = P { x: 0 };
+    let v1 = P { x: 1 };
+    let v2 = P { x: 2 };
+    let v3 = P { x: 3 };
+    let v4 = P { x: 4 };
+    let v5 = P { x: 5 };
+    let v6 = P { x: 6 };
+    let v7 = P { x: 7 };
+    let v8 = P { x: 8 };
+    let v9 = P { x: 9 };
+    let v10 = P { x: 10 };
+    let v11 = P { x: 11 };
+    let v12 = P { x: 12 };
+    let v13 = P { x: 13 };
+    let v14 = P { x: 14 };
+    let v15 = P { x: 15 };
+    let v16 = P { x: 16 };
+    let v17 = P { x: 17 };
+    let v18 = P { x: 18 };
+    let v19 = P { x: 19 };
+    let v20 = P { x: 20 };
+    let v21 = P { x: 21 };
+    let v22 = P { x: 22 };
+    let v23 = P { x: 23 };
+    let v24 = P { x: 24 };
+    let v25 = P { x: 25 };
+    let v26 = P { x: 26 };
+    let v27 = P { x: 27 };
+    let v28 = P { x: 28 };
+    let v29 = P { x: 29 };
+    let mut i = 0;
+    while i < 30 : (i += 1) {
+        if i == 0 {
+            return eat(@v0) - 0;
+        }
+        if i == 1 {
+            return eat(@v1) - 1;
+        }
+        if i == 2 {
+            return eat(@v2) - 2;
+        }
+        if i == 3 {
+            return eat(@v3) - 3;
+        }
+        if i == 4 {
+            return eat(@v4) - 4;
+        }
+        if i == 5 {
+            return eat(@v5) - 5;
+        }
+        if i == 6 {
+            return eat(@v6) - 6;
+        }
+        if i == 7 {
+            return eat(@v7) - 7;
+        }
+        if i == 8 {
+            return eat(@v8) - 8;
+        }
+        if i == 9 {
+            return eat(@v9) - 9;
+        }
+        if i == 10 {
+            return eat(@v10) - 10;
+        }
+        if i == 11 {
+            return eat(@v11) - 11;
+        }
+        if i == 12 {
+            return eat(@v12) - 12;
+        }
+        if i == 13 {
+            return eat(@v13) - 13;
+        }
+        if i == 14 {
+            return eat(@v14) - 14;
+        }
+        if i == 15 {
+            return eat(@v15) - 15;
+        }
+        if i == 16 {
+            return eat(@v16) - 16;
+        }
+        if i == 17 {
+            return eat(@v17) - 17;
+        }
+        if i == 18 {
+            return eat(@v18) - 18;
+        }
+        if i == 19 {
+            return eat(@v19) - 19;
+        }
+        if i == 20 {
+            return eat(@v20) - 20;
+        }
+        if i == 21 {
+            return eat(@v21) - 21;
+        }
+        if i == 22 {
+            return eat(@v22) - 22;
+        }
+        if i == 23 {
+            return eat(@v23) - 23;
+        }
+        if i == 24 {
+            return eat(@v24) - 24;
+        }
+        if i == 25 {
+            return eat(@v25) - 25;
+        }
+        if i == 26 {
+            return eat(@v26) - 26;
+        }
+        if i == 27 {
+            return eat(@v27) - 27;
+        }
+        if i == 28 {
+            return eat(@v28) - 28;
+        }
+        if i == 29 {
+            return eat(@v29) - 29;
+        }
+    }
+    return 1;
+}

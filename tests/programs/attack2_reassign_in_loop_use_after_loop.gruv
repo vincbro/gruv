@@ -1,0 +1,23 @@
+// error: was moved
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+proc main() i32 {
+    let mut p = P { x: 1 };
+    eat(@p);
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        p = P { x: 2 };
+        peek(&p);
+    }
+    return peek(&p);
+}

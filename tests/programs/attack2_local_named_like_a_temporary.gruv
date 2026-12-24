@@ -1,0 +1,19 @@
+// exit: 6
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+proc main() i32 {
+    let gruv_t1 = 1;
+    let gruv_t2 = 2;
+    let r = add(gruv_t1 + add(1, 1), gruv_t2 + add(0, 1));
+    return r.copy();
+}

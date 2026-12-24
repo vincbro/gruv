@@ -1,0 +1,23 @@
+// prints: 12346
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+proc make(n: i32) P { return P { x: n.copy() }; }
+proc main() {
+    let p = P { x: 3 };
+    let c = mut C { value: 0 };
+    let ok = t(1) == 1 && eat(make(t(2))) > 1 && peek(&p) > 2 && bump(&mut c) == 1 && t(3) == 3;
+    if ok && eat(make(t(4))) > 1 || t(5) == 5 {
+        t(6);
+    }
+    end();
+}

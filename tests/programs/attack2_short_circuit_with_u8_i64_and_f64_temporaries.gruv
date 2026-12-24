@@ -1,0 +1,21 @@
+// prints: 200100505623134
+raw {
+    #include <stdio.h>
+}
+raw proc t(n: i32) i32 { printf("%d", n); return n; }
+raw proc end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+raw proc tb(n: u8) u8 { printf("%d", n); return n; }
+raw proc tl(n: i64) i64 { printf("%d", (int)n); return n; }
+raw proc tf(n: f64) f64 { printf("%d", (int)n); return n; }
+proc main() {
+    let a = tb(200) > 100 && tb(100) + tb(50) > 120 && tl(5) * tl(6) == 30 && tf(2.0) * tf(3.0) > 5.0;
+    let b = tb(1) == 2 || tl(3) - tl(4) < 0 || tf(9.0) > 0.0;
+    end();
+}
