@@ -30,6 +30,7 @@ mod tests {
                 .args(&args)
                 .output()
                 .unwrap();
+            // the receiver is gone once the test has given up on a command that took too long
             drop(sender.send(output));
         });
         let output = receiver
@@ -81,6 +82,7 @@ mod tests {
             .collect()
     }
 
+    /// The arguments `words`, then `path`.
     fn arguments(words: &[&str], path: &Path) -> Vec<String> {
         let mut args: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
         args.push(path.display().to_string());
