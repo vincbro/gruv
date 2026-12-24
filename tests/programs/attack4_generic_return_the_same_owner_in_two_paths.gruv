@@ -1,8 +1,10 @@
 // exit: 3
 proc pick<T>(a: @T, b: @T, flag: bool) @T {
     if flag {
+        @b.leak();
         return @a;
     }
+    @a.leak();
     return @b;
 }
 

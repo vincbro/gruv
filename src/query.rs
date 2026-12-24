@@ -14,7 +14,7 @@ use std::{
 };
 
 pub(crate) use diff::{Change, diff};
-pub(crate) use inspect::{Inspection, Moved, ProcFact, Target, VariableFact, inspect};
+pub(crate) use inspect::{Due, Inspection, Moved, ProcFact, Target, VariableFact, inspect};
 
 use crate::{
     ast::{Position, Visibility},

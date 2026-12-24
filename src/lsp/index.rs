@@ -263,7 +263,9 @@ fn visible<'a>(
                     visible(text, &arm.body, next, cursor, found);
                 }
             }
-            StmtKind::While { body, .. } if inside => visible(text, body, next, cursor, found),
+            StmtKind::While { body, .. } | StmtKind::Defer { body, .. } if inside => {
+                visible(text, body, next, cursor, found);
+            }
             _ => {}
         }
     }

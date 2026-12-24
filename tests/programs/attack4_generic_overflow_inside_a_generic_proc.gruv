@@ -1,5 +1,6 @@
 // panic: integer overflow
 proc bump<T>(a: T, n: u8) u8 {
+    @a.leak();
     return n + 1;
 }
 

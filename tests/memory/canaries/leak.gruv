@@ -1,13 +1,15 @@
 // leaks: 1 leak for
-// The pointer is still in a local when `main` returns, which `leaks` alone does not report.
+// The pointer is still in a local of the C when `main` returns, which `leaks` alone does not
+// report. It is lost inside `raw`, because the checker does not let Gruv code do it.
 raw {
     #include <stdlib.h>
 }
 
-raw make() *c::void {
-    return malloc(32);
+raw lose() {
+    void *p = malloc(32);
+    (void)p;
 }
 
 proc main() {
-    let p = make();
+    lose();
 }

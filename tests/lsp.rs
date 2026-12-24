@@ -211,6 +211,40 @@ mod tests {
         assert!(nothing.is_null(), "no name, no hover");
     }
 
+    /// Line 3 forgets `p`, and line 8 frees `q` in a `defer`.
+    const OWNERS: &str = "raw {\n    #include <stdlib.h>\n}\nraw alloc(n: usize) @*c::void {\n    return malloc(n);\n}\nproc main() {\n    let p = alloc(4);\n    let q = alloc(4);\n    defer @q.free();\n}\n";
+
+    #[test]
+    fn a_forgotten_owner_is_a_diagnostic_and_a_deferred_name_has_a_definition() {
+        let folder = folder("owners");
+        let main = folder.join("main.gruv");
+        fs::write(&main, "proc main() i32 { return 0; }\n").unwrap();
+        let mut client = Client::start();
+        let params = json!({"processId": null, "capabilities": {}, "rootUri": null});
+        client.request(1, "initialize", &params);
+        client.notify("initialized", &json!({}));
+        client.open(&main, 1, OWNERS);
+        let published = client.diagnostics();
+        let errors = published["diagnostics"].as_array().unwrap();
+        assert_eq!(errors.len(), 1, "{published}");
+        assert_eq!(errors[0]["code"], "E0400");
+        assert!(
+            errors[0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("`p` owns memory")
+        );
+        let definition = client.at(2, "textDocument/definition", &main, 9, 11);
+        assert_eq!(
+            definition["range"]["start"]["line"], 8,
+            "`q` is declared on line 9"
+        );
+        client.request(3, "shutdown", &Value::Null);
+        client.notify("exit", &Value::Null);
+        assert!(client.child.wait().unwrap().success());
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
     #[test]
     fn exit_without_shutdown_is_a_failure_and_a_request_before_initialize_is_refused() {
         let mut client = Client::start();

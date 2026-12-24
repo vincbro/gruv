@@ -1,0 +1,11 @@
+// exit: 0
+import store;
+
+proc pass(b: @store::Buffer) @store::Buffer {
+    return @b;
+}
+
+proc main() {
+    let b = pass(store::make());
+    store::drop(@b);
+}

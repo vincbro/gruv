@@ -5,6 +5,7 @@ use super::{
     call::MethodCall,
     expr,
     ir::{self, CType, Place, Type},
+    place,
     variable::Access,
 };
 use crate::ast::{self, BinaryOp, ExprKind, Position, StmtKind};
@@ -22,11 +23,29 @@ impl Checker<'_> {
     pub(super) fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
         self.scopes.push(HashMap::new());
         self.open_facts_scope();
-        let checked = stmts.iter().map(|stmt| self.recorded_stmt(stmt)).collect();
+        let checked = self.block_stmts(stmts);
         self.close_facts_scope();
         self.scopes.pop();
         self.check_invariants();
         checked
+    }
+
+    /// The statements of a block, then what its end does: the deferred actions, and the owners
+    /// that go out of scope.
+    fn block_stmts(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
+        let depth = self.scopes.len() - 1;
+        let mut checked = stmts
+            .iter()
+            .map(|stmt| self.recorded_stmt(stmt))
+            .collect::<Result<Vec<_>>>()?;
+        let ending = self.end_of_scope_defers(depth)?;
+        if !ending.is_empty() {
+            checked.push(ir::Stmt::Block(ending.into_iter().collect()));
+        }
+        if let Some(last) = stmts.last() {
+            self.exit_scopes(depth, last.position, "goes out of scope");
+        }
+        Ok(checked.into_iter().collect())
     }
 
     pub(super) fn stmt(&mut self, stmt: &ast::Stmt) -> Result<ir::Stmt> {
@@ -64,17 +83,9 @@ impl Checker<'_> {
                 step,
                 body,
             } => self.while_stmt(condition, step.as_deref(), body, position)?,
-            StmtKind::Break | StmtKind::Continue if !self.graph.in_loop() => {
-                return Err(Error::OutsideLoop(position));
-            }
-            StmtKind::Break => {
-                self.graph.break_loop();
-                ir::Stmt::Break
-            }
-            StmtKind::Continue => {
-                self.graph.continue_loop();
-                ir::Stmt::Continue
-            }
+            StmtKind::Break => self.jump_stmt(true, position)?,
+            StmtKind::Continue => self.jump_stmt(false, position)?,
+            StmtKind::Defer { output, body } => self.defer_stmt(*output, body, position)?,
             StmtKind::Return(value) => self.return_stmt(value.as_ref(), position)?,
         })
     }
@@ -121,7 +132,7 @@ impl Checker<'_> {
         } else {
             Access::Owned { writable }
         };
-        let local = self.declare(name, ty, access, binding.reassignable);
+        let local = self.declare(name, ty, access, binding.reassignable, position);
         Ok(ir::Stmt::Let {
             local,
             ty,
@@ -151,7 +162,7 @@ impl Checker<'_> {
             return Err(Error::DuplicateVariable(position, name.into()));
         }
         let ty = Type::CType(CType::Char);
-        let local = self.declare(name, ty, Access::Ref, false);
+        let local = self.declare(name, ty, Access::Ref, false, position);
         Ok(ir::Stmt::Let {
             local,
             ty,
@@ -197,6 +208,10 @@ impl Checker<'_> {
         } else {
             let info = self.place(target)?;
             self.require_writable(&info, target.position)?;
+            if self.module.declarations.owes(info.ty) {
+                let text = place::text(target);
+                return Err(Error::OverwritesOwner(position, text.into()));
+            }
             (info.to_place(), info.ty, None)
         };
         let mut value = if op.is_some() {
@@ -226,12 +241,45 @@ impl Checker<'_> {
         }
         if let (Some(local), None) = (whole, op) {
             // a new value takes the place of a moved one
-            self.graph.assign(&local, position);
+            let owner = self.module.declarations.owes(ty);
+            self.graph.assign(&local, position, owner);
         }
         Ok(ir::Stmt::Assign {
             target: place,
             value,
         })
+    }
+
+    /// `break` (or `continue`): the deferred actions inside the loop run, then the owners
+    /// declared inside it go out of reach.
+    fn jump_stmt(&mut self, is_break: bool, position: Position) -> Result<ir::Stmt> {
+        let word = if is_break { "break" } else { "continue" };
+        if self.defer_loops == Some(self.graph.open_loops()) {
+            return Err(Error::DeferJump(position, word));
+        }
+        if !self.graph.in_loop() {
+            return Err(Error::OutsideLoop(position));
+        }
+        let mut stmts = self.loop_defers()?;
+        if is_break {
+            self.exit_loop_scopes(position, "is still owned when the loop breaks");
+            self.graph.break_loop();
+            stmts.push(ir::Stmt::Break);
+        } else {
+            self.exit_loop_scopes(position, "is still owned when the loop continues");
+            self.graph.continue_loop();
+            stmts.push(ir::Stmt::Continue);
+        }
+        Ok(match <[ir::Stmt; 1]>::try_from(stmts) {
+            Ok([only]) => only,
+            Err(stmts) => ir::Stmt::Block(stmts.into_iter().collect()),
+        })
+    }
+
+    /// The owners declared inside the innermost loop go out of reach.
+    fn exit_loop_scopes(&mut self, position: Position, leaves: &'static str) {
+        let first = self.loop_scopes.last().copied().unwrap_or(0);
+        self.exit_scopes(first, position, leaves);
     }
 
     fn expr_stmt(&mut self, expr: &ast::Expr) -> Result<ir::Stmt> {
@@ -244,10 +292,17 @@ impl Checker<'_> {
         } else {
             return Err(Error::UnusedExpression(expr.position));
         };
+        if call.ty.is_some_and(|ty| self.module.declarations.owes(ty)) {
+            let what = "the result of this call".to_owned();
+            return Err(Error::DropsOwner(expr.position, what.into()));
+        }
         Ok(ir::Stmt::Expr(call))
     }
 
     fn return_stmt(&mut self, value: Option<&ast::Expr>, position: Position) -> Result<ir::Stmt> {
+        if self.defer_loops.is_some() {
+            return Err(Error::DeferJump(position, "return"));
+        }
         let returned = match (value, self.returns) {
             (None, None) => ir::Stmt::Return(None),
             (Some(value), Some(ty)) => ir::Stmt::Return(Some(self.expr(value, Some(ty))?)),
@@ -260,7 +315,21 @@ impl Checker<'_> {
                 });
             }
         };
+        let (mut stmts, last, kept) = match returned {
+            ir::Stmt::Return(Some(value)) if !self.defers.is_empty() => {
+                let (kept, returned) = self.keep_returned(value);
+                let last = ir::Stmt::Return(Some(Self::read_returned(&returned, position)));
+                (vec![kept], last, Some(returned))
+            }
+            other => (Vec::new(), other, None),
+        };
+        stmts.extend(self.return_defers(kept.as_ref())?);
+        stmts.push(last);
+        self.exit_scopes(0, position, "is still owned when the proc returns");
         self.graph.jump();
-        Ok(returned)
+        Ok(match <[ir::Stmt; 1]>::try_from(stmts) {
+            Ok([only]) => only,
+            Err(stmts) => ir::Stmt::Block(stmts.into_iter().collect()),
+        })
     }
 }

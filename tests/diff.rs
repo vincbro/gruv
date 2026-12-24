@@ -103,6 +103,42 @@ proc main() i32 {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    const OWNING_OLD: &str = "raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+proc main() {
+    let p = alloc(4);
+    @p.free();
+}
+";
+
+    #[test]
+    fn a_free_that_became_a_leak_is_reported_and_undone() {
+        let dir = folder("leak");
+        let leaking = OWNING_OLD.replace("@p.free()", "@p.leak()");
+        let freed = write(&dir, "freed.gruv", OWNING_OLD);
+        let leaked = write(&dir, "leaked.gruv", &leaking);
+        let (ok, stdout, stderr) = run(&[&freed, &leaked]);
+        assert!(ok && stderr.is_empty(), "{stderr}");
+        assert_eq!(
+            stdout.lines().collect::<Vec<_>>(),
+            ["leaked.gruv:9: leak_added leaked::main: `.leak()` calls: 0 -> 1"],
+            "{stdout}"
+        );
+        let (_, back, _) = run(&[&leaked, &freed]);
+        assert_eq!(
+            back.lines().collect::<Vec<_>>(),
+            ["freed.gruv:9: leak_removed freed::main: `.leak()` calls: 1 -> 0"],
+            "{back}"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn the_command_prints_the_same_as_json_with_a_flag() {
         let dir = folder("json");
@@ -252,6 +288,8 @@ proc main() i32 {
             "copy_removed" => "copy_added",
             "freeze_added" => "freeze_removed",
             "freeze_removed" => "freeze_added",
+            "leak_added" => "leak_removed",
+            "leak_removed" => "leak_added",
             "func_became_proc" => "proc_became_func",
             "proc_became_func" => "func_became_proc",
             "item_added" => "item_removed",

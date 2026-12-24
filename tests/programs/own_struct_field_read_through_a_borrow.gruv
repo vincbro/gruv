@@ -1,0 +1,51 @@
+// exit: 9
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+struct Buffer {
+    data: @*c::void,
+    size: @i32,
+}
+
+struct Pair {
+    first: @Buffer,
+    second: @*c::void,
+}
+
+enum Slot {
+    Full(@*c::void),
+    Empty,
+}
+
+proc total(b: &Buffer) i32 {
+    put(&b.data, 9);
+    return b.size.copy();
+}
+
+proc main() i32 {
+    let b = Buffer { data: alloc(4), size: 4 };
+    let n = total(&b);
+    let got = get(&b.data);
+    @b.free();
+    if got == 9 {
+        return 9;
+    }
+    return n.copy();
+}

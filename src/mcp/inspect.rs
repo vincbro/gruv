@@ -7,9 +7,9 @@ use serde_json::{Map, Value, json};
 use super::{Error, Result, signature, tools};
 use crate::{
     ast::Position,
-    check::Held,
+    check::{Disposal, Held},
     driver,
-    query::{self, Diagnostic, Inspection, Moved, ProcFact, Target, VariableFact},
+    query::{self, Diagnostic, Due, Inspection, Moved, ProcFact, Target, VariableFact},
 };
 
 /// What `arguments` ask about, as JSON text, or the errors of the program as `check` gives
@@ -77,8 +77,16 @@ fn moved(moved: Moved) -> Value {
     }
 }
 
-/// What is due for a variable. Nothing is freed automatically yet, and the compiler tracks
-/// only whether a value was moved, so this says no more than that.
+fn due(due: Due) -> Value {
+    match due {
+        Due::No => json!({"state": "no"}),
+        Due::SomePath(last) => json!({"state": "some_path", "last_use": place(last)}),
+        Due::EveryPath(last) => json!({"state": "every_path", "last_use": place(last)}),
+    }
+}
+
+/// What a variable is, as far as being moved goes. What it still owes, a `free`, a move or a
+/// `leak`, is `due`.
 fn owner(held: Held, state: Moved) -> &'static str {
     match (held, state) {
         (Held::Borrow | Held::BorrowMut, _) => "borrowed, not owned",
@@ -109,6 +117,13 @@ fn variable(variable: &VariableFact) -> Value {
         "moved": moved(variable.moved),
         "moved_after": moved(variable.moved_after),
         "owner": owner(variable.held, variable.moved),
+        "disposal": variable.disposal.map(|how| match how {
+            Disposal::Moved => "moved",
+            Disposal::Freed => "freed",
+            Disposal::Leaked => "leaked",
+        }),
+        "due": due(variable.due),
+        "due_after": due(variable.due_after),
         "last_use": variable.last_use.map(place),
     })
 }

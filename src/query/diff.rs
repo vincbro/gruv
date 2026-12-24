@@ -26,6 +26,8 @@ pub(crate) enum ChangeKind {
     ProcBecameFunc,
     FreezeAdded,
     FreezeRemoved,
+    LeakAdded,
+    LeakRemoved,
     ParamChanged,
     SignatureChanged,
     VisibilityChanged,
@@ -43,6 +45,8 @@ impl ChangeKind {
             Self::ProcBecameFunc => "proc_became_func",
             Self::FreezeAdded => "freeze_added",
             Self::FreezeRemoved => "freeze_removed",
+            Self::LeakAdded => "leak_added",
+            Self::LeakRemoved => "leak_removed",
             Self::ParamChanged => "param_changed",
             Self::SignatureChanged => "signature_changed",
             Self::ItemAdded => "item_added",
@@ -96,6 +100,7 @@ struct ProcFacts {
     returns: Option<Box<str>>,
     copies: usize,
     freezes: usize,
+    leaks: usize,
     file: Box<str>,
     line: u32,
 }
@@ -204,9 +209,8 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
                     .iter()
                     .find(|written| written.name == proc.name)
             });
-            let (kind, copies, freezes) = source.map_or((Kind::Proc, 0, 0), |source| {
-                let counts = count_body(&source.body);
-                (source.kind, counts.copies, counts.freezes)
+            let (kind, counts) = source.map_or((Kind::Proc, Counts::default()), |source| {
+                (source.kind, count_body(&source.body))
             });
             facts.procs.insert(
                 format!("{}::{}", names.key(&module.name), proc.name),
@@ -220,8 +224,9 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
                         .map(|param| (param.mode, param.ty.clone()))
                         .collect(),
                     returns: signature.returns,
-                    copies,
-                    freezes,
+                    copies: counts.copies,
+                    freezes: counts.freezes,
+                    leaks: counts.leaks,
                     file: signature.file,
                     line: signature.lines.first,
                 },
@@ -262,11 +267,13 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
     facts
 }
 
-/// How many times a body calls `.copy()` and freezes with `#`.
+/// How many times a body calls `.copy()`, freezes with `#` and gives up a duty to free with
+/// `.leak()`.
 #[derive(Debug, Default)]
 struct Counts {
     copies: usize,
     freezes: usize,
+    leaks: usize,
 }
 
 fn count_body(body: &ast::ProcBody) -> Counts {
@@ -328,6 +335,7 @@ fn count_stmt(stmt: &Stmt, counts: &mut Counts) {
             count_expr(value, counts);
             arms.iter().for_each(|arm| count_stmts(&arm.body, counts));
         }
+        StmtKind::Defer { body, .. } => count_stmts(body, counts),
         _ => {}
     }
 }
@@ -339,8 +347,10 @@ fn count_expr(expr: &Expr, counts: &mut Counts) {
             name,
             args,
         } => {
-            if &**name == "copy" {
-                counts.copies += 1;
+            match &**name {
+                "copy" => counts.copies += 1,
+                "leak" => counts.leaks += 1,
+                _ => {}
             }
             count_expr(receiver, counts);
             args.iter().for_each(|arg| count_expr(arg, counts));
@@ -481,6 +491,14 @@ fn note_counts(
         facts,
         count(old, |side| side.freezes),
         count(new, |side| side.freezes),
+    ));
+    changes.extend(count_change(
+        (ChangeKind::LeakAdded, ChangeKind::LeakRemoved),
+        "`.leak()` calls",
+        item,
+        facts,
+        count(old, |side| side.leaks),
+        count(new, |side| side.leaks),
     ));
 }
 
@@ -847,6 +865,24 @@ mod tests {
             &[("freeze_removed", "main::f")],
         ),
         Case(
+            "leak added in a body",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; }",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; @p.leak(); }",
+            &[("leak_added", "main::f")],
+        ),
+        Case(
+            "leak removed in a body",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; @p.leak(); }",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; @p.free(); }",
+            &[("leak_removed", "main::f")],
+        ),
+        Case(
+            "a leak in a deferred action counts",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; defer @p.free(); }",
+            "struct P { x: @i32 }\nproc f() { let p = P { x: 1 }; defer @p.leak(); }",
+            &[("leak_added", "main::f")],
+        ),
+        Case(
             "a parameter gained #",
             "struct P { x: @i32 }\nproc f(p: @P) { }",
             "struct P { x: @i32 }\nproc f(p: #P) { }",
@@ -961,10 +997,11 @@ mod tests {
 
     /// The kind that says the same of the change undone.
     fn opposite(kind: &str) -> &str {
-        const PAIRS: [(&str, &str); 6] = [
+        const PAIRS: [(&str, &str); 7] = [
             ("raw_added", "raw_removed"),
             ("copy_added", "copy_removed"),
             ("freeze_added", "freeze_removed"),
+            ("leak_added", "leak_removed"),
             ("func_became_proc", "proc_became_func"),
             ("item_added", "item_removed"),
             ("param_changed", "param_changed"),

@@ -1,0 +1,7 @@
+// exit: 0
+import store;
+
+proc main() {
+    let b = store::make();
+    @b.free();
+}

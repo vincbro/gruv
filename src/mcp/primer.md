@@ -71,7 +71,7 @@ proc main() i32 {
 
 ## What a change did: `diff`
 
-`gruv diff OLD.gruv NEW.gruv` (the `diff` tool takes `old` and `new` as `{source, imports}`, or `old_path` and `new_path`) compares two programs that both pass `check` and lists what changed in what they promise, one line each (the line is in the new file): `kind`, the item as `module::name`, the line and a detail. The kinds are `raw_added`, `raw_removed`, `copy_added`, `copy_removed` (the number of `.copy()` calls in a body, and `has Copy`), `func_became_proc`, `proc_became_func`, `freeze_added`, `freeze_removed`, `param_changed` (a parameter that now moves or borrows differently), `signature_changed`, `item_added`, `item_removed` and `visibility_changed`. Code that only changed in layout or comments gives no changes, and a program that does not check gives its errors and no diff. `leak` is not tracked yet.
+`gruv diff OLD.gruv NEW.gruv` (the `diff` tool takes `old` and `new` as `{source, imports}`, or `old_path` and `new_path`) compares two programs that both pass `check` and lists what changed in what they promise, one line each (the line is in the new file): `kind`, the item as `module::name`, the line and a detail. The kinds are `raw_added`, `raw_removed`, `copy_added`, `copy_removed` (the number of `.copy()` calls in a body, and `has Copy`), `func_became_proc`, `proc_became_func`, `freeze_added`, `freeze_removed`, `leak_added`, `leak_removed`, `param_changed` (a parameter that now moves or borrows differently), `signature_changed`, `item_added`, `item_removed` and `visibility_changed`. Code that only changed in layout or comments gives no changes, and a program that does not check gives its errors and no diff. A body that gains or loses a `.leak()` is `leak_added` or `leak_removed`.
 
 ```gruv
 // before
@@ -126,7 +126,9 @@ The same goes for numbers, which are values like any other: `let b = a;` is an e
 - Moves are tracked through branches and loops: moved in one branch means moved afterwards, and moving a variable inside a loop is an error unless the loop ends there.
 - Assigning a new value to a `let mut` variable brings a moved one back.
 - Methods: a proc whose first parameter is a struct of its own file is called with a dot. `c.bump()` borrows `c`, and one that takes ownership must be written `@c.finish()`.
-- Fields are `name: @i32,` (owned) and are private to their file unless the struct is `pub open struct`. Moving a field out of a struct is not supported: use `.copy()`.
+- Fields are `name: @i32,` (owned) and are private to their file unless the struct is `pub open struct`. Moving a field out of a struct is not supported (`E0348`): use `.copy()`.
+- A pointer (`*c::void`, `@*c::void`) owns memory, and so does a struct or enum that holds one. It has to be freed, moved or leaked on every path: `@p.free();` frees it, `@p.leak();` gives up the duty on purpose, and a pointer still owned at the end of its scope or at a `return` is `E0400`. After `@p.free()` any use of `p` is `E0401`. `p.copy()` of a pointer is `E0404`, and giving an owner a new value or dropping a call's owning result is `E0402` or `E0403`.
+- `defer @p.free();` (or `defer { .. }`) runs at every exit of its block, last written first, so an early `return` frees too. A `defer` cannot `return`, `break` or `continue` out (`E0407`) or hold another `defer` (`E0408`).
 
 ## Enums, `match` and `if ... is`
 
@@ -200,7 +202,7 @@ proc main() i32 {
 
 ## Raw: how to print and talk to C
 
-`raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
+`raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer that owns what it points to: a raw function that allocates returns `@*c::void`, one that only reads takes `&*c::void` (a `void * const *` in C, so write `*p`), and one that frees takes `@*c::void`.
 
 ```gruv
 // prints: 42
@@ -230,6 +232,7 @@ Each of these comes from writing Rust, with the code you get and the fix:
 | `a = 2;` where `let a = 1;` | `E0311` | `let mut a = 1;` |
 | `eat(@p); eat(@p);` | `E0344` moved | borrow with `&p`, or copy with `p.copy()` |
 | `let r = &mut q;` or `let v = &p;` | `E0343` | pass the borrow straight to a call: `poke(&mut q)` |
+| `let p = alloc(4);` and no `@p.free();` | `E0400` | `@p.free();` or `@p.leak();`, or `defer @p.free();` right after the `let` |
 
 - **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, `?`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, generics (`Pair<A, B>`, `proc keep<T>(a: T) T`, no bounds), `Maybe` and `Result` (matched, with no methods), `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
 - **A bare variable where a mark is needed.** `let b = a;`, `f(p)` and `return p;` need `@p`, `&p` or `p.copy()` (`E0341`, `E0352`, `E0353`). `return n;` with a number needs `return n.copy();`.

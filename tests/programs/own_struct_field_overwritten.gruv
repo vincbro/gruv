@@ -1,0 +1,30 @@
+// error: `b.data` still owns memory
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+struct Cell {
+    data: @mut *c::void,
+}
+
+proc main() {
+    let b = mut Cell { data: alloc(4) };
+    b.data = alloc(8);
+    @b.free();
+}

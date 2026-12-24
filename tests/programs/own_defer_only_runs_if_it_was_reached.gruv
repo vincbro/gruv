@@ -1,0 +1,44 @@
+// prints: 1132
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+raw nl() {
+    printf("\n");
+}
+
+proc work(n: i32) {
+    say(1);
+    if n == 1 {
+        return;
+    }
+    defer say(2);
+    say(3);
+}
+
+proc main() {
+    work(1);
+    work(2);
+    nl();
+}

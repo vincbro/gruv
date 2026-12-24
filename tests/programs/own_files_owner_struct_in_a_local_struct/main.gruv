@@ -1,0 +1,11 @@
+// exit: 0
+import store;
+
+struct Wrapper {
+    inner: @store::Buffer,
+}
+
+proc main() {
+    let w = Wrapper { inner: store::make() };
+    @w.free();
+}

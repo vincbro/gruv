@@ -1,0 +1,29 @@
+// error: `q` owns memory
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+proc work(p: @*c::void, q: @*c::void) @*c::void {
+    return @p;
+}
+
+proc main() {
+    let p = work(alloc(4), alloc(4));
+    @p.free();
+}

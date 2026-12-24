@@ -195,6 +195,13 @@ pub(crate) enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
+    /// `defer @x.free();`, `defer { .. }` or `defer (&output) { .. }`: the body runs on every
+    /// exit from the scope it is in, if execution got that far.
+    Defer {
+        /// `defer (&output)`: the body can look at the value the proc is about to return.
+        output: bool,
+        body: Box<[Stmt]>,
+    },
 }
 
 /// A variant and the names its data is bound to: `Shape::Rect(width, _)`.

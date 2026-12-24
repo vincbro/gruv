@@ -1,0 +1,91 @@
+// exit: 0
+// Heap memory through `raw` wrappers of `malloc` and `free`: an owner that is freed on every
+// path, a `defer` that frees it on each exit, a struct that owns memory and is freed as a whole,
+// and an enum whose data is taken apart with `match`. Exits with 0 if everything adds up.
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw put(p: &*c::void, at: usize, value: u8) {
+    ((uint8_t *)*p)[at] = value;
+}
+
+raw get(p: &*c::void, at: usize) u8 {
+    return ((uint8_t *)*p)[at];
+}
+
+struct Buffer {
+    data: @*c::void,
+    len: @usize,
+}
+
+enum Slot {
+    Full(@Buffer),
+    Empty,
+}
+
+proc make(len: usize) @Buffer {
+    let data = alloc(len.copy());
+    return Buffer { data: @data, len: @len };
+}
+
+proc fill(b: &Buffer) {
+    let mut at: usize = 0;
+    while at < b.len.copy() {
+        put(&b.data, at.copy(), 1);
+        at += 1;
+    }
+}
+
+proc total(b: &Buffer) u8 {
+    let mut sum: u8 = 0;
+    let mut at: usize = 0;
+    while at < b.len.copy() {
+        sum += get(&b.data, at.copy());
+        at += 1;
+    }
+    return sum.copy();
+}
+
+// `scratch` is freed on every way out of the proc: the early return and the end.
+proc checked(len: usize, want: u8) bool {
+    let scratch = make(@len);
+    defer @scratch.free();
+    fill(&scratch);
+    if total(&scratch) != want {
+        return false;
+    }
+    return true;
+}
+
+proc slot_total(slot: @Slot) u8 {
+    match @slot {
+        Slot::Full(b) => {
+            let sum = total(&b);
+            @b.free();
+            return sum.copy();
+        }
+        Slot::Empty => {
+            return 0;
+        }
+    }
+}
+
+proc main() i32 {
+    if !checked(8, 8) {
+        return 1;
+    }
+    let full = make(4);
+    fill(&full);
+    if slot_total(Slot::Full(@full)) != 4 {
+        return 2;
+    }
+    if slot_total(Slot::Empty) != 0 {
+        return 3;
+    }
+    return 0;
+}

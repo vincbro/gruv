@@ -8,6 +8,7 @@ use crate::ast::{self, Position};
 pub(super) fn always_returns(body: &[ir::Stmt]) -> bool {
     body.iter().any(|stmt| match stmt {
         ir::Stmt::Return(_) => true,
+        ir::Stmt::Block(inner) => always_returns(inner),
         ir::Stmt::If {
             then, otherwise, ..
         }
@@ -51,17 +52,34 @@ impl Checker<'_> {
         position: Position,
     ) -> Result<ir::Stmt> {
         self.graph.enter_loop(position, self.locals);
-        let condition = self.operand(condition, Some(Type::Bool))?;
-        self.graph.begin_body();
-        let body = self.block(body)?;
-        self.graph.begin_step();
-        let step = step.map(|step| self.stmt(step).map(Box::new)).transpose()?;
+        self.loop_scopes.push(self.scopes.len());
+        let walked = self.loop_parts(condition, step, body);
+        self.loop_scopes.pop();
+        let (condition, step, body) = walked?;
         self.graph.end_loop();
         Ok(ir::Stmt::While {
             condition,
             step,
             body,
         })
+    }
+}
+
+type LoopParts = (ir::Expr, Option<Box<ir::Stmt>>, Box<[ir::Stmt]>);
+
+impl Checker<'_> {
+    fn loop_parts(
+        &mut self,
+        condition: &ast::Expr,
+        step: Option<&ast::Stmt>,
+        body: &[ast::Stmt],
+    ) -> Result<LoopParts> {
+        let condition = self.operand(condition, Some(Type::Bool))?;
+        self.graph.begin_body();
+        let body = self.block(body)?;
+        self.graph.begin_step();
+        let step = step.map(|step| self.stmt(step).map(Box::new)).transpose()?;
+        Ok((condition, step, body))
     }
 }
 

@@ -1,5 +1,5 @@
 use super::{
-    Checker, Error, Result,
+    Checker, Disposal, Error, Result,
     declare::{Bindings, ParamSig, Signature},
     ir::{self, CType, Mode, Type},
     place::{self, PlaceInfo},
@@ -373,6 +373,9 @@ impl Checker<'_> {
         }
         let info = self.place_before_dot(receiver)?;
         let declarations = self.module.declarations;
+        if name == "leak" || (name == "free" && !self.has_own_free(info.ty)) {
+            return self.dispose(&info, call, consuming);
+        }
         let (owner, type_name) = match info.ty.thaw() {
             Type::Struct(id) => {
                 let definition = declarations.struct_def(id);
@@ -427,6 +430,89 @@ impl Checker<'_> {
         self.finish_call(call, &sources)
     }
 
+    /// Whether the type is a struct or an enum whose file has a proc called `free`, which is
+    /// its own cleanup and takes the place of the built-in one.
+    fn has_own_free(&self, ty: Type) -> bool {
+        let declarations = self.module.declarations;
+        let owner = match ty.thaw() {
+            Type::Struct(id) => declarations.struct_def(id).module.clone(),
+            Type::Enum(id) => declarations.enum_def(id).module.clone(),
+            _ => return false,
+        };
+        declarations
+            .proc_signature(&owner, "free")
+            .and_then(|signature| signature.params.first().map(|param| param.ty))
+            == Some(ty.thaw())
+    }
+
+    /// The name of a struct or an enum held somewhere inside `ty` that has a `free` of its own,
+    /// which the generated cleanup would walk past.
+    fn inner_own_free(&self, ty: Type) -> Option<String> {
+        let declarations = self.module.declarations;
+        let held: Vec<Type> = match ty.thaw() {
+            Type::Struct(id) => declarations
+                .struct_def(id)
+                .fields
+                .iter()
+                .map(|field| field.ty)
+                .collect(),
+            Type::Enum(id) => declarations
+                .enum_def(id)
+                .variants
+                .iter()
+                .flat_map(|variant| variant.data.iter().copied())
+                .collect(),
+            _ => return None,
+        };
+        held.into_iter().find_map(|inner| {
+            if self.has_own_free(inner) {
+                return Some(declarations.name_of(inner));
+            }
+            self.inner_own_free(inner)
+        })
+    }
+
+    /// `@x.free()` and `@x.leak()`: `x` gives up its duty to be freed, and `free` also
+    /// releases what it owns.
+    fn dispose(
+        &mut self,
+        info: &PlaceInfo,
+        call: &MethodCall<'_>,
+        consuming: bool,
+    ) -> Result<ir::Expr> {
+        let MethodCall {
+            receiver,
+            name,
+            args,
+            position,
+        } = *call;
+        if !consuming {
+            return Err(Error::NeedsConsume(position, name.into()));
+        }
+        if !args.is_empty() {
+            return Err(Error::DisposeArguments(position, name.into()));
+        }
+        let leak = name == "leak";
+        if !leak && let Some(inner) = self.inner_own_free(info.ty) {
+            return Err(Error::HiddenFree(position, inner.into()));
+        }
+        let disposal = if leak {
+            Disposal::Leaked
+        } else {
+            Disposal::Freed
+        };
+        self.take_as(info, receiver, position, disposal)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Dispose {
+                place: info.to_place(),
+                ty: info.ty,
+                leak,
+            },
+            ty: None,
+            position,
+        })
+    }
+
     fn copy(
         &mut self,
         receiver: &ast::Expr,
@@ -442,6 +528,9 @@ impl Checker<'_> {
         }
         let info = self.place_before_dot(receiver)?;
         let declarations = self.module.declarations;
+        if matches!(info.ty.thaw(), Type::Ptr(_)) {
+            return Err(Error::CopyPointer(position, place::text(receiver).into()));
+        }
         if declarations.has_copy(info.ty.thaw()) == Some(false) {
             return Err(Error::NoCopy(
                 position,

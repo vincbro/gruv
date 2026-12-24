@@ -255,3 +255,68 @@ proc first<T>(p: &Pair<T, T>) Opt<T> {
           (type_arguments
             (type name: (type_identifier)))
           variant: (identifier))))))
+
+================================================================================
+A defer takes a statement, a block, or the output of the proc
+================================================================================
+
+proc f() @Result<i32, i32> {
+    defer @a.free();
+    defer { b(); }
+    defer (&output) {
+        if output is Result::Err(_) { @x.free(); }
+    }
+    return Result::Ok(1);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_definition
+    (identifier)
+    (parameters)
+    (type
+      (type_identifier)
+      (type_arguments
+        (type
+          (type_identifier))
+        (type
+          (type_identifier))))
+    (block
+      (defer_statement
+        (expression_statement
+          (unary_expression
+            (method_call_expression
+              (identifier)
+              (identifier)
+              (arguments)))))
+      (defer_statement
+        (block
+          (expression_statement
+            (call_expression
+              (identifier)
+              (arguments)))))
+      (defer_statement
+        (identifier)
+        (block
+          (if_statement
+            (identifier)
+            (pattern
+              (scoped_identifier
+                (identifier)
+                (identifier))
+              (identifier))
+            (block
+              (expression_statement
+                (unary_expression
+                  (method_call_expression
+                    (identifier)
+                    (identifier)
+                    (arguments))))))))
+      (return_statement
+        (call_expression
+          (scoped_identifier
+            (identifier)
+            (identifier))
+          (arguments
+            (number)))))))

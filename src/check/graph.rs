@@ -29,6 +29,17 @@
 //!   enough because a variable is declared once, and a declaration inside the loop is not moved
 //!   when the pass starts.
 //!
+//! # Owners
+//!
+//! A variable that owns memory (see [`Declarations::owes`](super::Declarations::owes)) is
+//! **declared as an owner** when it comes into being, and it owes a `free`, a move or a `leak`
+//! until one of them happens. The state also keeps the owners that are **still owned** at a
+//! point, each with the place it was last used, and joins them by union: an owner that is freed
+//! on one path and not on the other is still owned afterwards. Where a scope ends, and at each
+//! `return`, `break` and `continue`, the checker adds an **exit** event for every owner that
+//! goes out of reach, and an owner that is still owned at an exit is an error, unless the exit
+//! cannot be reached. Giving an owner a new value while it is still owned is an error too.
+//!
 //! A `while` with a step is a head (the condition), a body, a **latch** (where the body's end
 //! and every `continue` meet, followed by the step) and an exit (where the condition's
 //! end and every `break` meet).
@@ -42,8 +53,8 @@
 
 use std::collections::HashMap;
 
-pub(crate) use states::MovedLocal;
 pub(super) use states::Point;
+pub(crate) use states::{MovedLocal, OwedLocal};
 
 use super::{Error, variable};
 use crate::ast::Position;
@@ -55,14 +66,41 @@ const MAX_CHECKED_EVENTS: usize = 2000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct BlockId(usize);
 
+/// How a variable's value was given up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Disposal {
+    /// `@x`: the value went somewhere else.
+    Moved,
+    /// `@x.free()`.
+    Freed,
+    /// `@x.leak()`.
+    Leaked,
+}
+
+impl Disposal {
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Moved => "moved",
+            Self::Freed => "freed",
+            Self::Leaked => "leaked",
+        }
+    }
+}
+
 #[derive(Debug)]
 enum EventKind {
     /// The variable is read, borrowed or written to, and has to be there. The name is as
     /// it was written.
     Use(Box<str>),
-    Move,
-    /// The whole variable gets a new value.
-    Assign,
+    Move(Disposal),
+    /// The whole variable gets a new value, and `owner` says that it owns memory.
+    Assign {
+        owner: bool,
+    },
+    /// The variable comes into being and owns memory.
+    Own,
+    /// The variable goes out of reach here, and the text says how.
+    Exit(&'static str),
 }
 
 #[derive(Debug)]
@@ -86,6 +124,9 @@ struct Block {
     preds: Vec<Edge>,
     /// Nothing here runs: it follows a `return`, `break` or `continue`.
     after_jump: bool,
+    /// Nothing reaches the end of the block, because of a jump before it or because every
+    /// block before it is dead. The analysis finds the same blocks dead.
+    dead: bool,
 }
 
 /// A loop that is still being walked.
@@ -135,11 +176,33 @@ pub(super) struct Graph {
     closed: Vec<ClosedLoop>,
 }
 
-/// What is moved at one point of the analysis, and whether the point can be reached.
+/// What is moved and what is owned at one point of the analysis, and whether the point can be
+/// reached.
 #[derive(Debug, Clone, Default)]
 struct State {
-    moved: HashMap<Box<str>, Position>,
+    moved: HashMap<Box<str>, (Position, Disposal)>,
+    /// The owners that are still owned, and where each was last used.
+    owned: HashMap<Box<str>, Position>,
     dead: bool,
+}
+
+/// The error for using a variable after it was given up.
+fn use_after(use_at: Position, name: &str, at: Position, disposal: Disposal) -> Error {
+    match disposal {
+        Disposal::Moved => Error::UseAfterMove(use_at, name.into(), at),
+        Disposal::Freed | Disposal::Leaked => {
+            Error::UseAfterFree(use_at, name.into(), at, disposal.verb())
+        }
+    }
+}
+
+/// The later of two places in a file.
+fn later(left: Position, right: Position) -> Position {
+    if (right.line, right.col) > (left.line, left.col) {
+        right
+    } else {
+        left
+    }
 }
 
 impl State {
@@ -153,8 +216,12 @@ impl State {
             } else {
                 live.get_or_insert_with(Self::default)
             };
-            for (local, position) in state.moved {
-                target.moved.entry(local).or_insert(position);
+            for (local, moved) in state.moved {
+                target.moved.entry(local).or_insert(moved);
+            }
+            for (local, last) in state.owned {
+                let entry = target.owned.entry(local).or_insert(last);
+                *entry = later(*entry, last);
             }
         }
         live.unwrap_or(Self { dead: true, ..dead })
@@ -166,18 +233,46 @@ impl State {
     fn apply(&mut self, event: &Event, report: &mut impl FnMut(usize, Error)) {
         match &event.kind {
             EventKind::Use(name) => {
-                if let Some(moved) = self.moved.get(&event.local) {
+                if let Some((at, disposal)) = self.moved.get(&event.local) {
                     report(
                         event.number,
-                        Error::UseAfterMove(event.position, name.clone(), *moved),
+                        use_after(event.position, name, *at, *disposal),
                     );
+                } else if let Some(last) = self.owned.get_mut(&event.local) {
+                    *last = later(*last, event.position);
                 }
             }
-            EventKind::Move => {
-                self.moved.insert(event.local.clone(), event.position);
+            EventKind::Move(disposal) => {
+                self.moved
+                    .insert(event.local.clone(), (event.position, *disposal));
+                self.owned.remove(&event.local);
             }
-            EventKind::Assign => {
+            EventKind::Assign { owner } => {
+                if *owner && self.owned.contains_key(&event.local) {
+                    let name = variable::written_name(&event.local);
+                    report(event.number, Error::OverwritesOwner(event.position, name));
+                }
                 self.moved.remove(&event.local);
+                if *owner {
+                    self.owned.insert(event.local.clone(), event.position);
+                }
+            }
+            EventKind::Own => {
+                self.moved.remove(&event.local);
+                self.owned.insert(event.local.clone(), event.position);
+            }
+            EventKind::Exit(leaves) => {
+                if let (false, Some(last)) = (self.dead, self.owned.get(&event.local)) {
+                    report(
+                        event.number,
+                        Error::NotFreed {
+                            position: event.position,
+                            name: variable::written_name(&event.local),
+                            last: *last,
+                            leaves,
+                        },
+                    );
+                }
             }
         }
     }
@@ -193,7 +288,7 @@ impl ClosedLoop {
             return None;
         }
         let before = &after[self.entry.0];
-        let (local, position) = next
+        let (local, (position, _)) = next
             .moved
             .iter()
             .filter(|(local, _)| {
@@ -252,7 +347,7 @@ impl Graph {
     fn push(&mut self, local: &str, position: Position, kind: EventKind) {
         let number = self.events;
         self.events += 1;
-        if matches!(kind, EventKind::Move) {
+        if matches!(kind, EventKind::Move(_)) {
             self.moves.push(local.into());
         }
         let event = Event {
@@ -271,19 +366,48 @@ impl Graph {
     }
 
     pub(super) fn move_of(&mut self, local: &str, position: Position) {
-        self.push(local, position, EventKind::Move);
+        self.push(local, position, EventKind::Move(Disposal::Moved));
     }
 
-    /// The whole variable gets a new value, so it is not moved any more.
-    pub(super) fn assign(&mut self, local: &str, position: Position) {
-        self.push(local, position, EventKind::Assign);
+    /// The variable's value is freed or leaked.
+    pub(super) fn dispose(&mut self, local: &str, position: Position, disposal: Disposal) {
+        self.push(local, position, EventKind::Move(disposal));
+    }
+
+    /// The whole variable gets a new value, so it is not moved any more. `owner` is whether
+    /// the value owns memory.
+    pub(super) fn assign(&mut self, local: &str, position: Position, owner: bool) {
+        self.push(local, position, EventKind::Assign { owner });
+    }
+
+    /// The variable `local` comes into being and owns memory.
+    pub(super) fn own(&mut self, local: &str, position: Position) {
+        self.push(local, position, EventKind::Own);
+    }
+
+    /// The variable `local` goes out of reach at `position`, which `leaves` describes.
+    pub(super) fn exit(&mut self, local: &str, position: Position, leaves: &'static str) {
+        self.push(local, position, EventKind::Exit(leaves));
+    }
+
+    /// How many loops the walk is inside.
+    pub(super) fn open_loops(&self) -> usize {
+        self.open.len()
+    }
+
+    /// Whether the code being walked cannot be reached: it follows a jump on every path.
+    pub(super) fn is_dead(&self) -> bool {
+        self.blocks[self.current.0].dead
     }
 
     fn start(&mut self, preds: &[BlockId], after_jump: bool) {
+        let dead =
+            after_jump || (!preds.is_empty() && preds.iter().all(|from| self.blocks[from.0].dead));
         let block = Block {
             events: Vec::new(),
             preds: preds.iter().map(|&from| Edge { from }).collect(),
             after_jump,
+            dead,
         };
         self.blocks.push(block);
         self.current = BlockId(self.blocks.len() - 1);
@@ -464,7 +588,7 @@ impl Graph {
         );
         let mut moves: Vec<&Event> = events
             .into_iter()
-            .filter(|event| matches!(event.kind, EventKind::Move))
+            .filter(|event| matches!(event.kind, EventKind::Move(_)))
             .collect();
         moves.sort_unstable_by_key(|event| event.number);
         assert!(
@@ -548,10 +672,10 @@ mod tests {
         graph.move_of("v0_p", at(1));
         let start = graph.current();
         graph.branch(start);
-        graph.assign("v0_p", at(2));
+        graph.assign("v0_p", at(2), false);
         let then = graph.current();
         graph.branch(start);
-        graph.assign("v0_p", at(3));
+        graph.assign("v0_p", at(3), false);
         let otherwise = graph.current();
         graph.join(&[then, otherwise]);
         graph.use_of("v0_p", "p", at(4));

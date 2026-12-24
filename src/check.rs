@@ -1,5 +1,6 @@
 mod call;
 mod declare;
+mod defer;
 mod error;
 mod expr;
 mod facts;
@@ -19,9 +20,9 @@ use std::{collections::HashMap, rc::Rc, result};
 pub(crate) use declare::{Declarations, declare};
 use declare::{InstanceKey, Scope, Signature};
 pub(crate) use error::{Error, Result};
-pub(crate) use facts::{Held, LocalFact, ProcFacts};
+pub(crate) use facts::{Held, LocalFact, ProcFacts, StatementFact};
 use graph::Graph;
-pub(crate) use graph::MovedLocal;
+pub(crate) use graph::{Disposal, MovedLocal, OwedLocal};
 use ir::Type;
 use variable::{Access, Variable};
 
@@ -197,6 +198,17 @@ struct Checker<'a> {
     /// The variables that a `match` or `is` we are inside borrows: they cannot be moved or
     /// written to until it ends.
     locked: Vec<Box<str>>,
+    /// How many scopes were open when each loop that is being walked started: what a `break`
+    /// or `continue` leaves are the scopes from there on.
+    loop_scopes: Vec<usize>,
+    /// The `defer`s that have been reached and whose scope has not ended.
+    defers: Vec<defer::Defer>,
+    /// How many loops were open where the deferred body being checked starts, or `None` outside
+    /// one: a `break` or `continue` that leaves it, and any `return`, are errors.
+    defer_loops: Option<usize>,
+    /// While a deferred body that looks at `output` is checked: the variable that holds it, and
+    /// the variant it is known to be at this exit.
+    known_output: Option<(Box<str>, usize)>,
     /// What is recorded for the `inspect` tool, if it asked.
     facts: Option<facts::Recorder>,
 }
@@ -212,6 +224,10 @@ impl<'a> Checker<'a> {
             generics: Vec::new(),
             kind: Kind::Proc,
             locked: Vec::new(),
+            loop_scopes: Vec::new(),
+            defers: Vec::new(),
+            defer_loops: None,
+            known_output: None,
             facts: None,
         }
     }
@@ -257,7 +273,13 @@ impl<'a> Checker<'a> {
             if self.scope_mut().contains_key(&param.name) {
                 return Err(Error::DuplicateParam(param.ty.position, param.name.clone()));
             }
-            let local = self.declare(&param.name, declared.ty, Access::of(declared.mode), false);
+            let local = self.declare(
+                &param.name,
+                declared.ty,
+                Access::of(declared.mode),
+                false,
+                param.ty.position,
+            );
             if declared.forward {
                 self.forward(&param.name);
             }
@@ -280,6 +302,7 @@ impl<'a> Checker<'a> {
             !self.graph.in_loop(),
             "every loop is ended when its walk ends"
         );
+        self.exit_scopes(0, proc.position, "is still owned when the proc ends");
         if let Some((_, error)) = self.graph.analyze() {
             return Err(error);
         }

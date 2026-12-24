@@ -1,0 +1,33 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+proc eat(p: @*c::void) {
+    @p.free();
+}
+
+proc relay(p: @*c::void) {
+    eat(@p);
+}
+
+proc main() {
+    let p = alloc(4);
+    relay(@p);
+}

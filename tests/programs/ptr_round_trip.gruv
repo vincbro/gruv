@@ -3,26 +3,26 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) *c::void {
+raw alloc(bytes: usize) @*c::void {
     return malloc(bytes);
 }
 
-raw release(p: *c::void) {
+raw release(p: @*c::void) {
     free(p);
 }
 
-raw store(p: *c::void, at: usize, value: u8) {
-    ((uint8_t *)p)[at] = value;
+raw store(p: &*c::void, at: usize, value: u8) {
+    ((uint8_t *)*p)[at] = value;
 }
 
-raw load(p: *c::void, at: usize) u8 {
-    return ((uint8_t *)p)[at];
+raw load(p: &*c::void, at: usize) u8 {
+    return ((uint8_t *)*p)[at];
 }
 
 proc main() i32 {
     let p = alloc(16);
-    store(p.copy(), 3, 77);
-    let got = load(p.copy(), 3);
+    store(&p, 3, 77);
+    let got = load(&p, 3);
     release(@p);
     if got == 77 {
         return 77;

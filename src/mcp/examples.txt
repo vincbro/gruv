@@ -1774,3 +1774,291 @@ raw bump(a: @i32) {
 }
 
 proc main() {}
+=== E0400
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0401
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+    @p.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0402
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let mut p = alloc(8);
+    p = alloc(16);
+    @p.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let mut p = alloc(8);
+    @p.free();
+    p = alloc(16);
+    @p.free();
+}
+=== E0403
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    alloc(8);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0404
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    let q = p.copy();
+    @p.free();
+    @q.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    let q = @p;
+    @q.free();
+}
+=== E0405
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free(1);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0406
+--- wrong
+proc main() {
+    defer (&output) {
+    }
+}
+--- right
+proc make() @Result<i32, i32> {
+    defer (&output) {
+    }
+    return Result::Ok(1);
+}
+
+proc main() {
+    let r = make();
+    match @r {
+        Result::Ok(v) => { @v.free(); }
+        Result::Err(e) => { @e.free(); }
+    }
+}
+=== E0407
+--- wrong
+proc main() {
+    defer {
+        return;
+    }
+}
+--- right
+proc main() {
+    let mut i = 0;
+    defer {
+        while i < 3 {
+            i += 1;
+            if i == 2 {
+                break;
+            }
+        }
+    }
+}
+=== E0408
+--- wrong
+raw {
+    #include <stdio.h>
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+proc main() {
+    defer {
+        defer say(1);
+    }
+}
+--- right
+raw {
+    #include <stdio.h>
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+proc main() {
+    defer say(1);
+}
+=== E0409
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+raw release(f: @File) {
+    free(f.handle);
+}
+
+struct File {
+    handle: @*c::void,
+}
+
+struct Pair {
+    file: @File,
+}
+
+proc free(f: @File) {
+    release(@f);
+}
+
+proc main() {
+    let p = Pair { file: File { handle: alloc(4) } };
+    @p.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+raw release(f: @File) {
+    free(f.handle);
+}
+
+struct File {
+    handle: @*c::void,
+}
+
+proc free(f: @File) {
+    release(@f);
+}
+
+proc main() {
+    let f = File { handle: alloc(4) };
+    @f.free();
+}

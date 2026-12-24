@@ -1,8 +1,8 @@
 //! The stable code of every kind of error, and what it means.
 //!
 //! A code never changes and is never reused, so tools can key on it. Codes are grouped by
-//! phase: `E00xx` finding and reading files, `E01xx` the lexer, `E02xx` the parser and
-//! `E03xx` the checker.
+//! phase: `E00xx` finding and reading files, `E01xx` the lexer, `E02xx` the parser,
+//! `E03xx` the checker and `E04xx` the checks of ownership.
 
 // A macro because the enum, the list of every code, the text of each and its meaning must
 // agree, and a function cannot declare enum variants: this keeps each code on one line.
@@ -152,6 +152,17 @@ codes! {
     GenericTooDeep = "E0391", "A generic item builds a bigger type from itself on every use, so there is no end to its instances.";
     AbilityParams = "E0392", "A `has` clause on a generic type does not name its type parameters.";
     RawGeneric = "E0393", "A `raw` function has type parameters, and its C text is the same for every type.";
+
+    NotFreed = "E0400", "An owner goes out of scope without being freed, moved or leaked, on at least one path.";
+    UseAfterFree = "E0401", "A variable is used after it was freed or leaked, which includes freeing it a second time.";
+    OverwritesOwner = "E0402", "A variable or field that still owns memory is given a new value, so the old one would be lost.";
+    DropsOwner = "E0403", "A value that owns memory is thrown away: the result of a call that is not kept, or the `_` of a `match` that takes an owner apart.";
+    CopyPointer = "E0404", "`.copy()` is called on a pointer, which owns what it points to and has to be moved.";
+    DisposeArguments = "E0405", "`free` or `leak` is called with arguments.";
+    DeferOutput = "E0406", "`defer (&output)` is not in the outermost scope of a function that returns a value.";
+    DeferJump = "E0407", "A deferred block returns, or breaks or continues a loop that it is not inside.";
+    DeferNested = "E0408", "A `defer` is written inside a deferred block.";
+    HiddenFree = "E0409", "The built-in `free` is called on a value that holds a type with a `free` of its own, which the generated cleanup does not call.";
 }
 
 #[cfg(test)]

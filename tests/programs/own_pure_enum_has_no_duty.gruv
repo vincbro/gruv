@@ -1,0 +1,10 @@
+// exit: 0
+
+enum Color {
+    Red,
+    Green(i32),
+}
+
+proc main() {
+    let c = Color::Green(2);
+}

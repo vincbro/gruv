@@ -126,9 +126,10 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 ## Phase 4: The full language
 
 - [ ] Modules, `pub`, private fields, `open struct`
-- [ ] Ownership: moves, `free`, `leak`, the free-or-move check on every path
-- [ ] Generated cleanup and custom cleanup
-- [ ] `@*T` and `*T`
+- [x] Ownership: moves, `free`, `leak`, the free-or-move check on every path (every pointer is an owner, see flag 45 of `book.md`)
+- [x] Generated cleanup (`gruv_free_*`, `gruv_leak_*`)
+- [ ] Custom cleanup: the generated cleanup does not call a user `free` (`E0409`)
+- [ ] `@*T` and `*T`: built as one owning type. A non-owning raw pointer is open
 - [x] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected. The V0 compiler checks the call and `&mut` rules; allocation waits for the heap
 - [x] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
 - [ ] Fixed-size arrays
@@ -138,7 +139,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [x] Enums, `match`, `if ... is`: variants with data, exhaustive `match` on `&` and `@`, the C layout and pure data. The V0 compiler has no catch-all arm, `&mut` match or `rest` yet
 - [x] `Maybe` and `Result` as generic enums from a prelude. No methods yet
 - [ ] `?`, handler blocks, `out`, `? (rest)` and narrowed enums
-- [ ] `defer` and `defer (&output)`
+- [x] `defer` and `defer (&output)` (replayed at every exit; `?` still needs to join in)
 - [ ] Closures
 - [ ] `for` loops, including the error for leaving a loop over `@` early
 - [ ] `assert`
@@ -158,7 +159,8 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [x] `#line` directives, so C errors in raw text point at the `.gruv` file
 - [x] Short names for the file's structs in raw text
 - [ ] Wrap the standard library one function at a time in raw functions: `malloc`, `free`, `realloc`, `memcpy`, `write`
-- [ ] An owner for `*c::void` (`Box`), and make it not `Copy`, so that a double free does not compile
+- [x] `*c::void` is not `Copy`, so that a double free does not compile
+- [ ] A `Box` over it, written in Gruv
 - [ ] Then the heap, `String`, `List` and the rest in plain Gruv, with the API of Rust's `std`
 - [ ] Abilities with type arguments and bodies, `i32 has Eq<i32> { .. }`, then operators that call them
 - [ ] Write the numbers in Gruv on top of the `c::` types, with `Copy`, `Eq`, `Add` and `Into` by hand
@@ -206,8 +208,8 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
 - [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
 - [x] Fixes from a fresh agent's first programs: a hint on `shapes.item` (`E0307`), `run` and `build` print each error once with its code, `gruv check` says `ok`, and the primer teaches `::`, the number patterns and the mistakes to expect
-- [x] `gruv diff OLD NEW` and the `diff` tool: new or removed `raw`, `.copy()` counts and `has Copy`, `func` and `proc` swaps, freezes, parameters that move or borrow differently, signatures, items and `pub`
-- [ ] `gruv diff`: `leak` (waits for C7), what a proc now reaches through `raw`, and the diff of a folder or an ore
+- [x] `gruv diff OLD NEW` and the `diff` tool: new or removed `raw`, `.copy()` counts and `has Copy`, `func` and `proc` swaps, freezes, `.leak()` counts, parameters that move or borrow differently, signatures, items and `pub`
+- [ ] `gruv diff`: what a proc now reaches through `raw`, and the diff of a folder or an ore
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
 - [x] Language server (lamp), `gruv lsp`: diagnostics, hover and go to definition; setup for wend in `editors/lsp.md`

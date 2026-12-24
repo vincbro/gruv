@@ -3,7 +3,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) *c::void {
+raw alloc(bytes: usize) @*c::void {
     return calloc(bytes, 1);
 }
 
@@ -22,6 +22,6 @@ struct Buffer {
 proc main() i32 {
     let buffer = Buffer { data: alloc(4) };
     let got = first(&buffer);
-    release(buffer.data.copy());
+    @buffer.free();
     return got.copy();
 }

@@ -82,6 +82,7 @@
   "pub"
   "raw"
   "return"
+  "defer"
   "struct"
   "while"
 ] @keyword
