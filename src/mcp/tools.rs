@@ -124,7 +124,7 @@ fn diff_tool() -> Value {
          to pass `check` (otherwise you get the errors of the old one, or of the new one, \
          and no diff). Returns the changes, each with its `kind`, `item`, `file`, `line` \
          and `detail`: raw_added, raw_removed, copy_added, copy_removed, func_became_proc, \
-         proc_became_func, freeze_added, freeze_removed, param_changed, signature_changed, \
+         proc_became_func, freeze_added, freeze_removed, leak_added, leak_removed, param_changed, signature_changed, \
          item_added, item_removed, visibility_changed. Empty for code that only changed \
          in layout or comments.",
         &json!({
@@ -591,6 +591,32 @@ mod tests {
         assert_eq!(before["variables"][0]["moved"]["state"], "no");
         assert_eq!(before["variables"][0]["moved_after"]["state"], "every_path");
         assert_eq!(before["variables"][0]["owner"], "still owned");
+    }
+
+    const OWNED: &str = "raw {\n    #include <stdlib.h>\n}\n\nraw alloc(n: usize) @*c::void {\n    return malloc(n);\n}\n\nproc main() {\n    let p = alloc(4);\n    let n = 1;\n    @p.free();\n    let m = 2;\n    let q = alloc(4);\n    @q.leak();\n}\n";
+
+    #[test]
+    fn inspect_says_what_is_still_due_to_be_freed_moved_or_leaked() {
+        let report = json_call("inspect", &json!({"source": OWNED, "line": 11}));
+        let owner = &report["variables"][0];
+        assert_eq!(owner["name"], "p");
+        assert_eq!(owner["due"]["state"], "every_path", "{report}");
+        assert_eq!(owner["due"]["last_use"]["line"], 10);
+        assert_eq!(owner["due_after"]["state"], "every_path");
+        assert_eq!(
+            report["variables"][1]["due"]["state"], "no",
+            "a number owes nothing"
+        );
+        let freed = json_call("inspect", &json!({"source": OWNED, "line": 13}));
+        let owner = &freed["variables"][0];
+        assert_eq!(owner["due"]["state"], "no");
+        assert_eq!(owner["moved"]["state"], "every_path");
+        assert_eq!(owner["disposal"], "freed");
+        let leaked = json_call("inspect", &json!({"source": OWNED, "line": 15}));
+        assert_eq!(leaked["variables"][3]["name"], "q");
+        assert_eq!(leaked["variables"][3]["due"]["state"], "every_path");
+        assert_eq!(leaked["variables"][3]["due_after"]["state"], "no");
+        assert_eq!(leaked["variables"][3]["disposal"], "leaked");
     }
 
     #[test]
