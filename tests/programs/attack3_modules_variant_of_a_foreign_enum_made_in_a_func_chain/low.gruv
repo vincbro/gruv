@@ -1,0 +1,6 @@
+pub enum Cell {
+    Full(i32),
+    Empty,
+}
+
+pub func mid() Cell { return Cell::Full(5); }

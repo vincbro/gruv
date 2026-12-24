@@ -1,0 +1,15 @@
+// error: field `x` of `Pt` is private to `shapes`
+import shapes;
+
+enum Holder {
+    Has(shapes::Pt),
+    Empty,
+}
+
+proc main() i32 {
+    let h = Holder::Has(shapes::origin());
+    match &h {
+        Holder::Has(p) => { return p.x.copy(); }
+        Holder::Empty => { return 0; }
+    }
+}

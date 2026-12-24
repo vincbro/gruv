@@ -1,0 +1,8 @@
+raw {
+    #include <stdio.h>
+}
+raw say(n: i32) i32 { printf("%d", n); return n; }
+
+pub func mid() i32 {
+    return say(7);
+}

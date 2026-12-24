@@ -1,0 +1,11 @@
+// exit: 3
+import shapes;
+
+func f(s: &shapes::Shape) i32 {
+    return shapes::side(s) + 1;
+}
+
+proc main() i32 {
+    let s = shapes::Shape::Square(2);
+    return f(&s);
+}

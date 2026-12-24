@@ -1,0 +1,11 @@
+pub enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+pub func read(s: &Shape) i32 {
+    match s {
+        Shape::Circle(n) => { return n.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}

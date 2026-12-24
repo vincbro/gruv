@@ -1,0 +1,7 @@
+// error: not pure data
+import shapes;
+
+proc main() i32 {
+    let s = #shapes::Shape::Held(shapes::make());
+    return 0;
+}

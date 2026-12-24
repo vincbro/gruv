@@ -1,0 +1,10 @@
+raw {
+    #include <stdlib.h>
+}
+raw alloc() *c::void { return malloc(8); }
+
+pub enum Shape {
+    Held(*c::void),
+    Empty,
+}
+pub proc make() *c::void { return alloc(); }

@@ -1,0 +1,3 @@
+pub open struct Pt { x: @i32, y: @i32, }
+
+pub proc origin() @Pt { return Pt { x: 1, y: 2 }; }

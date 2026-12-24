@@ -1,0 +1,6 @@
+struct Hidden { x: @i32, }
+
+pub enum Shape {
+    Held(Hidden),
+    Empty,
+}
