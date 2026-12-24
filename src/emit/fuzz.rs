@@ -32,6 +32,15 @@ fn expression() -> impl Strategy<Value = String> {
     })
 }
 
+/// [`expression`] as a value to return. A variable on its own has to say what happens to it there,
+/// while an operator reads it in place.
+fn returned_value() -> impl Strategy<Value = String> {
+    expression().prop_map(|value| match &*value {
+        "a" | "p_main" => format!("{value}.copy()"),
+        _ => value,
+    })
+}
+
 fn module(name: &str, source: &str, declarations: &check::Declarations) -> ir::Module {
     let parsed = parse(source);
     let checked = check::procs(name, &parsed, declarations).unwrap();
@@ -77,7 +86,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(ProptestConfig::default().cases / 8))]
 
     #[test]
-    fn generated_c_compiles(value in expression()) {
+    fn generated_c_compiles(value in returned_value()) {
         let main = format!(
             "import other;
              proc main() i32 {{
