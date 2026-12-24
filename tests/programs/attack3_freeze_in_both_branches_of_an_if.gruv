@@ -1,0 +1,23 @@
+// prints: 4
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct P { x: @i32, }
+
+func read(p: #P) i32 { return p.x.copy(); }
+
+proc main() {
+    let p = P { x: 4 };
+    let go = true;
+    if go {
+        let f = #p;
+        t(read(f));
+    } else {
+        let g = #p;
+        t(read(g) + 1);
+    }
+    end();
+}

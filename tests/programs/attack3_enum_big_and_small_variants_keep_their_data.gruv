@@ -1,0 +1,27 @@
+// prints: 2147483647-9
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+struct Big { a: @i32, b: @i32, c: @i32, d: @i32, }
+enum E {
+    Small(i32),
+    Large(Big),
+    Tiny,
+}
+func take(e: @E) i32 {
+    match @e {
+        E::Small(n) => { return t(n + 0); }
+        E::Large(b) => { return t(b.d.copy()); }
+        E::Tiny => { return 0; }
+    }
+}
+
+proc main() {
+    let s = E::Small(2147483647);
+    take(@s);
+    let l = E::Large(Big { a: 1, b: 2, c: 3, d: -9 });
+    take(@l);
+    end();
+}

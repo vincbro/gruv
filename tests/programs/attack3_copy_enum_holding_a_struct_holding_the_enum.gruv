@@ -1,0 +1,9 @@
+// error: contains itself
+struct S { e: @E, }
+enum E {
+    A(S),
+    B,
+}
+S has Copy;
+
+proc main() i32 { return 0; }

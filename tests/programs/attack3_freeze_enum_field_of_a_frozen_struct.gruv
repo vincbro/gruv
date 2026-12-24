@@ -1,0 +1,14 @@
+// exit: 4
+enum E {
+    A(i32),
+    B,
+}
+struct H { e: @E, n: @i32, }
+
+proc main() i32 {
+    let h = #H { e: E::A(4), n: 0 };
+    match h.e {
+        E::A(n) => { return n + h.n; }
+        E::B => { return 0; }
+    }
+}

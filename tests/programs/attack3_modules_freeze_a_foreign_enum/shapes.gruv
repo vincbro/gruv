@@ -1,0 +1,11 @@
+pub enum Shape {
+    Square(i32),
+    Empty,
+}
+
+pub func side(s: #Shape) i32 {
+    match s {
+        Shape::Square(n) => { return n + 0; }
+        Shape::Empty => { return 0; }
+    }
+}

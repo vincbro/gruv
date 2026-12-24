@@ -1,0 +1,13 @@
+// exit: 0
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Circle(3);
+    match &a {
+        Shape::Circle(Shape) => { }
+        Shape::Empty => { }
+    }
+}

@@ -1,0 +1,18 @@
+// error: not pure data
+struct Inner {
+    s: @*c::char,
+}
+
+struct Outer {
+    i: @Inner,
+    n: @i32,
+}
+
+proc make(p: @*c::char) @Outer {
+    return Outer { i: Inner { s: p }, n: 1 };
+}
+
+proc main() i32 {
+    return 0;
+}
+func f(o: #Outer) i32 { return 0; }

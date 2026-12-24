@@ -1,0 +1,13 @@
+// prints: 7
+import low;
+raw {
+    #include <stdio.h>
+}
+raw end() { printf("\n"); }
+
+func top() i32 { return low::mid(); }
+
+proc main() {
+    top();
+    end();
+}

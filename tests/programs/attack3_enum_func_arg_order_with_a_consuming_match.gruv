@@ -1,0 +1,26 @@
+// prints: 423
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum E {
+    A(i32),
+    B,
+}
+
+func pick(e: @E) i32 {
+    match @e {
+        E::A(n) => { return t(n + 3); }
+        E::B => { return t(0); }
+    }
+}
+
+func three(a: i32, b: i32, c: i32) i32 { return a + b + c; }
+
+proc main() {
+    let e = E::A(1);
+    three(pick(@e), t(2), t(3));
+    end();
+}

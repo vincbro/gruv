@@ -1,0 +1,13 @@
+// exit: 5
+struct P { x: @mut i32, }
+P has Copy;
+
+proc main() i32 {
+    let f = #P { x: 3 };
+    if true {
+        let f = mut f.copy();
+        f.x = 5;
+        return f.x.copy();
+    }
+    return f.x.copy();
+}

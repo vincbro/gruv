@@ -1,0 +1,14 @@
+// error: `p` is read-only here
+struct P { x: @mut i32, }
+enum E {
+    A(P),
+    B,
+}
+
+proc main() {
+    let e = E::A(P { x: 1 });
+    match &e {
+        E::A(p) => { p.x = 5; }
+        E::B => { }
+    }
+}

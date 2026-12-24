@@ -1,0 +1,34 @@
+// prints: 8
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct In { e: @E, }
+enum Out {
+    Has(In),
+    Empty,
+}
+func dig(o: @Out) i32 {
+    match @o {
+        Out::Has(i) => {
+            match &i.e {
+                E::A(n) => { return 0; }
+                E::B(n) => { return t(n + 0); }
+                E::C => { return 0; }
+            }
+        }
+        Out::Empty => { return 0; }
+    }
+}
+
+proc main() {
+    let o = Out::Has(In { e: E::B(8) });
+    dig(@o);
+    end();
+}

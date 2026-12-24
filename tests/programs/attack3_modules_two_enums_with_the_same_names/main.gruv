@@ -1,0 +1,16 @@
+// prints: 12
+import a;
+import b;
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+proc main() {
+    let x = a::Shape::Circle(1);
+    let y = b::Shape::Circle(2);
+    t(a::read(&x));
+    t(b::read(&y));
+    end();
+}

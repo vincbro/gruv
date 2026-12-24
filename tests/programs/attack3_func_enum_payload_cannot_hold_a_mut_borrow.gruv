@@ -1,0 +1,11 @@
+// error: cannot hold a borrow yet
+enum Slot {
+    Full(&mut i32),
+    Empty,
+}
+
+func look(s: &Slot) i32 {
+    return 1;
+}
+
+proc main() { }

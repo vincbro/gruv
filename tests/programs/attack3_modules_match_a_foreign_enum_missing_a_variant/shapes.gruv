@@ -1,0 +1,4 @@
+pub enum Shape {
+    Square(i32),
+    Empty,
+}

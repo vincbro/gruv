@@ -1,0 +1,16 @@
+// error: unknown
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() i32 {
+    let e = E::A(1);
+    match &e {
+        E::A(n) => { }
+        E::B(m) => { return n + 0; }
+        E::C => { }
+    }
+    return 0;
+}

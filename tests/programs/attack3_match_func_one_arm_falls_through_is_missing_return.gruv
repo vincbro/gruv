@@ -1,0 +1,16 @@
+// error: can reach its end without returning a value
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+func f(e: &E) i32 {
+    match e {
+        E::A(n) => { return 1; }
+        E::B(n) => { }
+        E::C => { return 3; }
+    }
+}
+
+proc main() { }

@@ -1,0 +1,97 @@
+// prints: 328
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Keyword {
+    Static(i32),
+    Int(i32),
+    Void(i32),
+    Bool(i32),
+    Default(i32),
+    Double(i32),
+    Register(i32),
+    Union(i32),
+    Signed(i32),
+    Typedef(i32),
+    Extern(i32),
+    Inline(i32),
+    Restrict(i32),
+    Const(i32),
+    Volatile(i32),
+    Goto(i32),
+    Switch(i32),
+    Case(i32),
+    Char(i32),
+    Float(i32),
+    Long(i32),
+    Short(i32),
+    Sizeof(i32),
+    Struct(i32),
+    Enum(i32),
+    Auto(i32),
+}
+
+proc main() {
+    let a = Keyword::Static(3);
+    let b = Keyword::Auto(3);
+    match &a {
+        Keyword::Static(x) => { t(x + 0); }
+        Keyword::Int(x) => { t(x + 1); }
+        Keyword::Void(x) => { t(x + 2); }
+        Keyword::Bool(x) => { t(x + 3); }
+        Keyword::Default(x) => { t(x + 4); }
+        Keyword::Double(x) => { t(x + 5); }
+        Keyword::Register(x) => { t(x + 6); }
+        Keyword::Union(x) => { t(x + 7); }
+        Keyword::Signed(x) => { t(x + 8); }
+        Keyword::Typedef(x) => { t(x + 9); }
+        Keyword::Extern(x) => { t(x + 10); }
+        Keyword::Inline(x) => { t(x + 11); }
+        Keyword::Restrict(x) => { t(x + 12); }
+        Keyword::Const(x) => { t(x + 13); }
+        Keyword::Volatile(x) => { t(x + 14); }
+        Keyword::Goto(x) => { t(x + 15); }
+        Keyword::Switch(x) => { t(x + 16); }
+        Keyword::Case(x) => { t(x + 17); }
+        Keyword::Char(x) => { t(x + 18); }
+        Keyword::Float(x) => { t(x + 19); }
+        Keyword::Long(x) => { t(x + 20); }
+        Keyword::Short(x) => { t(x + 21); }
+        Keyword::Sizeof(x) => { t(x + 22); }
+        Keyword::Struct(x) => { t(x + 23); }
+        Keyword::Enum(x) => { t(x + 24); }
+        Keyword::Auto(x) => { t(x + 25); }
+    }
+    match &b {
+        Keyword::Static(x) => { t(x + 0); }
+        Keyword::Int(x) => { t(x + 1); }
+        Keyword::Void(x) => { t(x + 2); }
+        Keyword::Bool(x) => { t(x + 3); }
+        Keyword::Default(x) => { t(x + 4); }
+        Keyword::Double(x) => { t(x + 5); }
+        Keyword::Register(x) => { t(x + 6); }
+        Keyword::Union(x) => { t(x + 7); }
+        Keyword::Signed(x) => { t(x + 8); }
+        Keyword::Typedef(x) => { t(x + 9); }
+        Keyword::Extern(x) => { t(x + 10); }
+        Keyword::Inline(x) => { t(x + 11); }
+        Keyword::Restrict(x) => { t(x + 12); }
+        Keyword::Const(x) => { t(x + 13); }
+        Keyword::Volatile(x) => { t(x + 14); }
+        Keyword::Goto(x) => { t(x + 15); }
+        Keyword::Switch(x) => { t(x + 16); }
+        Keyword::Case(x) => { t(x + 17); }
+        Keyword::Char(x) => { t(x + 18); }
+        Keyword::Float(x) => { t(x + 19); }
+        Keyword::Long(x) => { t(x + 20); }
+        Keyword::Short(x) => { t(x + 21); }
+        Keyword::Sizeof(x) => { t(x + 22); }
+        Keyword::Struct(x) => { t(x + 23); }
+        Keyword::Enum(x) => { t(x + 24); }
+        Keyword::Auto(x) => { t(x + 25); }
+    }
+    end();
+}

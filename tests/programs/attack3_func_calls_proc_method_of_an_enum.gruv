@@ -1,0 +1,18 @@
+// error: a `func` cannot call the proc `bump`
+enum Counter {
+    At(i32),
+    Done,
+}
+
+proc bump(c: &Counter) i32 {
+    return 1;
+}
+
+func look(c: &Counter) i32 {
+    return c.bump();
+}
+
+proc main() i32 {
+    let c = Counter::At(1);
+    return look(&c);
+}

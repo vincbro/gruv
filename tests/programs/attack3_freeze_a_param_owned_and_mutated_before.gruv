@@ -1,0 +1,13 @@
+// exit: 5
+struct P { x: @mut i32, }
+func read(p: #P) i32 { return p.x.copy(); }
+func make(p: @mut P) #P {
+    p.x = 5;
+    return #p;
+}
+
+proc main() i32 {
+    let p = mut P { x: 1 };
+    let f = make(@mut p);
+    return read(f);
+}

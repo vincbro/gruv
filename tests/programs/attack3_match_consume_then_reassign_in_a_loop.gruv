@@ -1,0 +1,26 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() {
+    let mut v = E::A(1);
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        match @v {
+            E::A(n) => { t(n + 0); }
+            E::B(n) => { t(n + 0); }
+            E::C => { }
+        }
+        v = E::B(i + 2);
+    }
+    end();
+}

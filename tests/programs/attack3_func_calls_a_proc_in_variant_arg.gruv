@@ -1,0 +1,6 @@
+// error: a `func` cannot call the proc `side`
+enum E { A(i32), C, }
+struct S { x: @i32, }
+proc side() i32 { return 1; }
+proc main() { }
+func f() E { return E::A(side()); }

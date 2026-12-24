@@ -1,0 +1,9 @@
+// error: `h` is read-only here
+struct P { x: @i32, }
+struct H { p: #P, }
+
+proc main() i32 {
+    let mut h = H { p: #P { x: 1 } };
+    h.p.x = 4;
+    return 0;
+}

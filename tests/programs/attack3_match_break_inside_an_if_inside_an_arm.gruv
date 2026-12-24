@@ -1,0 +1,27 @@
+// prints: 0123
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() {
+    let mut i = 0;
+    while true : (i += 1) {
+        let e = E::A(i.copy());
+        match @e {
+            E::A(n) => {
+                t(n + 0);
+                if n == 3 { break; }
+            }
+            E::B(n) => { }
+            E::C => { }
+        }
+    }
+    end();
+}

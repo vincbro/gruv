@@ -1,0 +1,5 @@
+// error: there is already a proc called `go`
+func go() i32 { return 1; }
+proc go() i32 { return 2; }
+
+proc main() i32 { return go(); }

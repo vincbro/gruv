@@ -1,0 +1,34 @@
+// prints: 012
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Light {
+    Red,
+    Amber,
+    Green,
+}
+
+func next(l: @Light) Light {
+    match @l {
+        Light::Red => { return Light::Amber; }
+        Light::Amber => { return Light::Green; }
+        Light::Green => { return Light::Red; }
+    }
+}
+
+proc main() {
+    let mut l = Light::Red;
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        match &l {
+            Light::Red => { t(0); }
+            Light::Amber => { t(1); }
+            Light::Green => { t(2); }
+        }
+        l = next(@l);
+    }
+    end();
+}

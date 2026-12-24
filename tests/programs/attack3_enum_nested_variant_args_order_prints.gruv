@@ -1,0 +1,18 @@
+// prints: 1234
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum In {
+    One(i32, i32),
+}
+enum Out {
+    Two(In, i32, i32),
+}
+
+proc main() {
+    let p = Out::Two(In::One(t(1), t(2)), t(3), t(4));
+    end();
+}

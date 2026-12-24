@@ -1,0 +1,7 @@
+// error: `Slot` is not pure data, its field `Full.0` is a pointer
+enum Slot { Full(*c::void), Empty, }
+
+proc main() i32 {
+    let s: #Slot = Slot::Empty;
+    return 0;
+}

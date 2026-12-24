@@ -1,0 +1,16 @@
+// error: a `func` cannot call the proc `log`
+enum Cell {
+    Full(i32),
+    Empty,
+}
+
+proc log() { }
+
+func look(c: &Cell) {
+    match c {
+        Cell::Full(n) => { }
+        Cell::Empty => { log(); }
+    }
+}
+
+proc main() { }

@@ -1,0 +1,10 @@
+// exit: 6
+struct P { x: @i32, }
+struct H { p: #P, n: @i32, }
+func read(p: #P) i32 { return p.x.copy(); }
+
+proc main() i32 {
+    let f = #P { x: 3 };
+    let h = H { p: f, n: 0 };
+    return read(f) + read(h.p);
+}

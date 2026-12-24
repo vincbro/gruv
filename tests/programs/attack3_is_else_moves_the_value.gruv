@@ -1,0 +1,22 @@
+// prints: 2
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+proc eat(e: @E) { t(2); }
+
+proc main() {
+    let v = E::C;
+    if &v is E::A(n) {
+        t(1);
+    } else {
+        eat(@v);
+    }
+    end();
+}

@@ -1,0 +1,7 @@
+// error: `pub` `Shape` shows the private type `Hidden`
+import shapes;
+
+proc main() i32 {
+    let s = shapes::Shape::Empty;
+    return 0;
+}

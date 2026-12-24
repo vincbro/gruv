@@ -1,0 +1,9 @@
+// error: `f` is frozen, pass it by its name
+struct P { x: @mut i32, }
+proc look(p: &mut P) { p.x += 1; }
+
+proc main() i32 {
+    let f = #P { x: 3 };
+    look(&mut f);
+    return 0;
+}

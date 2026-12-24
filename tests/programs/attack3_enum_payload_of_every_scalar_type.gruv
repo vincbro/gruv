@@ -1,0 +1,19 @@
+// prints: 1 -2 3 4 5 6 7 1
+raw {
+    #include <stdio.h>
+}
+raw show(a: i8, b: i16, c: i64, d: u8, e: u32, f: u64, g: usize, h: bool) {
+    printf("%d %d %lld %d %u %llu %zu %d\n", a, b, (long long)c, d, e, (unsigned long long)f, g, h);
+}
+enum E {
+    All(i8, i16, i64, u8, u32, u64, usize, bool),
+    None,
+}
+
+proc main() {
+    let e = E::All(1, -2, 3, 4, 5, 6, 7, true);
+    match &e {
+        E::All(a, b, c, d, f, g, h, i) => { show(a.copy(), b.copy(), c.copy(), d.copy(), f.copy(), g.copy(), h.copy(), i.copy()); }
+        E::None => { }
+    }
+}

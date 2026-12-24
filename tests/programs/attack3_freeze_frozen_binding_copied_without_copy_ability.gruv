@@ -1,0 +1,11 @@
+// error: `P` has no `Copy`
+struct P { x: @i32, }
+enum E { A(P), B, }
+
+proc main() i32 {
+    let e = #E::A(P { x: 1 });
+    match e {
+        E::A(p) => { let q = p.copy(); return 0; }
+        E::B => { return 0; }
+    }
+}

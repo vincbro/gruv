@@ -1,0 +1,26 @@
+// prints: 28
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct Circle { r: @i32, }
+enum Circle2 {
+    Circle(Circle),
+    Circle2,
+}
+
+proc main() {
+    let a = Circle2::Circle(Circle { r: 2 });
+    let b = Circle2::Circle2;
+    match &a {
+        Circle2::Circle(c) => { t(c.r + 0); }
+        Circle2::Circle2 => { }
+    }
+    match &b {
+        Circle2::Circle(c) => { }
+        Circle2::Circle2 => { t(8); }
+    }
+    end();
+}

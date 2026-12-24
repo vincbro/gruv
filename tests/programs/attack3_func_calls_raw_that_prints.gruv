@@ -1,0 +1,15 @@
+// prints: 5
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+func five() i32 {
+    return t(5);
+}
+
+proc main() {
+    five();
+    end();
+}
