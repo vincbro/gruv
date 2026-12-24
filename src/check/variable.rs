@@ -1,0 +1,90 @@
+use std::collections::HashMap;
+
+use super::{
+    Checker, Error, Result,
+    ir::{Mode, Type},
+};
+use crate::ast::Position;
+
+/// A variable as the user wrote it: `v3_total` is `total`.
+pub(super) fn written_name(local: &str) -> Box<str> {
+    local.split_once('_').map_or(local, |(_, name)| name).into()
+}
+
+/// How a variable holds its value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Access {
+    Owned {
+        writable: bool,
+    },
+    /// A `&` parameter.
+    Ref,
+    /// A `&mut` parameter.
+    RefMut,
+}
+
+impl Access {
+    pub(super) fn of(mode: Mode) -> Self {
+        match mode {
+            Mode::Own => Self::Owned { writable: false },
+            Mode::OwnMut => Self::Owned { writable: true },
+            Mode::Ref => Self::Ref,
+            Mode::RefMut => Self::RefMut,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Variable {
+    pub(super) local: Box<str>,
+    pub(super) ty: Type,
+    pub(super) access: Access,
+    /// Declared with `let mut`, so it can be assigned a new value.
+    pub(super) reassignable: bool,
+}
+
+impl Checker<'_> {
+    /// Declares `name` in the innermost scope and returns its unique name.
+    pub(super) fn declare(
+        &mut self,
+        name: &str,
+        ty: Type,
+        access: Access,
+        reassignable: bool,
+    ) -> Box<str> {
+        let local = self.fresh_local(name);
+        self.bind(name, &local, ty, access, reassignable);
+        local
+    }
+
+    /// Makes the unique name for a local, which is not visible yet.
+    fn fresh_local(&mut self, name: &str) -> Box<str> {
+        let local = format!("v{}_{name}", self.locals).into();
+        self.locals += 1;
+        local
+    }
+
+    fn bind(&mut self, name: &str, local: &str, ty: Type, access: Access, reassignable: bool) {
+        let variable = Variable {
+            local: local.into(),
+            ty,
+            access,
+            reassignable,
+        };
+        self.scope_mut().insert(name.into(), variable);
+        self.check_invariants();
+    }
+
+    pub(super) fn scope_mut(&mut self) -> &mut HashMap<Box<str>, Variable> {
+        self.scopes
+            .last_mut()
+            .expect("a checker always has a scope")
+    }
+
+    pub(super) fn lookup(&self, name: &str, position: Position) -> Result<Variable> {
+        let found = self.scopes.iter().rev().find_map(|scope| scope.get(name));
+        found
+            .cloned()
+            .ok_or_else(|| Error::UnknownVariable(position, name.into()))
+    }
+}
