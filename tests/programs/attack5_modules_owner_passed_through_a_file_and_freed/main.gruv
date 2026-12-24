@@ -1,0 +1,14 @@
+// exit: 0
+import store;
+
+proc main() i32 {
+    let b = store::make();
+    store::set(&b, 6);
+    let c = store::pass(@b);
+    let r = store::read(&c);
+    @c.free();
+    if r == 6 {
+        return 0;
+    }
+    return 1;
+}

@@ -1,0 +1,132 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+raw nl() {
+    printf("\n");
+}
+
+struct Buffer {
+    data: @*c::void,
+    size: @i32,
+}
+
+struct Pair {
+    first: @Buffer,
+    second: @*c::void,
+}
+
+enum Slot {
+    Full(@*c::void),
+    Empty,
+}
+
+enum Two {
+    A(@*c::void),
+    B(@*c::void),
+    C,
+}
+
+struct Holder<T> {
+    value: @T,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc make_buffer() @Buffer {
+    return Buffer { data: alloc(4), size: 4 };
+}
+
+proc f(n: i32) {
+    let p = alloc(4);
+    if n == 0 {
+        @p.free();
+    } else {
+        if n == 1 {
+            @p.free();
+        } else {
+            if n == 2 {
+                @p.free();
+            } else {
+                if n == 3 {
+                    @p.free();
+                } else {
+                    if n == 4 {
+                        @p.free();
+                    } else {
+                        if n == 5 {
+                            @p.free();
+                        } else {
+                            if n == 6 {
+                                @p.free();
+                            } else {
+                                if n == 7 {
+                                    @p.free();
+                                } else {
+                                    if n == 8 {
+                                        @p.free();
+                                    } else {
+                                        if n == 9 {
+                                            @p.free();
+                                        } else {
+                                            if n == 10 {
+                                                @p.free();
+                                            } else {
+                                                if n == 11 {
+                                                    @p.free();
+                                                } else {
+                                                    @p.free();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+proc main() {
+    f(0);
+    f(1);
+    f(2);
+    f(3);
+    f(4);
+    f(5);
+    f(6);
+    f(7);
+    f(8);
+    f(9);
+    f(10);
+    f(11);
+    f(12);
+}

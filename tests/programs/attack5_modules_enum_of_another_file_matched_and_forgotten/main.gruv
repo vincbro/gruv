@@ -1,0 +1,10 @@
+// error: owns memory
+import store;
+
+proc main() {
+    let s = store::make_slot();
+    match @s {
+        store::Slot::Full(p) => { }
+        store::Slot::Empty => { }
+    }
+}

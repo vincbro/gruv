@@ -1,0 +1,7 @@
+// error: owns memory
+import store;
+
+proc main() {
+    let b = store::make();
+    let c = store::pass(@b);
+}

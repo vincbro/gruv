@@ -1,0 +1,465 @@
+// error: owns memory
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+raw nl() {
+    printf("\n");
+}
+
+struct Buffer {
+    data: @*c::void,
+    size: @i32,
+}
+
+struct Pair {
+    first: @Buffer,
+    second: @*c::void,
+}
+
+enum Slot {
+    Full(@*c::void),
+    Empty,
+}
+
+enum Two {
+    A(@*c::void),
+    B(@*c::void),
+    C,
+}
+
+struct Holder<T> {
+    value: @T,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc make_buffer() @Buffer {
+    return Buffer { data: alloc(4), size: 4 };
+}
+
+proc main() {
+    let p0 = alloc(4);
+    let p1 = alloc(4);
+    let p2 = alloc(4);
+    let p3 = alloc(4);
+    let p4 = alloc(4);
+    let p5 = alloc(4);
+    let p6 = alloc(4);
+    let p7 = alloc(4);
+    let p8 = alloc(4);
+    let p9 = alloc(4);
+    let p10 = alloc(4);
+    let p11 = alloc(4);
+    let p12 = alloc(4);
+    let p13 = alloc(4);
+    let p14 = alloc(4);
+    let p15 = alloc(4);
+    let p16 = alloc(4);
+    let p17 = alloc(4);
+    let p18 = alloc(4);
+    let p19 = alloc(4);
+    let p20 = alloc(4);
+    let p21 = alloc(4);
+    let p22 = alloc(4);
+    let p23 = alloc(4);
+    let p24 = alloc(4);
+    let p25 = alloc(4);
+    let p26 = alloc(4);
+    let p27 = alloc(4);
+    let p28 = alloc(4);
+    let p29 = alloc(4);
+    let p30 = alloc(4);
+    let p31 = alloc(4);
+    let p32 = alloc(4);
+    let p33 = alloc(4);
+    let p34 = alloc(4);
+    let p35 = alloc(4);
+    let p36 = alloc(4);
+    let p37 = alloc(4);
+    let p38 = alloc(4);
+    let p39 = alloc(4);
+    let p40 = alloc(4);
+    let p41 = alloc(4);
+    let p42 = alloc(4);
+    let p43 = alloc(4);
+    let p44 = alloc(4);
+    let p45 = alloc(4);
+    let p46 = alloc(4);
+    let p47 = alloc(4);
+    let p48 = alloc(4);
+    let p49 = alloc(4);
+    let p50 = alloc(4);
+    let p51 = alloc(4);
+    let p52 = alloc(4);
+    let p53 = alloc(4);
+    let p54 = alloc(4);
+    let p55 = alloc(4);
+    let p56 = alloc(4);
+    let p57 = alloc(4);
+    let p58 = alloc(4);
+    let p59 = alloc(4);
+    let p60 = alloc(4);
+    let p61 = alloc(4);
+    let p62 = alloc(4);
+    let p63 = alloc(4);
+    let p64 = alloc(4);
+    let p65 = alloc(4);
+    let p66 = alloc(4);
+    let p67 = alloc(4);
+    let p68 = alloc(4);
+    let p69 = alloc(4);
+    let p70 = alloc(4);
+    let p71 = alloc(4);
+    let p72 = alloc(4);
+    let p73 = alloc(4);
+    let p74 = alloc(4);
+    let p75 = alloc(4);
+    let p76 = alloc(4);
+    let p77 = alloc(4);
+    let p78 = alloc(4);
+    let p79 = alloc(4);
+    let p80 = alloc(4);
+    let p81 = alloc(4);
+    let p82 = alloc(4);
+    let p83 = alloc(4);
+    let p84 = alloc(4);
+    let p85 = alloc(4);
+    let p86 = alloc(4);
+    let p87 = alloc(4);
+    let p88 = alloc(4);
+    let p89 = alloc(4);
+    let p90 = alloc(4);
+    let p91 = alloc(4);
+    let p92 = alloc(4);
+    let p93 = alloc(4);
+    let p94 = alloc(4);
+    let p95 = alloc(4);
+    let p96 = alloc(4);
+    let p97 = alloc(4);
+    let p98 = alloc(4);
+    let p99 = alloc(4);
+    let p100 = alloc(4);
+    let p101 = alloc(4);
+    let p102 = alloc(4);
+    let p103 = alloc(4);
+    let p104 = alloc(4);
+    let p105 = alloc(4);
+    let p106 = alloc(4);
+    let p107 = alloc(4);
+    let p108 = alloc(4);
+    let p109 = alloc(4);
+    let p110 = alloc(4);
+    let p111 = alloc(4);
+    let p112 = alloc(4);
+    let p113 = alloc(4);
+    let p114 = alloc(4);
+    let p115 = alloc(4);
+    let p116 = alloc(4);
+    let p117 = alloc(4);
+    let p118 = alloc(4);
+    let p119 = alloc(4);
+    let p120 = alloc(4);
+    let p121 = alloc(4);
+    let p122 = alloc(4);
+    let p123 = alloc(4);
+    let p124 = alloc(4);
+    let p125 = alloc(4);
+    let p126 = alloc(4);
+    let p127 = alloc(4);
+    let p128 = alloc(4);
+    let p129 = alloc(4);
+    let p130 = alloc(4);
+    let p131 = alloc(4);
+    let p132 = alloc(4);
+    let p133 = alloc(4);
+    let p134 = alloc(4);
+    let p135 = alloc(4);
+    let p136 = alloc(4);
+    let p137 = alloc(4);
+    let p138 = alloc(4);
+    let p139 = alloc(4);
+    let p140 = alloc(4);
+    let p141 = alloc(4);
+    let p142 = alloc(4);
+    let p143 = alloc(4);
+    let p144 = alloc(4);
+    let p145 = alloc(4);
+    let p146 = alloc(4);
+    let p147 = alloc(4);
+    let p148 = alloc(4);
+    let p149 = alloc(4);
+    let p150 = alloc(4);
+    let p151 = alloc(4);
+    let p152 = alloc(4);
+    let p153 = alloc(4);
+    let p154 = alloc(4);
+    let p155 = alloc(4);
+    let p156 = alloc(4);
+    let p157 = alloc(4);
+    let p158 = alloc(4);
+    let p159 = alloc(4);
+    let p160 = alloc(4);
+    let p161 = alloc(4);
+    let p162 = alloc(4);
+    let p163 = alloc(4);
+    let p164 = alloc(4);
+    let p165 = alloc(4);
+    let p166 = alloc(4);
+    let p167 = alloc(4);
+    let p168 = alloc(4);
+    let p169 = alloc(4);
+    let p170 = alloc(4);
+    let p171 = alloc(4);
+    let p172 = alloc(4);
+    let p173 = alloc(4);
+    let p174 = alloc(4);
+    let p175 = alloc(4);
+    let p176 = alloc(4);
+    let p177 = alloc(4);
+    let p178 = alloc(4);
+    let p179 = alloc(4);
+    let p180 = alloc(4);
+    let p181 = alloc(4);
+    let p182 = alloc(4);
+    let p183 = alloc(4);
+    let p184 = alloc(4);
+    let p185 = alloc(4);
+    let p186 = alloc(4);
+    let p187 = alloc(4);
+    let p188 = alloc(4);
+    let p189 = alloc(4);
+    let p190 = alloc(4);
+    let p191 = alloc(4);
+    let p192 = alloc(4);
+    let p193 = alloc(4);
+    let p194 = alloc(4);
+    let p195 = alloc(4);
+    let p196 = alloc(4);
+    let p197 = alloc(4);
+    let p198 = alloc(4);
+    let p199 = alloc(4);
+    @p0.free();
+    @p1.free();
+    @p2.free();
+    @p3.free();
+    @p4.free();
+    @p5.free();
+    @p6.free();
+    @p7.free();
+    @p8.free();
+    @p9.free();
+    @p10.free();
+    @p11.free();
+    @p12.free();
+    @p13.free();
+    @p14.free();
+    @p15.free();
+    @p16.free();
+    @p17.free();
+    @p18.free();
+    @p19.free();
+    @p20.free();
+    @p21.free();
+    @p22.free();
+    @p23.free();
+    @p24.free();
+    @p25.free();
+    @p26.free();
+    @p27.free();
+    @p28.free();
+    @p29.free();
+    @p30.free();
+    @p31.free();
+    @p32.free();
+    @p33.free();
+    @p34.free();
+    @p35.free();
+    @p36.free();
+    @p37.free();
+    @p38.free();
+    @p39.free();
+    @p40.free();
+    @p41.free();
+    @p42.free();
+    @p43.free();
+    @p44.free();
+    @p45.free();
+    @p46.free();
+    @p47.free();
+    @p48.free();
+    @p49.free();
+    @p50.free();
+    @p51.free();
+    @p52.free();
+    @p53.free();
+    @p54.free();
+    @p55.free();
+    @p56.free();
+    @p57.free();
+    @p58.free();
+    @p59.free();
+    @p60.free();
+    @p61.free();
+    @p62.free();
+    @p63.free();
+    @p64.free();
+    @p65.free();
+    @p66.free();
+    @p67.free();
+    @p68.free();
+    @p69.free();
+    @p70.free();
+    @p71.free();
+    @p72.free();
+    @p73.free();
+    @p74.free();
+    @p75.free();
+    @p76.free();
+    @p77.free();
+    @p78.free();
+    @p79.free();
+    @p80.free();
+    @p81.free();
+    @p82.free();
+    @p83.free();
+    @p84.free();
+    @p85.free();
+    @p86.free();
+    @p87.free();
+    @p88.free();
+    @p89.free();
+    @p90.free();
+    @p91.free();
+    @p92.free();
+    @p93.free();
+    @p94.free();
+    @p95.free();
+    @p96.free();
+    @p97.free();
+    @p98.free();
+    @p99.free();
+    @p100.free();
+    @p101.free();
+    @p102.free();
+    @p103.free();
+    @p104.free();
+    @p105.free();
+    @p106.free();
+    @p107.free();
+    @p108.free();
+    @p109.free();
+    @p110.free();
+    @p111.free();
+    @p112.free();
+    @p113.free();
+    @p114.free();
+    @p115.free();
+    @p116.free();
+    @p117.free();
+    @p118.free();
+    @p119.free();
+    @p120.free();
+    @p121.free();
+    @p122.free();
+    @p123.free();
+    @p124.free();
+    @p125.free();
+    @p126.free();
+    @p127.free();
+    @p128.free();
+    @p129.free();
+    @p130.free();
+    @p131.free();
+    @p132.free();
+    @p133.free();
+    @p134.free();
+    @p135.free();
+    @p136.free();
+    @p138.free();
+    @p139.free();
+    @p140.free();
+    @p141.free();
+    @p142.free();
+    @p143.free();
+    @p144.free();
+    @p145.free();
+    @p146.free();
+    @p147.free();
+    @p148.free();
+    @p149.free();
+    @p150.free();
+    @p151.free();
+    @p152.free();
+    @p153.free();
+    @p154.free();
+    @p155.free();
+    @p156.free();
+    @p157.free();
+    @p158.free();
+    @p159.free();
+    @p160.free();
+    @p161.free();
+    @p162.free();
+    @p163.free();
+    @p164.free();
+    @p165.free();
+    @p166.free();
+    @p167.free();
+    @p168.free();
+    @p169.free();
+    @p170.free();
+    @p171.free();
+    @p172.free();
+    @p173.free();
+    @p174.free();
+    @p175.free();
+    @p176.free();
+    @p177.free();
+    @p178.free();
+    @p179.free();
+    @p180.free();
+    @p181.free();
+    @p182.free();
+    @p183.free();
+    @p184.free();
+    @p185.free();
+    @p186.free();
+    @p187.free();
+    @p188.free();
+    @p189.free();
+    @p190.free();
+    @p191.free();
+    @p192.free();
+    @p193.free();
+    @p194.free();
+    @p195.free();
+    @p196.free();
+    @p197.free();
+    @p198.free();
+    @p199.free();
+}
