@@ -501,6 +501,31 @@ json/
 | Linter | assay |
 | Module | module (each file is a namespace) |
 
+### Using Gruv from a coding agent
+
+Gruv is new, so a coding agent has not learned it. `gruv mcp` serves the compiler to agents over the [Model Context Protocol](https://modelcontextprotocol.io), on standard input and output. Register it with Claude Code:
+
+```sh
+claude mcp add gruv -- gruv mcp
+```
+
+Or in any client's configuration:
+
+```json
+{ "mcpServers": { "gruv": { "command": "gruv", "args": ["mcp"] } } }
+```
+
+The server tells the agent to call `learn` first. The tools are built so far:
+
+| Tool | Command | Takes | Gives |
+| --- | --- | --- | --- |
+| `learn` | `gruv learn [TOPIC]` | `topic` (optional) | A short primer for someone who knows Rust and C, or one chapter of the book with examples |
+| `search` | `gruv search WORDS` | `query` | The best matching paragraphs of the book and error codes |
+| `check` | `gruv check [--json] FILE` | `source`, `imports`, `name`, or `path` | Every error as data: code, message, place, and where a moved value moved |
+| `explain` | `gruv explain CODE` | `code` | What an error code means, a wrong program and the same program fixed |
+
+What `learn` teaches is what the compiler does today, from the book built into the binary, which is less than this guide describes. `inspect`, `signature` and `c` (the generated C) are planned and not built. The design is in [`toolchain-spec.md`](../toolchain-spec.md).
+
 ## Open questions
 
 These are undecided. See the spec for the current list.

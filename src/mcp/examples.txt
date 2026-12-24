@@ -1,0 +1,1254 @@
+# One entry per error code: `=== CODE`, then sections that start with `--- `.
+# `--- wrong` and `--- right` are the entry file of a program. Add `file=NAME` for another
+# file of the program (what `import NAME;` finds) and `name=NAME` to rename the entry file.
+# `--- none` explains why no example can be given. A wrong program has to give exactly that
+# code, a right one has to pass `gruv check`; the tests in examples.rs check every entry.
+=== E0001
+--- wrong name=Player
+proc main() {}
+--- right name=player
+proc main() {}
+=== E0002
+--- wrong
+import a__b;
+
+proc main() {}
+--- right
+import a_b;
+
+proc main() {
+    a_b::hello();
+}
+--- right file=a_b
+pub proc hello() {}
+=== E0003
+--- wrong
+import player;
+
+proc main() {}
+--- right
+import player;
+
+proc main() {}
+--- right file=player
+pub proc hello() {}
+=== E0004
+--- none
+Reading a file is not part of the language: the compiler could not read a file it needed. Check that the path exists and can be read.
+=== E0005
+--- none
+Writing a file is not part of the language: `gruv build` could not write its output folder. Check the folder can be written.
+=== E0006
+--- none
+The C compiler (`cc`, or the one in `CC`) could not be started: it is not installed or not on `PATH`. It depends on the machine, not on the program.
+=== E0007
+--- none
+The generated C was rejected by the C compiler. For a program that passes `check` this comes from the C text of a `raw` block or `raw proc`, which the compiler does not read: the C compiler's message names the line of your `.gruv` file.
+=== E0008
+--- none
+The built program could not be started. It depends on the machine, not on the program.
+=== E0009
+--- none
+Source text cannot give this code: it is the answer to asking `gruv c --item NAME` for a function or struct that is not in the program. Check the name, and that it is spelled as in the file.
+=== E0010
+--- none
+Source text cannot give this code: it is the answer to asking `gruv c --lines A-B` for lines with no function, struct or `raw` item on them. Pick lines that touch one.
+=== E0101
+--- wrong
+raw proc f() {
+    int x = 1;
+--- right
+raw proc f() {
+    int x = 1;
+}
+
+proc main() {}
+=== E0102
+--- wrong
+proc main() {
+    let a = "no;
+}
+--- right
+proc main() {
+    let a = "yes";
+}
+=== E0103
+--- wrong
+proc main() {
+    let a = "a\q";
+}
+--- right
+proc main() {
+    let a = "a\n";
+}
+=== E0104
+--- wrong
+proc main() {
+    let a = 1 $ 2;
+}
+--- right
+proc main() {
+    let a = 1 + 2;
+}
+=== E0105
+--- wrong
+proc main() {
+    let a: u64 = 99999999999999999999999999;
+}
+--- right
+proc main() {
+    let a: u64 = 9999999999;
+}
+=== E0106
+--- wrong
+proc main() {
+    let a = 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000.0;
+}
+--- right
+proc main() {
+    let a = 1.5;
+}
+=== E0201
+--- wrong
+proc main() {
+    let x = 1
+}
+--- right
+proc main() {
+    let x = 1;
+}
+=== E0202
+--- wrong
+proc f() i32 {
+    return 1;
+}
+
+proc main() {
+    f() = 2;
+}
+--- right
+proc main() {
+    let mut x = 1;
+    x = 2;
+}
+=== E0203
+--- wrong
+proc main() i32 {
+    return ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))));
+}
+--- right
+proc main() i32 {
+    return ((1));
+}
+=== E0301
+--- wrong
+proc f() {}
+--- right
+proc main() {}
+=== E0302
+--- wrong
+proc main(x: i32) {}
+--- right
+proc main() {}
+=== E0303
+--- wrong
+proc f() {}
+proc f() {}
+proc main() {}
+--- right
+proc f() {}
+proc g() {}
+proc main() {}
+=== E0304
+--- wrong
+proc main() {
+    let x = 1;
+    let x = 2;
+}
+--- right
+proc main() {
+    let x = 1;
+    if x == 1 {
+        let x = 2;
+    }
+}
+=== E0305
+--- wrong
+proc f(x: i32, x: i32) {}
+proc main() {}
+--- right
+proc f(x: i32, y: i32) {}
+proc main() {}
+=== E0306
+--- wrong
+proc main() int32 {
+    return 0;
+}
+--- right
+proc main() i32 {
+    return 0;
+}
+=== E0307
+--- wrong
+proc main() i32 {
+    return nope;
+}
+--- right
+proc main() i32 {
+    let nope = 1;
+    return nope.copy();
+}
+=== E0308
+--- wrong
+proc main() {
+    nope();
+}
+--- right
+proc nope() {}
+
+proc main() {
+    nope();
+}
+=== E0309
+--- wrong
+proc main() {
+    player::hello();
+}
+--- wrong file=player
+pub proc hello() {}
+--- right
+import player;
+
+proc main() {
+    player::hello();
+}
+--- right file=player
+pub proc hello() {}
+=== E0310
+--- wrong
+import player;
+
+proc main() {
+    player::hello();
+}
+--- wrong file=player
+proc hello() {}
+--- right
+import player;
+
+proc main() {
+    player::hello();
+}
+--- right file=player
+pub proc hello() {}
+=== E0311
+--- wrong
+proc main() {
+    let x = 1;
+    x = 2;
+}
+--- right
+proc main() {
+    let mut x = 1;
+    x = 2;
+}
+=== E0312
+--- wrong
+proc main() {
+    let x = 1;
+    if x {}
+}
+--- right
+proc main() {
+    let x = 1;
+    if x == 1 {}
+}
+=== E0313
+--- wrong
+proc main() {
+    let x = true;
+    let y = x + x;
+}
+--- right
+proc main() {
+    let x = 1;
+    let y = x + x;
+}
+=== E0314
+--- wrong
+proc main() {
+    let x: u8 = 256;
+}
+--- right
+proc main() {
+    let x: u8 = 255;
+}
+=== E0315
+--- wrong
+proc f(x: i32) {}
+proc main() {
+    f();
+}
+--- right
+proc f(x: i32) {}
+proc main() {
+    f(1);
+}
+=== E0316
+--- wrong
+proc f() {}
+proc main() {
+    let x = f();
+}
+--- right
+proc f() i32 {
+    return 1;
+}
+proc main() {
+    let x = f();
+}
+=== E0317
+--- wrong
+proc main() {
+    1 + 2;
+}
+--- right
+proc main() {
+    let x = 1 + 2;
+}
+=== E0318
+--- wrong
+proc main() {
+    break;
+}
+--- right
+proc main() {
+    while true {
+        break;
+    }
+}
+=== E0319
+--- wrong
+proc main() {
+    return 1;
+}
+--- right
+proc main() i32 {
+    return 1;
+}
+=== E0320
+--- wrong
+proc f(x: bool) i32 {
+    if x {
+        return 1;
+    }
+}
+proc main() {}
+--- right
+proc f(x: bool) i32 {
+    if x {
+        return 1;
+    }
+    return 0;
+}
+proc main() {}
+=== E0321
+--- wrong
+struct point {
+    x: @i32,
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc main() {}
+=== E0322
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+struct Point {
+    y: @i32,
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+
+struct Size {
+    y: @i32,
+}
+
+proc main() {}
+=== E0323
+--- wrong
+struct Nothing {
+}
+
+proc main() {}
+--- right
+struct Something {
+    x: @i32,
+}
+
+proc main() {}
+=== E0324
+--- wrong
+struct Point {
+    x: @i32,
+    x: @i32,
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+proc main() {}
+=== E0325
+--- wrong
+struct A {
+    b: @B,
+}
+
+struct B {
+    a: @A,
+}
+
+proc main() {}
+--- right
+struct A {
+    b: @B,
+}
+
+struct B {
+    x: @i32,
+}
+
+proc main() {}
+=== E0326
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+struct View {
+    point: &Point,
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+
+struct Holder {
+    point: @Point,
+}
+
+proc main() {}
+=== E0327
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc first(p: &Point) &Point {
+    return p;
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc first(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() {}
+=== E0328
+--- wrong
+proc bump(n: &mut i32) {}
+
+proc main() {}
+--- right
+proc bump(n: i32) i32 {
+    return n + 1;
+}
+
+proc main() {}
+=== E0329
+--- wrong
+import hidden;
+
+proc look(s: &hidden::Secret) i32 {
+    return 0;
+}
+
+proc main() {}
+--- wrong file=hidden
+struct Secret {
+    x: @i32,
+}
+--- right
+import hidden;
+
+proc look(s: &hidden::Secret) i32 {
+    return 0;
+}
+
+proc main() {}
+--- right file=hidden
+pub struct Secret {
+    x: @i32,
+}
+=== E0330
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+pub proc make() @Point {
+    return Point { x: 1 };
+}
+
+proc main() {}
+--- right
+pub struct Point {
+    x: @i32,
+}
+
+pub proc make() @Point {
+    return Point { x: 1 };
+}
+
+proc main() {}
+=== E0331
+--- wrong
+struct Point {
+    x: @i32,
+}
+Point has Clone;
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc main() {}
+=== E0332
+--- wrong
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+Point has Copy;
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc main() {}
+=== E0333
+--- wrong
+struct Inner {
+    x: @i32,
+}
+
+struct Outer {
+    inner: @Inner,
+}
+Outer has Copy;
+
+proc main() {}
+--- right
+struct Inner {
+    x: @i32,
+}
+Inner has Copy;
+
+struct Outer {
+    inner: @Inner,
+}
+Outer has Copy;
+
+proc main() {}
+=== E0334
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1 };
+    let q = p.copy();
+}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc main() {
+    let p = Point { x: 1 };
+    let q = p.copy();
+}
+=== E0335
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return p.z;
+}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return p.x.copy();
+}
+=== E0336
+--- wrong
+import player;
+
+proc main() i32 {
+    let hero = player::new();
+    return hero.level;
+}
+--- wrong file=player
+pub struct Player {
+    level: @i32,
+}
+
+pub proc new() @Player {
+    return Player { level: 1 };
+}
+--- right
+import player;
+
+proc main() i32 {
+    let hero = player::new();
+    return hero.level();
+}
+--- right file=player
+pub struct Player {
+    level: @i32,
+}
+
+pub proc new() @Player {
+    return Player { level: 1 };
+}
+
+pub proc level(p: &Player) i32 {
+    return p.level.copy();
+}
+=== E0337
+--- wrong
+import player;
+
+proc main() {
+    let hero = player::Player { level: 1 };
+}
+--- wrong file=player
+pub struct Player {
+    level: @i32,
+}
+--- right
+import player;
+
+proc main() {
+    let hero = player::new();
+}
+--- right file=player
+pub struct Player {
+    level: @i32,
+}
+
+pub proc new() @Player {
+    return Player { level: 1 };
+}
+=== E0338
+--- wrong
+proc main() i32 {
+    let a = 1;
+    return a.x;
+}
+--- right
+proc main() i32 {
+    let a = 1;
+    return a.copy();
+}
+=== E0339
+--- wrong
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1 };
+}
+--- right
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1, y: 2 };
+}
+=== E0340
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1, x: 2 };
+}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1 };
+}
+=== E0341
+--- wrong
+proc main() {
+    let a = 1;
+    let b = a;
+}
+--- right
+proc main() {
+    let a = 1;
+    let b = a.copy();
+}
+=== E0342
+--- wrong
+struct Box {
+    n: @i32,
+}
+
+proc make() @Box {
+    return Box { n: 5 };
+}
+
+proc main() i32 {
+    return make().n;
+}
+--- right
+struct Box {
+    n: @i32,
+}
+
+proc make() @Box {
+    return Box { n: 5 };
+}
+
+proc main() i32 {
+    let b = make();
+    return b.n.copy();
+}
+=== E0343
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc main() {
+    let p = Point { x: 1 };
+    let view = &p;
+}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc look(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() {
+    let p = Point { x: 1 };
+    let n = look(&p);
+}
+=== E0344
+--- wrong
+proc twice(n: i32) i32 {
+    return n + n;
+}
+
+proc main() i32 {
+    let a = 3;
+    let b = twice(@a);
+    return a;
+}
+--- right
+proc twice(n: i32) i32 {
+    return n + n;
+}
+
+proc main() i32 {
+    let a = 3;
+    let b = twice(a.copy());
+    return a.copy();
+}
+=== E0345
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() {
+    let p = Point { x: 1 };
+    let mut i = 0;
+    while i < 2 : (i += 1) {
+        let a = eat(@p);
+    }
+}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() {
+    let p = Point { x: 1 };
+    let a = eat(@p);
+}
+=== E0346
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc both(a: &Point, b: @Point) i32 {
+    return a.x + b.x;
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return both(&p, @p);
+}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc both(a: &Point, b: @Point) i32 {
+    return a.x + b.x;
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return both(&p, p.copy());
+}
+=== E0347
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc look(p: &Point) i32 {
+    return eat(@p);
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc look(p: &Point) i32 {
+    return eat(p.copy());
+}
+
+proc main() {}
+=== E0348
+--- wrong
+struct Inner {
+    x: @i32,
+}
+
+struct Outer {
+    inner: @Inner,
+}
+
+proc eat(i: @Inner) i32 {
+    return i.x.copy();
+}
+
+proc main() i32 {
+    let o = Outer { inner: Inner { x: 1 } };
+    return eat(@o.inner);
+}
+--- right
+struct Inner {
+    x: @i32,
+}
+Inner has Copy;
+
+struct Outer {
+    inner: @Inner,
+}
+
+proc eat(i: @Inner) i32 {
+    return i.x.copy();
+}
+
+proc main() i32 {
+    let o = Outer { inner: Inner { x: 1 } };
+    return eat(o.inner.copy());
+}
+=== E0349
+--- wrong
+struct Point {
+    x: @mut i32,
+}
+
+proc poke(p: &Point) {
+    p.x = 1;
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @mut i32,
+}
+
+proc poke(p: &mut Point) {
+    p.x = 1;
+}
+
+proc main() {}
+=== E0350
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc main() {
+    let p = mut Point { x: 1 };
+    p.x = 2;
+}
+--- right
+struct Point {
+    x: @mut i32,
+}
+
+proc main() {
+    let p = mut Point { x: 1 };
+    p.x = 2;
+}
+=== E0351
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc reset(p: &mut Point) {
+    p = Point { x: 0 };
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @mut i32,
+}
+
+proc reset(p: &mut Point) {
+    p.x = 0;
+}
+
+proc main() {}
+=== E0352
+--- wrong
+struct Point {
+    x: @i32,
+}
+
+proc look(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return look(@p);
+}
+--- right
+struct Point {
+    x: @i32,
+}
+
+proc look(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return look(&p);
+}
+=== E0353
+--- wrong
+struct Counter {
+    value: @mut i32,
+}
+
+proc bump(c: @mut Counter) i32 {
+    c.value += 1;
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return bump(@c);
+}
+--- right
+struct Counter {
+    value: @mut i32,
+}
+
+proc bump(c: @mut Counter) i32 {
+    c.value += 1;
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return bump(@mut c);
+}
+=== E0354
+--- wrong
+struct Counter {
+    value: @i32,
+}
+
+proc finish(c: @Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return c.finish();
+}
+--- right
+struct Counter {
+    value: @i32,
+}
+
+proc finish(c: @Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return @c.finish();
+}
+=== E0355
+--- wrong
+struct Counter {
+    value: @i32,
+}
+
+proc get(c: &Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return @c.get();
+}
+--- right
+struct Counter {
+    value: @i32,
+}
+
+proc get(c: &Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return c.get();
+}
+=== E0356
+--- wrong
+struct Counter {
+    value: @mut i32,
+}
+
+proc finish(c: @mut Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return @mut c.finish();
+}
+--- right
+struct Counter {
+    value: @mut i32,
+}
+
+proc finish(c: @mut Counter) i32 {
+    return c.value.copy();
+}
+
+proc main() i32 {
+    let c = Counter { value: 1 };
+    return finish(@mut c);
+}
+=== E0357
+--- wrong
+struct Counter {
+    value: @i32,
+}
+
+proc main() {
+    let c = Counter { value: 1 };
+    c.nope();
+}
+--- right
+struct Counter {
+    value: @i32,
+}
+
+proc nope(c: &Counter) {}
+
+proc main() {
+    let c = Counter { value: 1 };
+    c.nope();
+}
+=== E0358
+--- wrong
+raw proc f(n: c::int) {}
+
+proc main() {}
+--- right
+raw proc f(n: c::int32_t) {}
+
+proc main() {}
+=== E0359
+--- wrong
+raw proc f(n: c::quad) {}
+
+proc main() {}
+--- right
+raw proc f(n: c::double) {}
+
+proc main() {}
+=== E0360
+--- wrong
+raw proc f(n: c::void) {}
+
+proc main() {}
+--- right
+raw proc f(n: *c::void) {}
+
+proc main() {}
+=== E0361
+--- wrong
+raw proc f(n: *i32) {}
+
+proc main() {}
+--- right
+raw proc f(n: *c::int32_t) {}
+
+proc main() {}
+=== E0362
+--- wrong
+proc main() i32 {
+    return "no";
+}
+--- right
+proc main() i32 {
+    let text = "yes";
+    return 0;
+}
+=== E0363
+--- wrong
+proc main() {
+    let a: i32 = "no";
+}
+--- right
+proc main() {
+    let a: &c::char = "yes";
+}
+=== E0364
+--- wrong
+raw proc f(register: i32) {}
+
+proc main() {}
+--- right
+raw proc f(count: i32) {}
+
+proc main() {}
+=== E0365
+--- wrong
+proc main() {
+    let x: @i32 = 1;
+}
+--- right
+proc main() {
+    let x: i32 = 1;
+}
+=== E0366
+--- wrong
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc main() {
+    let p = Point { x: 1 };
+    let q = p.copy(1);
+}
+--- right
+struct Point {
+    x: @i32,
+}
+Point has Copy;
+
+proc main() {
+    let p = Point { x: 1 };
+    let q = p.copy();
+}
