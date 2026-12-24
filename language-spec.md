@@ -27,6 +27,12 @@ The language is a modern subset of C with additions. It compiles to C23 and focu
 - **`+` panics on overflow, unless it is proven to fit.** A proof removes the check. How values are proven is described in `trust-spec.md`, which is still a proposal.
 - `+%` wraps on overflow, as in Zig.
 
+### Evaluation order
+
+Operands run from left to right, always: the arguments of a call (and a method's receiver before its arguments), the operands of an operator and the fields of a struct literal in the order they are written. `&&` and `||` run their right side only if the left side does not decide the result. If two operands panic or have effects, the first one in the text happens first, and a call is finished before the next operand is read. The compiler writes this order into the C, so it does not depend on the C compiler. (Decided with the V0 compiler, which does it with temporaries.)
+
+A variable that one operand moves cannot be used by another operand of the same call or operator, even though the order is now defined. This is stricter than it needs to be, and is open (see `HOLES.md`).
+
 ## Modules, visibility and structs
 
 Each file is a namespace, accessed with `::`, as in `fs::open`. Everything is private to its file unless marked `pub`.

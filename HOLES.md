@@ -48,13 +48,12 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### the order C runs arguments and operands in
 
-- **Status:** open
+- **Status:** closed (the order); the move rule below stays open
 - **Found:** while checking moves in a call, 2026-12-18.
-- **Hole:** C does not say in which order the arguments of a call, the operands of an operator or the fields of a compound literal run. `f(g(), h())` can run `h` first, and when both panic or have effects, the program does something the source doesn't say. This was already true of the V0 compiler's calls and operators, and struct literals add a third place.
-- **Today:** the checker rejects a variable that is moved by one operand and used by another (`both(&p, @p)`), because that would make the result depend on the order. It does nothing for effects and panics.
-- **Leaning:** the language runs operands left to right, always. The emitter hoists them into temporaries when more than one has an effect or can panic.
-- **Seen again:** with a `raw proc next()` that bumps a C counter, `next() - next()` and `sub(next(), next())` emit C like `gruv_sub_i32(g_next(), g_next(), ..)`. The result is `-1` where the C compiler runs left to right (Apple clang), and a compiler that runs arguments right to left gives `1`. P3a pinned no program for it, since the answer depends on `CC`.
-- **Test:** none yet.
+- **Hole:** C does not say in which order the arguments of a call, the operands of an operator or the fields of a compound literal run. `f(g(), h())` can run `h` first, and when both panic or have effects, the program does something the source doesn't say.
+- **Decision:** the language runs operands left to right, always (`language-spec.md`, *Evaluation order*). The emitter stores operands in temporaries, in order, when two of them can panic or print, or when one calls and another reads (`f(x, bump(&mut x))`). Where at most one can have an effect the C stays as it was. `&&` and `||` keep their short circuit, and a loop condition or step that needs temporaries is emitted inside the loop.
+- **Test:** `tests/programs/order_*.gruv`, run by `order_programs_hold_with_every_c_compiler` with every C compiler on the machine (`cc`, `clang`, `gcc` and `gcc-N`, when present), and `the_c_runs_effects_in_order_and_does_not_leave_it_to_the_compiler` in `tests/cli.rs`, which reads the C. Apple clang and gcc 16 on arm64 both run call arguments left to right, so the programs alone cannot fail on this machine, except `order_struct_fields`, which both ran in the order of the struct's declaration before the change.
+- **Still open (rejects safe programs):** the checker still rejects a variable that one operand moves and another uses (`both(&p, @p)`, `structs_moved_and_used_in_one_call`), as it did when the order was undefined. With the order defined, `f(p.x.copy(), @p)` would be safe and `f(@p, p.x.copy())` a use after move. Left as it is, since loosening needs a test and the spec's answer.
 
 ### a borrow that is not an argument
 
@@ -79,6 +78,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** a variable moved in one branch of an `if`, or in the right side of `&&`, is treated as moved afterwards, so using it is an error. That is safe. It is also the whole story only while every value is pure data: once a value owns memory, the spec's rule is that it is freed or moved on every path, and "moved on some" needs a decision. Either a flag at run time (hidden cost, against the spirit of the language) or an error at the join.
 - **Leaning:** an error at the join, so a value is either surely moved or surely still there.
 - **Test:** `structs_moved_in_one_branch` pins the use case. Nothing covers freeing yet.
+- **Now:** the checker works moves out over a control flow graph of each proc (`src/check/graph.rs`), where a join unites what each path moved, so "moved on some path" is what the join computes and the leaning above is what the checker does. A path that ends in `return`, `break` or `continue` adds nothing to its join, and a variable given a new value on every path is not moved after them (`flow_new_value_on_every_path`, `flow_moved_on_nested_paths_that_all_return`).
+- **Found while moving to the graph (two programs the old walk accepted that use a moved value):** a loop condition that moves a variable and a body that always returns, then a use of the variable after the loop (`flow_condition_moves_then_body_returns`), and a `continue` after a move when the loop's step uses the variable (`flow_step_uses_value_moved_before_continue`). Both are errors now.
 
 ### a user proc called `copy`
 

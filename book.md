@@ -516,7 +516,7 @@ proc main() i32 {
 }
 ```
 
-One more rule, because C doesn't say in which order the arguments of a call run: a variable that is moved by one argument can't be used by another.
+Arguments, operands and the fields of a struct literal run from left to right, always. C leaves that order to the compiler, so Gruv writes it into the C it generates, with temporaries where it matters (`tests/programs/order_*.gruv` show it). One more rule: a variable that is moved by one argument can't be used by another, even though the order is defined. That is stricter than it has to be (`HOLES.md`).
 
 ```gruv
 // error: `p` is moved and used in the same call
@@ -534,7 +534,7 @@ proc main() i32 {
 }
 ```
 
-> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
+> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. (The compiler finds this by following every path of a proc, with a join where paths meet. A path that ends in `return`, `break` or `continue` doesn't count at the join.) That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
 
 > **⚑ Flag 12: moving out of a field.** `@p.stats` is an error today. The spec allows moving a field out of a `&mut` if it is put back before the function ends, and for an owner it would leave a half-moved struct. I didn't want to invent the rules, so for plain data the answer is `.copy()`. See `HOLES.md`.
 
@@ -966,4 +966,4 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 | 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
 
-Also open, and only in the spec and `HOLES.md` so far: the order C runs arguments and operands in and what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
+Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

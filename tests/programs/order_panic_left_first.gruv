@@ -1,0 +1,8 @@
+// panic: integer overflow
+proc main() i32 {
+    let big: u8 = 255;
+    let one: u8 = 1;
+    let zero: u8 = 0;
+    let total = (big + one) + (one / zero);
+    return 0;
+}

@@ -155,6 +155,36 @@ mod tests {
         assert_eq!(output.status.code(), Some(1), "an unknown code fails");
     }
 
+    // right-to-left C compilers are rare, so the C is what shows that the order does not
+    // depend on them
+    #[test]
+    fn the_c_runs_effects_in_order_and_does_not_leave_it_to_the_compiler() {
+        let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
+        let output = gruv()
+            .args(["build", "--emit-c"])
+            .arg(program.join("order_call_arguments.gruv"))
+            .output()
+            .unwrap();
+        let c = String::from_utf8_lossy(&output.stdout);
+        let first = c
+            .find("= g_order_call_arguments__t(1);")
+            .expect("1 is stored");
+        let second = c
+            .find("= g_order_call_arguments__t(2);")
+            .expect("2 is stored");
+        let third = c
+            .find("= g_order_call_arguments__t(3);")
+            .expect("3 is stored");
+        assert!(
+            first < second && second < third,
+            "stored in written order:\n{c}"
+        );
+        assert!(
+            c.contains("g_order_call_arguments__sum3(gruv_t"),
+            "the call takes the stored values, not calls:\n{c}"
+        );
+    }
+
     #[test]
     fn c_prints_one_item_with_the_lines_it_came_from() {
         let folder =
