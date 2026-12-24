@@ -57,7 +57,7 @@ Commit what is uncommitted in the main checkout on `run/plan`, push it and open 
 
 ### Compiler lane
 
-**C1. Split the checker.** `src/check.rs` into modules, with no change in behaviour.
+**C1. Split the checker.** `src/check.rs` into modules, with no change in behaviour. `src/check/raw.rs` is not declared as a module, so delete it or wire it in.
 *Done when:* the tests pass unchanged.
 
 **C2. The compiler as a library.** It can be queried, not only run. Every error has a code and a source location for each link in its chain (moved here, used here). A check reports the errors of every function and item, not only the first. The emitter keeps a source map from Gruv lines to C.
@@ -101,7 +101,7 @@ Commit what is uncommitted in the main checkout on `run/plan`, push it and open 
 *Done when:* it passes, and fails on a C program with a double free or a leak.
 
 **P2. Standard library.** `std/` in plain Gruv on top of `raw`: `Box`, `List`, `String`, `io`, shaped after Rust's `std`. Without C8, only the parts that return owned values.
-*Done when:* three programs in `examples/` use it and pass the memory checks: a word counter, a todo list and a small simulation.
+*Done when:* three programs in `examples/` use it, `just check-memory` covers `examples/` too, and they pass: a word counter, a todo list and a small simulation.
 
 **P3. Attack the compiler.** After each compiler step lands, write programs that try to get an unsafe one accepted or a safe one rejected, combining it with earlier features, at least 50 in all. A small fix comes with its test, and the rest goes to `HOLES.md`. At the end, give fresh agents, with only the MCP, at least ten programming tasks, record where they get stuck, and fix the errors and `learn` topics that misled them.
 *Done when:* every program is in `tests/programs/` or behind an entry in `HOLES.md`, and `REPORT.md` says how many tasks the agents solved and what tripped them.
@@ -135,12 +135,13 @@ Tags, `ensure` and ranges (the rest of `trust-spec.md`), typed holes, threads, `
 - **Open it** with `gh pr create --base <old top> --head <branch>`. Then show the chain on GitHub with `gh stack link <every pr number, bottom to top>`, using numbers so it doesn't push. If linking fails, note it and go on: the bases already make it a stack.
 - **A pull request says** what and why, which flags it adds, a command to try it, and what it sits on.
 - **Write every `@` in backticks** in commit messages and pull requests. Gruv is full of them, and GitHub notifies whoever has that username.
-- Once a branch has joined, remove its worktree (`git worktree remove --force`, needed because of the submodule). Only ever remove worktrees the run made.
+- Once a branch has joined, remove its worktree (`git worktree remove --force`, needed because of the submodule) and switch the main checkout to the new top, so that it has the current `GOAL.md` and tools. Only ever remove worktrees the run made.
+- **A gate can fail for a bug that was there before the branch**, such as a property test that only samples. Fix it in a branch of its own on top, commit the case it saved, and join after that.
 - If a push or a pull request is refused, don't work around it. Keep stacking locally, say so in `REPORT.md` and open them later.
 
 ## Agents
 
-- **The main session coordinates.** It starts the agents, joins branches, opens pull requests and keeps `REPORT.md`. It doesn't write feature code, which keeps its context small over a long run.
+- **The main session coordinates.** It starts the agents, joins branches, opens pull requests and keeps `REPORT.md`. It doesn't write feature code, which keeps its context small over a long run. It works in a worktree with `git -C` or a subshell, and never `cd`s into one, since the session then stays there.
 - **At most one agent per lane, three at once**, each in its own worktree. Give it the step, the slice and the worktree path, and tell it to read `GOAL.md`. It uses absolute paths and `git -C`, commits, and doesn't push. It reports when the slice is done, and gets the next one.
 - When an agent dies, its commits and worktree are still there. Start a new one on them.
 - The agent tests of T1 and P3 use fresh agents of their own, with nothing but the MCP.
@@ -164,7 +165,7 @@ These apply during a run. Where they disagree with the `commit` and `review` ski
 
 ### Stay inside
 
-- Write only in this repo (worktrees are in `.worktrees/`) and the session's scratchpad. Install nothing outside what `just toolchain` installs.
+- Write only in this repo (worktrees are in `.worktrees/`) and the session's scratchpad. Install nothing outside what `just toolchain` installs. `just grammar` needs the `tree-sitter` CLI, which is on this machine already.
 - No new dependencies, except `serde` and `serde_json` for the MCP and the language server. If another seems needed, do without and flag it.
 - Don't edit `code-standards/`, `rustfmt.toml`, `clippy.toml` or `taplo.toml`.
 - Stop only processes the run started.
@@ -173,7 +174,7 @@ These apply during a run. Where they disagree with the `commit` and `review` ski
 
 - For each slice: write the programs that must pass and must fail first, then the code.
 - A slice is ready to join when `just check` and `just grammar` pass (and `just check-memory` once P1 is in), the spec, guide, README, `book.md` and `TODO.md` say what is true, and the `review` skill has run on it.
-- **After a review, don't ask what to implement.** Fix every finding. A finding that is a design question becomes a flag.
+- **After a review, don't ask what to implement.** Fix every finding. A finding that is a design question becomes a flag. In a slice that only moves code, a finding about code that was only moved is noted in `REPORT.md` and left.
 - A compiler slice also updates the tree-sitter grammar. Once T1 is in the stack, it isn't ready until the MCP knows about it too: `learn` teaches the feature, `explain` covers its errors, `inspect` shows what it added and `c` maps its output.
 - Never delete a test, loosen its expectation or add an `allow` to get a gate green. If a language change makes a test wrong, the commit says why.
 - If a gate fails for a reason outside the repo (a new advisory, no network), note it in `REPORT.md`, run the other recipes and go on.
