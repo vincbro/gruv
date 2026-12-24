@@ -523,8 +523,10 @@ The server tells the agent to call `learn` first. The tools are built so far:
 | `search` | `gruv search WORDS` | `query` | The best matching paragraphs of the book and error codes |
 | `check` | `gruv check [--json] FILE` | `source`, `imports`, `name`, or `path` | Every error as data: code, message, place, and where a moved value moved |
 | `explain` | `gruv explain CODE` | `code` | What an error code means, a wrong program and the same program fixed |
+| `c` | `gruv c [--json] [--lines A-B \| --item NAME] FILE` | as `check`, and `lines` or `item` | The C for the file, some lines or one item, with a `// from file.gruv:LINES` line and the Gruv and C line ranges of each part; the errors of `check` and no C if the program has any |
+| `signature` | `gruv signature FILE [NAME]` | `source` or `path`, `imports`, `module`, and `name` (optional) | How each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), its return type, `pub`, `raw`, its file and line, and the fields, `open` and `has Copy` of each struct |
 
-What `learn` teaches is what the compiler does today, from the book built into the binary, which is less than this guide describes. `inspect`, `signature` and `c` (the generated C) are planned and not built. The design is in [`toolchain-spec.md`](../toolchain-spec.md).
+What `learn` teaches is what the compiler does today, from the book built into the binary, which is less than this guide describes. `inspect` is planned and not built. The design is in [`toolchain-spec.md`](../toolchain-spec.md).
 
 ## Open questions
 
