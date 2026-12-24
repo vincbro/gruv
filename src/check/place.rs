@@ -14,6 +14,15 @@ pub(super) fn text(expr: &ast::Expr) -> String {
     }
 }
 
+/// The type of a field read out of a frozen value: a struct is frozen with it, and a number is
+/// a plain number.
+fn frozen_inside(field: Type) -> Type {
+    match field {
+        Type::Struct(_) => field.freeze().unwrap_or(field),
+        other => other,
+    }
+}
+
 /// A variable or a field, with what the checker needs to know about writing to it.
 pub(super) struct PlaceInfo {
     pub(super) local: Box<str>,
@@ -61,7 +70,8 @@ impl Checker<'_> {
             }
             ExprKind::Field(base, field) => {
                 let mut info = self.place_before_dot(base)?;
-                let Type::Struct(id) = info.ty else {
+                let inside_frozen = matches!(info.ty, Type::Frozen(_));
+                let Type::Struct(id) = info.ty.thaw() else {
                     return Err(Error::NoFields(
                         position,
                         text(base).into(),
@@ -88,6 +98,11 @@ impl Checker<'_> {
                 }
                 info.fields.push(field.clone());
                 info.ty = found.ty;
+                if inside_frozen {
+                    // what is inside a frozen value is frozen too, and cannot be written
+                    info.access = Access::Frozen;
+                    info.ty = frozen_inside(found.ty);
+                }
                 Ok(info)
             }
             _ => Err(Error::NotAPlace(position)),

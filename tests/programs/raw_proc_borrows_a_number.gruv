@@ -1,5 +1,5 @@
 // exit: 8
-raw proc read(n: &i32) i32 {
+raw read(n: &i32) i32 {
     return *n + 4;
 }
 

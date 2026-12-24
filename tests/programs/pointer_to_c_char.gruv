@@ -5,15 +5,15 @@ raw {
     #include <string.h>
 }
 
-raw proc make(text: &c::char) *c::char {
+raw make(text: &c::char) *c::char {
     return strdup(text);
 }
 
-raw proc show(text: *c::char) {
+raw show(text: *c::char) {
     puts(text);
 }
 
-raw proc release(text: *c::char) {
+raw release(text: *c::char) {
     free(text);
 }
 

@@ -1,5 +1,5 @@
 // error: `+` does not work on `*c::void`
-raw proc alloc() *c::void {
+raw alloc() *c::void {
     return 0;
 }
 

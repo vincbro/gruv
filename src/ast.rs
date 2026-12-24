@@ -93,6 +93,8 @@ pub(crate) enum ExprKind {
         inner: Box<Expr>,
         mutable: bool,
     },
+    /// `#inner`: gives up an owned value of pure data and freezes it.
+    Freeze(Box<Expr>),
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
 }
@@ -167,6 +169,8 @@ pub(crate) enum Modifier {
     Own { mutable: bool },
     /// `&T` or `&mut T`.
     Borrow { mutable: bool },
+    /// `#T`: a frozen value of pure data.
+    Frozen,
 }
 
 #[derive(Debug)]
@@ -235,8 +239,20 @@ pub(crate) enum Visibility {
     Public,
 }
 
+/// What a function is allowed to do, and so what it can call and be called by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// `proc`: may do anything, including calling procs.
+    Proc,
+    /// `func`: pure, so it calls only funcs and raw functions.
+    Func,
+    /// `raw name(..)`: its C text is trusted, so a func may call it like a func.
+    Raw,
+}
+
 #[derive(Debug)]
 pub(crate) struct Proc {
+    pub(crate) kind: Kind,
     pub(crate) visibility: Visibility,
     pub(crate) name: Box<str>,
     pub(crate) params: Box<[Param]>,
@@ -250,11 +266,11 @@ pub(crate) struct Proc {
 #[derive(Debug)]
 pub(crate) enum ProcBody {
     Gruv(Box<[Stmt]>),
-    /// `raw proc`: C text, which the checker does not read.
+    /// A raw function: C text, which the checker does not read.
     Raw(RawText),
 }
 
-/// C text from a `raw` block or a `raw proc`, and where it starts.
+/// C text from a `raw` block or a raw function, and where it starts.
 #[derive(Debug, Clone)]
 pub(crate) struct RawText {
     pub(crate) text: Box<str>,

@@ -1,0 +1,12 @@
+// error: `Outer` is not pure data, its field `inner.p` is a pointer
+struct Inner {
+    p: @*c::void,
+}
+
+struct Outer {
+    inner: @Inner,
+    n: @i32,
+}
+Outer has Copy;
+
+proc main() { }

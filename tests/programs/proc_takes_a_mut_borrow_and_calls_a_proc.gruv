@@ -1,0 +1,19 @@
+// exit: 3
+struct Point {
+    x: @mut i32,
+}
+
+proc bump(p: &mut Point) {
+    p.x += 1;
+}
+
+proc twice(p: &mut Point) {
+    bump(&mut p);
+    bump(&mut p);
+}
+
+proc main() i32 {
+    let p = mut Point { x: 1 };
+    twice(&mut p);
+    return p.x.copy();
+}

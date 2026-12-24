@@ -168,7 +168,7 @@ grammar:
     trap 'rm -rf "$scratch"' EXIT
     awk -v dir="$scratch" '/^```gruv$/ { file = dir "/book_" ++n ".gruv"; inside = 1; next } /^```$/ { inside = 0 } inside { print > file }' book.md
     # the syntax error in these is the point of the test
-    broken='raw_block_cannot_be_pub|raw_inside_a_proc_is_not_allowed|raw_unterminated_c_text|string_unterminated|/syntax\.gruv'
+    broken='raw_block_cannot_be_pub|raw_inside_a_proc_is_not_allowed|raw_proc_is_gone|raw_c_text_after_proc_mistake_is_not_lexed|raw_unterminated_c_text|string_unterminated|/syntax\.gruv'
     { find "$PWD/tests/programs" "$PWD/examples" -name '*.gruv' | grep -vE "$broken"; find "$scratch" -name '*.gruv'; } > "$scratch/paths"
     cd editors/tree-sitter-gruv
     tree-sitter generate

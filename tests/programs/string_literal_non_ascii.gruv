@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc print(text: &c::char) {
+raw print(text: &c::char) {
     puts(text);
 }
 

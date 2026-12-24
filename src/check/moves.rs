@@ -16,6 +16,12 @@ impl Checker<'_> {
         if !info.fields.is_empty() {
             return Err(Error::MoveField(written.position));
         }
+        if info.access == Access::Frozen {
+            return Err(Error::FrozenUse(
+                written.position,
+                place::text(written).into(),
+            ));
+        }
         if !matches!(info.access, Access::Owned { .. }) {
             return Err(Error::MoveBorrow(
                 written.position,

@@ -346,7 +346,7 @@ pub(crate) struct ProcSignature {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
     pub(crate) visibility: Visibility,
-    /// Whether it is a `raw proc`, whose body is C that the compiler does not check.
+    /// Whether it is a `raw` function, whose body is C that the compiler does not check.
     pub(crate) raw: bool,
     /// The struct it is a method of: the struct of its own file that its first parameter is.
     pub(crate) method_of: Option<Box<str>>,
@@ -898,7 +898,7 @@ proc finish(c: @Counter) u32 {
     return c.n.copy();
 }
 
-raw proc show(n: i32) {
+raw show(n: i32) {
     printf(\"%d\\n\", n);
 }
 

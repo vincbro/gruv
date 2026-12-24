@@ -1,4 +1,4 @@
-// error: expected `proc` after `pub`
+// error: expected a name after `pub raw`
 pub raw { }
 
 proc main() { }

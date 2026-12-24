@@ -1,0 +1,4 @@
+// error: `main` is a `proc`
+func main() i32 {
+    return 0;
+}

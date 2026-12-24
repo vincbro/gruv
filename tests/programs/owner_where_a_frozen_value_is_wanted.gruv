@@ -1,0 +1,11 @@
+// error: expected `#Config`, found `Config`
+struct Config {
+    x: @i32,
+}
+
+proc use_it(c: #Config) { }
+
+proc main() {
+    let data = Config { x: 1 };
+    use_it(@data);
+}

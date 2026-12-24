@@ -191,7 +191,7 @@ proc bump(c: &mut Counter, by: u32) {
     c.n = c.n + by;
 }
 
-raw proc show(n: i32) {
+raw show(n: i32) {
     printf(\"%d\\n\", n);
 }
 
@@ -243,6 +243,36 @@ proc main() i32 {
         assert_eq!(all["structs"][0]["fields"][0]["held"], "mut");
         assert_eq!(parsed(4)["procs"][0]["returns"], Value::Null);
         assert_eq!(parsed(5)["errors"][0]["code"], "E0312");
+    }
+
+    const FROZEN: &str = "struct P { x: @i32, y: @i32, }
+P has Copy;
+
+func total(p: #P) i32 {
+    return p.x + p.y;
+}
+
+proc main() i32 {
+    let a = #P { x: 3, y: 4 };
+    return total(a);
+}
+";
+
+    #[test]
+    fn a_frozen_value_is_reported_as_frozen() {
+        let answers = session(&[
+            call(1, "signature", &json!({"source": FROZEN, "name": "total"})),
+            call(2, "inspect", &json!({"source": FROZEN, "line": 10})),
+        ]);
+        let signature: Value = serde_json::from_str(text(&answers[0])).unwrap();
+        let param = &signature["procs"][0]["params"][0];
+        assert_eq!(param["how"], "frozen");
+        assert_eq!(param["mark"], "#");
+        let inspect: Value = serde_json::from_str(text(&answers[1])).unwrap();
+        let frozen = &inspect["variables"][0];
+        assert_eq!(frozen["name"], "a");
+        assert_eq!(frozen["how"], "frozen");
+        assert_eq!(frozen["writable"], false);
     }
 
     #[test]

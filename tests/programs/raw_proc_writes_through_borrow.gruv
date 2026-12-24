@@ -3,7 +3,7 @@ struct Counter {
     value: @mut i32,
 }
 
-raw proc bump(c: &mut Counter) {
+raw bump(c: &mut Counter) {
     c->value += 3;
 }
 

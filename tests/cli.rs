@@ -252,6 +252,25 @@ mod tests {
     }
 
     #[test]
+    fn a_frozen_value_is_the_plain_value_in_c() {
+        let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
+        let output = gruv()
+            .args(["build", "--emit-c"])
+            .arg(program.join("freeze_is_one_value_in_c.gruv"))
+            .output()
+            .unwrap();
+        let c = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            c.contains("__show(gs_freeze_is_one_value_in_c__Config c)"),
+            "`#Config` is passed by value, as `Config` is:\n{c}"
+        );
+        assert!(
+            c.contains("__show(v0_config)"),
+            "and the call passes the variable as it is:\n{c}"
+        );
+    }
+
+    #[test]
     fn c_prints_one_item_with_the_lines_it_came_from() {
         let folder =
             Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("c-item-{}", process::id()));

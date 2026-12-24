@@ -2,9 +2,10 @@ use super::{
     Checker, Error, Result,
     declare::{ParamSig, Signature},
     ir::{self, CType, Mode, Type},
+    place::{self, PlaceInfo},
     variable::Access,
 };
-use crate::ast::{self, Callee, ExprKind, Position};
+use crate::ast::{self, Callee, ExprKind, Kind, Position};
 
 /// A method call, `receiver.name(args)`, taken apart.
 #[derive(Clone, Copy)]
@@ -72,6 +73,14 @@ impl Checker<'_> {
         sources: &[Source<'_>],
         position: Position,
     ) -> Result<ir::Expr> {
+        if self.kind == Kind::Func && signature.kind == Kind::Proc {
+            let name = if *target.module == *self.module.name {
+                target.name.to_string()
+            } else {
+                format!("{}::{}", target.module, target.name)
+            };
+            return Err(Error::FuncCallsProc(position, name.into()));
+        }
         let (expected, found) = (signature.params.len(), sources.len());
         if expected != found {
             return Err(Error::ArgumentCount {
@@ -101,6 +110,7 @@ impl Checker<'_> {
         match (source, param.mode) {
             (Source::Written(arg), Mode::Own | Mode::OwnMut) => self.owned_argument(arg, param),
             (Source::Written(arg), Mode::Ref | Mode::RefMut) => self.borrowed_argument(arg, param),
+            (Source::Written(arg), Mode::Frozen) => self.expr(arg, Some(param.ty)),
             (
                 Source::Receiver {
                     expr,
@@ -148,6 +158,7 @@ impl Checker<'_> {
                     return Err(needs_borrow);
                 }
                 let info = self.place(inner)?;
+                Self::reject_frozen(&info, inner)?;
                 if mutable {
                     Self::require_writable(&info, position)?;
                 }
@@ -159,10 +170,11 @@ impl Checker<'_> {
             ExprKind::Name(_) | ExprKind::Field(..) => {
                 // a borrow that was passed in can be passed on as it is
                 let info = self.place(arg)?;
+                Self::reject_frozen(&info, arg)?;
                 let same_kind = match info.access {
                     Access::Ref => !mutable,
                     Access::RefMut => mutable,
-                    Access::Owned { .. } => false,
+                    Access::Owned { .. } | Access::Frozen => false,
                 };
                 if !same_kind || !info.fields.is_empty() {
                     return Err(needs_borrow);
@@ -177,6 +189,17 @@ impl Checker<'_> {
             ty: Some(info.ty),
             position,
         })
+    }
+
+    /// A frozen value has no borrow: it is passed by its name.
+    fn reject_frozen(info: &PlaceInfo, written: &ast::Expr) -> Result<()> {
+        if info.access == Access::Frozen || matches!(info.ty, Type::Frozen(_)) {
+            return Err(Error::FrozenUse(
+                written.position,
+                place::text(written).into(),
+            ));
+        }
+        Ok(())
     }
 
     fn string_argument(
@@ -204,11 +227,15 @@ impl Checker<'_> {
         let position = receiver.position;
         let info = self.place_before_dot(receiver)?;
         match (mode, consuming) {
+            (Mode::Frozen, false) => Ok(Self::read(&info, position)),
             (Mode::Own, true) => self.take(&info, receiver, position),
             (Mode::Own | Mode::OwnMut, false) => Err(Error::NeedsConsume(position, method.into())),
             (Mode::OwnMut, true) => Err(Error::ConsumeMut(position, method.into())),
-            (Mode::Ref | Mode::RefMut, true) => Err(Error::NoConsume(position, method.into())),
+            (Mode::Frozen | Mode::Ref | Mode::RefMut, true) => {
+                Err(Error::NoConsume(position, method.into()))
+            }
             (Mode::Ref | Mode::RefMut, false) => {
+                Self::reject_frozen(&info, receiver)?;
                 if mode == Mode::RefMut {
                     Self::require_writable(&info, position)?;
                 }
@@ -244,7 +271,7 @@ impl Checker<'_> {
             return self.copy(receiver, args, consuming, position);
         }
         let info = self.place_before_dot(receiver)?;
-        let Type::Struct(id) = info.ty else {
+        let Type::Struct(id) = info.ty.thaw() else {
             return Err(Error::UnknownMethod(
                 position,
                 self.name_of(info.ty),
@@ -293,12 +320,15 @@ impl Checker<'_> {
             return Err(Error::CopyArguments(position));
         }
         let info = self.place_before_dot(receiver)?;
-        if let Type::Struct(id) = info.ty {
+        if let Type::Struct(id) = info.ty.thaw() {
             let definition = self.module.declarations.struct_def(id);
             if !definition.copy {
                 return Err(Error::NoCopy(position, definition.name.clone()));
             }
         }
-        Ok(Self::read(&info, position))
+        // a copy of a frozen value is a new value that nothing has frozen
+        let mut copy = Self::read(&info, position);
+        copy.ty = Some(info.ty.thaw());
+        Ok(copy)
     }
 }

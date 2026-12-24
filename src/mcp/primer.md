@@ -13,7 +13,7 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 
 ## What a program looks like
 
-A program starts at `proc main`, which takes nothing and returns `i32` (the exit code) or nothing. `proc` is the only kind of function. There are no strings you can print and no heap yet: printing goes through `raw` (below).
+A program starts at `proc main`, which takes nothing and returns `i32` (the exit code) or nothing. A function is a `proc` (may do anything) or a `func` (pure: it calls only funcs and `raw` functions and takes no `&mut`, `E0367`, `E0368`); `main` is a `proc`. There are no strings you can print and no heap yet: printing goes through `raw` (below).
 
 ```gruv
 // exit: 7
@@ -98,7 +98,7 @@ The same goes for numbers, which are values like any other: `let b = a;` is an e
 
 ## Raw: how to print and talk to C
 
-`raw { .. }` pastes C into the generated file, and `raw proc` is a proc with a C body. Callers use it like any proc, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
+`raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
 
 ```gruv
 // prints: 42
@@ -106,7 +106,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc print_int(n: i32) {
+raw print_int(n: i32) {
     printf("%d\n", n);
 }
 

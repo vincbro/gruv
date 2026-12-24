@@ -4,7 +4,7 @@ struct Point {
     y: @i32,
 }
 
-raw proc sum(p: &Point) i32 {
+raw sum(p: &Point) i32 {
     return p->x + p->y;
 }
 

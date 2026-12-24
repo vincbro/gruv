@@ -1,0 +1,11 @@
+// error: expected `Config`, found `#Config`
+struct Config {
+    x: @i32,
+}
+
+proc eat(c: @Config) { }
+
+proc main() {
+    let config = #Config { x: 1 };
+    eat(config);
+}

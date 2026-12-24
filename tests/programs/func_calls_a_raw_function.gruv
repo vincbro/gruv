@@ -1,0 +1,12 @@
+// exit: 9
+raw triple(n: i32) i32 {
+    return n * 3;
+}
+
+func nine() i32 {
+    return triple(3);
+}
+
+proc main() i32 {
+    return nine();
+}

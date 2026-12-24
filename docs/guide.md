@@ -81,7 +81,7 @@ pub struct User {
 
 A struct is made with a literal that names every field once, as in `Stats { level: 1, strength: 10 }`, and another file's struct is named `player::Stats`. Struct names start with an uppercase letter, and a struct needs at least one field. In the header of an `if` or `while` a literal needs parentheses. A literal can only be written where all fields are visible, so a struct that isn't `open` is made by a `pub` function of its own file.
 
-**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers, `bool`, enums of pure data and structs whose fields are all pure data are pure data, with nothing to opt into. A pointer or a borrow in a field makes a struct not pure. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen.
+**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers, `bool`, enums of pure data and structs whose fields are all pure data are pure data, with nothing to opt into. A pointer or a borrow in a field makes a struct not pure. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen. The V0 compiler rejects `has Copy` on a struct that holds a pointer (`E0370`), and counts a `c::` type as pure data for now.
 
 ## Ownership and borrowing
 
@@ -174,7 +174,7 @@ Memory returns to the allocator it came from, and a chosen allocator is passed t
 
 ## Functions and methods
 
-A function is a `func` or a `proc`. **A `func` has no side effects, and a `proc` may have any.** The V0 compiler only has `proc`, and `func` is not built yet.
+A function is a `func` or a `proc`. **A `func` has no side effects, and a `proc` may have any.** The V0 compiler checks the call rule and the `&mut` rule below.
 
 ```c
 func power(user: &User) @u32
@@ -184,7 +184,7 @@ proc update(user: &mut User)
 proc store(user: @User)
 ```
 
-A `func` calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate and reads no mutable global state. It can still change an owned value it was given and hand it back, which counts as pure because the caller can no longer see the old one. A func that needs room is given it: a string that arrives with enough capacity leaves with the text written in it. A `proc` can do anything, including IO and allocation, so procs allocate and funcs compute. A `func` can be used where a `proc` is expected, but not the other way. The keyword is always written, never inferred.
+A `func` calls only other funcs and `raw` functions, takes `@`, `@mut` and `&` parameters but no `&mut`, cannot allocate and reads no mutable global state (the V0 compiler checks the calls and the `&mut`, since nothing allocates or has global state yet). It can still change an owned value it was given and hand it back, which counts as pure because the caller can no longer see the old one. A func that needs room is given it: a string that arrives with enough capacity leaves with the text written in it. A `proc` can do anything, including IO and allocation, so procs allocate and funcs compute. A `func` can be used where a `proc` is expected, but not the other way. The keyword is always written, never inferred.
 
 What the compiler knows about a value is written after its type in brackets, as in `@u8[<= 64]`, and `[P -> Q]` says that P holds at the call and Q at the return. This is a proposal, described in [`trust-spec.md`](../trust-spec.md).
 
@@ -439,7 +439,7 @@ proc main() {
 ```
 
 - `raw { .. }` is copied into the generated C file as it is. Nothing is included for you.
-- A named `raw` has a Gruv signature and a C body, and is called like any function. Moves and borrows are checked at the call. The V0 compiler still reads `raw proc`. `@T` is a value in C, `&T` is a `const T *` and `&mut T` is a `T *`.
+- A named `raw` has a Gruv signature and a C body, and is called like any function. Moves and borrows are checked at the call. `@T` is a value in C, `&T` is a `const T *` and `&mut T` is a `T *`.
 - **The signature is trusted.** `&` promises that C only reads, and `@` that it takes ownership. A raw function can be called from a `func` too, and nothing checks that it has no side effects, so like `unsafe` in Rust it is the first place to look when something breaks.
 - **The `c` namespace uses C's own names**: `c::char`, `c::int32_t`, `c::size_t`, `c::double`. C's `int` and `long` are not there, because their size depends on the target, and naming one is an error. These types are not numbers: you can hold, pass and return them, and nothing else.
 - **`*c::void` is a raw pointer** (`void *`), and `*c::char` and the other `c::` types work the same. A pointer can be held (in a variable or a field), passed and returned, and only raw code looks at what it points to. `&` is a different thing: a checked borrow.
@@ -547,7 +547,7 @@ These are undecided. See the spec for the current list.
 - Structs: which abilities exist (`has Eq` and friends, in the style of Rust's traits), and how an empty struct is made.
 - Borrows that live longer than a call, with tags for where the data lives and how long.
 - `func` and `proc`: `&mut` in a func, how a func in a tag is known to terminate, and which kind each ability function and closure is.
-- Frozen data: whether a frozen value may be passed by its bare name, how generic code asks for pure data, and how heap data is shared between threads.
+- Frozen data: how generic code asks for pure data, and how heap data is shared between threads. The V0 compiler has `#a` and `#T` for pure data, and no threads.
 - Fixed-size arrays, which the spec does not have yet, so a lookup table cannot be pure data.
 - Tags on types: `Type[tags]` and `[in -> out]`, and what an empty exit part means.
 - Mines: how a mine's manifest is structured and how its ores depend on each other.

@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc loud(n: i32) i32 {
+raw loud(n: i32) i32 {
     printf("loud\n");
     return n;
 }

@@ -39,6 +39,8 @@ pub(crate) enum Held {
     OwnMut,
     Borrow,
     BorrowMut,
+    /// `#T`: read and passed by its name, never written.
+    Frozen,
 }
 
 impl Held {
@@ -48,6 +50,7 @@ impl Held {
             Access::Owned { writable: true } => Self::OwnMut,
             Access::Ref => Self::Borrow,
             Access::RefMut => Self::BorrowMut,
+            Access::Frozen => Self::Frozen,
         }
     }
 }

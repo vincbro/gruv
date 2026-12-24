@@ -2,11 +2,11 @@ raw {
     #include <stdio.h>
 }
 
-raw proc first() {
+raw first() {
     fputs("first", stdout);
 }
 
-raw proc second() {
+raw second() {
     puts(" and second");
 }
 

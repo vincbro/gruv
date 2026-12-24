@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc say() {
+raw say() {
     /* a } in a comment */
     if (1) {
         puts("}{ // not a comment");   // and a } here

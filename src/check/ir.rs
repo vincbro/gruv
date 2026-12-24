@@ -47,6 +47,8 @@ pub(crate) enum Mode {
     Ref,
     /// `&mut T`: a writable borrow.
     RefMut,
+    /// `#T`: a frozen value, passed by its name. It is a value in C, like `@T`.
+    Frozen,
 }
 
 /// A variable, or a field of one, read through its local's name.
@@ -99,6 +101,17 @@ pub(crate) enum Type {
     /// `*c::void` (none) or `*c::char` and the like: an address that is only held, passed and
     /// returned. Code in `raw` is the only code that looks at what it points to.
     Ptr(Option<CType>),
+    Struct(StructId),
+    /// `#T`: a value of pure data that nothing can write any more.
+    Frozen(Plain),
+}
+
+/// What can be frozen: a type of pure data that is not itself frozen. A number is named by
+/// its place in [`Type::PRIMITIVES`], so that [`Type`] stays small and `Copy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Plain {
+    Primitive(usize),
+    CType(CType),
     Struct(StructId),
 }
 
@@ -240,6 +253,29 @@ impl Type {
         Self::PRIMITIVES.into_iter().find(|ty| ty.name() == name)
     }
 
+    /// The frozen form of this type, or `None` for a pointer and a type that is already
+    /// frozen. Whether the type is pure data is for the caller to know: a struct is not
+    /// told here.
+    pub(crate) fn freeze(self) -> Option<Self> {
+        let plain = match self {
+            Self::CType(ty) => Plain::CType(ty),
+            Self::Struct(id) => Plain::Struct(id),
+            Self::Ptr(_) | Self::Frozen(_) => return None,
+            number => Plain::Primitive(Self::PRIMITIVES.iter().position(|ty| *ty == number)?),
+        };
+        Some(Self::Frozen(plain))
+    }
+
+    /// The type of a copy of a value of this type: the type with nothing frozen.
+    pub(crate) fn thaw(self) -> Self {
+        match self {
+            Self::Frozen(Plain::Primitive(index)) => Self::PRIMITIVES[index],
+            Self::Frozen(Plain::CType(ty)) => Self::CType(ty),
+            Self::Frozen(Plain::Struct(id)) => Self::Struct(id),
+            other => other,
+        }
+    }
+
     /// The name of a primitive type. A struct is named by
     /// [`Declarations::name_of`](super::Declarations::name_of).
     pub(crate) fn name(self) -> &'static str {
@@ -260,6 +296,7 @@ impl Type {
             Self::CType(_) => "c type",
             Self::Ptr(_) => "pointer",
             Self::Struct(_) => "struct",
+            Self::Frozen(_) => "frozen value",
         }
     }
 
@@ -271,7 +308,7 @@ impl Type {
         !self.is_float()
             && !matches!(
                 self,
-                Self::Bool | Self::CType(_) | Self::Ptr(_) | Self::Struct(_)
+                Self::Bool | Self::CType(_) | Self::Ptr(_) | Self::Struct(_) | Self::Frozen(_)
             )
     }
 
@@ -291,7 +328,8 @@ impl Type {
             | Self::Bool
             | Self::CType(_)
             | Self::Ptr(_)
-            | Self::Struct(_) => {
+            | Self::Struct(_)
+            | Self::Frozen(_) => {
                 return None;
             }
         })
@@ -374,6 +412,33 @@ pub(crate) struct Proc {
 #[derive(Debug)]
 pub(crate) enum Body {
     Gruv(Box<[Stmt]>),
-    /// A `raw proc`: C text, as written.
+    /// A raw function: C text, as written.
     Raw(RawText),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn freezing_then_thawing_gives_the_type_back() {
+        let freezable = [
+            Type::I32,
+            Type::Bool,
+            Type::F64,
+            Type::CType(CType::Char),
+            Type::Struct(StructId(3)),
+        ];
+        for ty in freezable {
+            let frozen = ty.freeze().expect("pure data can be frozen");
+            assert_ne!(frozen, ty, "{ty:?} changes when frozen");
+            assert_eq!(frozen.thaw(), ty, "thawing gives {ty:?} back");
+            assert_eq!(frozen.freeze(), None, "a frozen type is not frozen twice");
+        }
+    }
+
+    #[test]
+    fn a_pointer_cannot_be_frozen() {
+        assert_eq!(Type::Ptr(None).freeze(), None, "a pointer is not pure data");
+    }
 }

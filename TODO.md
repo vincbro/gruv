@@ -129,8 +129,8 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Ownership: moves, `free`, `leak`, the free-or-move check on every path
 - [ ] Generated cleanup and custom cleanup
 - [ ] `@*T` and `*T`
-- [ ] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected
-- [ ] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
+- [x] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected. The V0 compiler checks the call and `&mut` rules; allocation waits for the heap
+- [x] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
 - [ ] Fixed-size arrays
 - [ ] Methods
 - [ ] Abilities, `has`, generated `Copy` and `Clone`
@@ -151,8 +151,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Decide: underscore rules for the `c` namespace
 - [ ] Decide: nullable pointers and ownership across the boundary
 - [x] `raw { C text }` at the top of a file, copied into the C file as it is
-- [x] `raw proc` with a C body, called like any proc
-- [ ] Rename `raw proc` to a named `raw`, called like any function from a `func` or a `proc`
+- [x] A named `raw` with a C body, called like any function from a `func` or a `proc`
 - [x] `*c::void` and `*c::char` and the like: opaque raw pointers that are held, passed and returned
 - [x] The `c::` types, under C's names: `c::char`, `c::int32_t`, `c::size_t`, and so on. `c::int` and `c::long` are errors
 - [x] String literals as `&c::char`, for a parameter or a `let`

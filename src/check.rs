@@ -24,7 +24,7 @@ pub(crate) use graph::MovedLocal;
 use ir::Type;
 use variable::{Access, Variable};
 
-use crate::ast::{self, Callee, Position, Visibility};
+use crate::ast::{self, Callee, Kind, Position, Visibility};
 
 /// Checks the bodies of the module called `name`. Every proc is checked, so the errors are
 /// those of all of them, in the order of the procs, and at most one for each proc.
@@ -134,6 +134,8 @@ struct Checker<'a> {
     /// worked out from it once the body is walked.
     graph: Graph,
     returns: Option<Type>,
+    /// What the proc being checked is, which decides what it can call.
+    kind: Kind,
     /// What is recorded for the `inspect` tool, if it asked.
     facts: Option<facts::Recorder>,
 }
@@ -146,6 +148,7 @@ impl<'a> Checker<'a> {
             locals: 0,
             graph: Graph::new(),
             returns: None,
+            kind: Kind::Proc,
             facts: None,
         }
     }
@@ -157,6 +160,7 @@ impl<'a> Checker<'a> {
             .proc_signature(self.module.name, &proc.name)
             .expect("the declarations hold every proc of the module");
         self.returns = signature.returns;
+        self.kind = proc.kind;
         let mut params = Vec::with_capacity(proc.params.len());
         for (param, declared) in proc.params.iter().zip(signature.params.iter()) {
             if self.scope_mut().contains_key(&param.name) {
@@ -172,7 +176,7 @@ impl<'a> Checker<'a> {
         self.record_params(proc);
         let statements = match &proc.body {
             ast::ProcBody::Gruv(statements) => statements,
-            ast::ProcBody::Raw(text) => return self.raw_proc(proc, params, text),
+            ast::ProcBody::Raw(text) => return self.raw_function(proc, params, text),
         };
         let body = match self.block(statements) {
             Ok(body) => body,
@@ -199,8 +203,8 @@ impl<'a> Checker<'a> {
         Ok(checked)
     }
 
-    /// A `raw proc`: its C text is kept as written, and its parameters keep their names.
-    fn raw_proc(
+    /// A raw function: its C text is kept as written, and its parameters keep their names.
+    fn raw_function(
         &self,
         proc: &ast::Proc,
         mut params: Vec<ir::Param>,
@@ -289,7 +293,7 @@ mod tests {
         let source = format!(
             "struct Point {{ x: @i32 }}
              proc eat(p: @Point) {{ }}
-             raw proc take(p: @Point) {{ }}
+             raw take(p: @Point) {{ }}
              proc main() {{ let p = Point {{ x: 1 }}; {body} }}"
         );
         let tokens = lexer::lex(&source).unwrap();
@@ -299,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_is_not_checked_inside() {
+    fn a_raw_function_is_not_checked_inside() {
         assert!(
             checks("take(@p);"),
             "the call is checked like any other, and the C text is kept as written"
@@ -307,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_moves_what_it_takes() {
+    fn a_raw_function_moves_what_it_takes() {
         assert!(
             !checks("take(@p); take(@p);"),
             "`@p` gave `p` away to the first call"

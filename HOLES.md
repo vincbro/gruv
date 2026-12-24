@@ -96,15 +96,15 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** `f(&mut a, &mut a)` and `f(&mut a, &a)` are accepted, since the spec says several mutable borrows may coexist within a thread. The generated C passes two pointers to one object and never marks them `restrict`, so it is defined behavior. A later optimization pass must not assume the pointers differ.
 - **Test:** none yet.
 
-### the body of a `raw proc` is not checked, and its signature is trusted
+### the body of a raw function is not checked, and its signature is trusted
 
 - **Status:** decided by the spec (`raw` is where the person takes responsibility), noted here with what V0 does
 - **Found:** while building `raw`, 2026-12-18.
-- **Hole:** `raw proc f(p: &Point) { p->x = 1; }` writes through a `const` pointer, which the C compiler rejects, but a cast compiles and breaks the promise that `&` only reads. The body can also free or keep a pointer it was given, and can return a pointer to its own stack. The compiler checks the calls and nothing else, and the tags that survive a `raw proc` are undecided.
+- **Hole:** `raw f(p: &Point) { p->x = 1; }` writes through a `const` pointer, which the C compiler rejects, but a cast compiles and breaks the promise that `&` only reads. The body can also free or keep a pointer it was given, and can return a pointer to its own stack. The compiler checks the calls and nothing else, and the tags that survive a raw function are undecided.
 - **Leaning:** the same as the spec. A CI ratchet that counts `raw` items (Phase 10) keeps them few, and only the standard library port is meant to use them.
 - **Test:** none yet.
 
-### `longjmp` and `exit` from a `raw proc`
+### `longjmp` and `exit` from a raw function
 
 - **Status:** open
 - **Found:** while building `raw`, 2026-12-18.
@@ -122,8 +122,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 ### a parameter that has the name of a C macro
 
 - **Status:** open
-- **Found:** while building `raw proc`, 2026-12-18.
-- **Hole:** a `raw proc` parameter keeps its name in C. A C keyword is a clear error (`raw_param_named_like_a_c_keyword`), but a name that a header defines as a macro, like `NULL`, `EOF` or `errno`, gives a confusing C error in the proc's text.
+- **Found:** while building raw functions, 2026-12-18.
+- **Hole:** a raw function parameter keeps its name in C. A C keyword is a clear error (`raw_param_named_like_a_c_keyword`), but a name that a header defines as a macro, like `NULL`, `EOF` or `errno`, gives a confusing C error in the proc's text.
 - **Leaning:** none needed if the language server shows the C error where it happens.
 - **Test:** none yet.
 
@@ -136,11 +136,12 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### a frozen value that holds a pointer someone else can write
 
-- **Status:** open
+- **Status:** closed
 - **Found:** while discussing freezing, 2026-12-23.
 - **Hole:** freezing rejects contents that "still allow mutation, such as `&mut` fields", but the spec says nothing about `*` raw pointers. A struct with a `*c::void` field can be frozen, and since a `*c::void` can be copied (see above), another copy still reaches the same memory and can write to it from another thread. The frozen value is then not read-only.
 - **Leaning:** only pure data can be frozen (numbers, chars, enums and structs made of pure data), and pure data holds no pointers of any kind, so this cannot happen. Needs the pure rule to be written in the spec.
-- **Test:** none yet.
+- **Decision:** only pure data can be frozen, and a pointer anywhere inside makes a type not pure (`E0370`).
+- **Test:** `freeze_struct_with_a_pointer`, `freeze_a_variable_that_holds_a_pointer`, `freeze_a_pointer`, `freeze_param_type_of_a_struct_with_a_pointer` and `freeze_field_type_of_a_struct_with_a_pointer`. A bare `*c::void` can still be copied, so a program can reach the same memory twice by that route, but not through a frozen value.
 
 ### a func that calls a raw function with side effects
 
@@ -148,11 +149,11 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Found:** while splitting `func` and `proc`, 2026-12-23.
 - **Hole:** a `func` may call a `raw` function, and nothing checks that its C body has no side effects. A raw `write` called from a func prints from a function that is supposed to have none, and a raw that reads a global makes a func's result depend on more than its arguments.
 - **Decision:** accepted. `raw` is trusted, like `unsafe` in Rust, and is the first place to look. The toolchain counts raw functions and lists the funcs that reach one (`language-spec.md`, *Funcs and procs*).
-- **Test:** none yet.
+- **Test:** `func_calls_a_raw_function` pins that a func may call one. The count and the list are not built.
 
 ### `has Copy` is accepted on a struct with a pointer field
 
-- **Status:** open (accepts an unsafe program)
+- **Status:** closed
 - **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
 - **Hole:** the spec says every field of a `Copy` struct must be a number or a struct that has `Copy`, and that a pointer in a field makes a struct not pure data. The V0 compiler treats `*c::void` like a number, so `Handle has Copy;` is accepted with a `@*c::void` field. `.copy()` then duplicates the pointer, and releasing both copies is a double free. It is the same root as "`*c::void` can be copied, leaked and freed twice", reached through a struct that the `has Copy` rule should stop even while that hole is open.
 
@@ -160,8 +161,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
   raw {
       #include <stdlib.h>
   }
-  raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
-  raw proc release(p: *c::void) { free(p); }
+  raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+  raw release(p: *c::void) { free(p); }
 
   struct Handle {
       p: @*c::void,
@@ -179,7 +180,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 - **Observed:** it compiles, and the program is stopped by a signal (double free). **Expected:** an error on `Handle has Copy;`, as for a non-`Copy` field (`structs_copy_of_non_copy_field`).
 - **Leaning:** reject `has Copy` when a field is a pointer, whatever is decided about `*c::void` itself.
-- **Test:** none, since the suite cannot hold a program that must be rejected and is accepted.
+- **Decision:** `has Copy` is an error on a struct that is not pure data, whatever is decided about `*c::void` itself (`E0370`).
+- **Test:** `pure_data_copy_on_a_pointer_field` is the program above, and `pure_data_copy_on_a_char_pointer_field` and `pure_data_copy_on_a_struct_that_holds_a_pointer` cover a `*c::char` and a pointer inside a nested struct. The bare pointer can still be copied: see the entry above.
 
 ### `MIN % -1` panics
 

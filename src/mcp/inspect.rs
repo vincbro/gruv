@@ -93,6 +93,7 @@ fn variable(variable: &VariableFact) -> Value {
         Held::OwnMut => "own_mut",
         Held::Borrow => "borrow",
         Held::BorrowMut => "borrow_mut",
+        Held::Frozen => "frozen",
     };
     json!({
         "name": &*variable.name,

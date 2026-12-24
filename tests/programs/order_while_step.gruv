@@ -3,12 +3,12 @@ raw {
     #include <stdio.h>
 }
 
-raw proc t(n: i32) i32 {
+raw t(n: i32) i32 {
     printf("%d", n);
     return n;
 }
 
-raw proc end() {
+raw end() {
     printf("\n");
 }
 

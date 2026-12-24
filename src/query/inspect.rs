@@ -62,7 +62,7 @@ pub(crate) struct VariableFact {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProcFact {
     pub(crate) signature: ProcSignature,
-    /// The procs it calls, as `module::name`, in order. Empty for a `raw proc`, whose body the
+    /// The procs it calls, as `module::name`, in order. Empty for a `raw` function, whose body the
     /// compiler does not read.
     pub(crate) calls: Vec<Box<str>>,
     /// The procs that call it, as `module::name`.

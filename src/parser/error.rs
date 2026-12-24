@@ -14,6 +14,8 @@ pub(crate) enum Error {
     NotAPlace(Position),
     #[error("{0}: code is nested too deeply")]
     TooDeep(Position),
+    #[error("{0}: a raw function has no `proc`, write `raw name(..) {{ .. }}`")]
+    RawProc(Position),
 }
 
 pub(crate) type Result<T> = result::Result<T, Error>;
@@ -25,6 +27,7 @@ impl Error {
             Self::Expected { .. } => Code::Expected,
             Self::NotAPlace(_) => Code::AssignNotAPlace,
             Self::TooDeep(_) => Code::TooDeep,
+            Self::RawProc(_) => Code::RawProc,
         }
     }
 
@@ -33,7 +36,8 @@ impl Error {
         match self {
             Self::Expected { position, .. }
             | Self::NotAPlace(position)
-            | Self::TooDeep(position) => *position,
+            | Self::TooDeep(position)
+            | Self::RawProc(position) => *position,
         }
     }
 }

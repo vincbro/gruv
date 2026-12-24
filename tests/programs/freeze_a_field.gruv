@@ -1,0 +1,13 @@
+// error: `p.inner` is not an owned variable, so it cannot be frozen
+struct Inner {
+    x: @i32,
+}
+
+struct Outer {
+    inner: @Inner,
+}
+
+proc main() {
+    let p = Outer { inner: Inner { x: 1 } };
+    let frozen = #p.inner;
+}
