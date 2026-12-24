@@ -6,10 +6,7 @@
 
 use std::{cmp::Ordering, collections::BTreeMap, fmt};
 
-use super::{
-    Analysis, Diagnostic, Source, analyze, diagnostics_of, file_name, load_sources, proc_signature,
-    struct_signature,
-};
+use super::{Analysis, Diagnostic, Source};
 use crate::{
     ast::{self, Expr, ExprKind, Kind, Stmt, StmtKind, Visibility},
     check::ir::Mode,
@@ -157,9 +154,9 @@ fn facts_of(
     imports: &[Source<'_>],
     label: &str,
 ) -> Result<Facts, Vec<Diagnostic>> {
-    let loaded = load_sources(entry, imports)
-        .map_err(|error| diagnostics_of(&error, &file_name(entry.name)))?;
-    let analysis = analyze(&loaded)?;
+    let loaded = super::load_sources(entry, imports)
+        .map_err(|error| super::diagnostics_of(&error, &super::file_name(entry.name)))?;
+    let analysis = super::analyze(&loaded)?;
     let names = Names {
         entry: entry.name,
         label,
@@ -200,7 +197,7 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
         let written = loaded.iter().find(|file| file.name == module.name);
         let file = format!("{}.gruv", module.name);
         for proc in &module.procs {
-            let signature = proc_signature(proc, &module.name, declarations);
+            let signature = super::proc_signature(proc, &module.name, declarations);
             let source = written.and_then(|file| {
                 file.module
                     .procs
@@ -244,7 +241,7 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
         }
     }
     for item in declarations.structs() {
-        let signature = struct_signature(item, declarations);
+        let signature = super::struct_signature(item, declarations);
         facts.structs.insert(
             format!("{}::{}", names.key(&item.module), item.name),
             StructFacts {
