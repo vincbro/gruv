@@ -164,7 +164,7 @@ impl<'a> Checker<'a> {
         Ok(checked)
     }
 
-    /// A `raw proc`: its C text is kept as written, and its parameters keep their names.
+    /// A raw function: its C text is kept as written, and its parameters keep their names.
     fn raw_proc(
         &self,
         proc: &ast::Proc,
@@ -254,7 +254,7 @@ mod tests {
         let source = format!(
             "struct Point {{ x: @i32 }}
              proc eat(p: @Point) {{ }}
-             raw proc take(p: @Point) {{ }}
+             raw take(p: @Point) {{ }}
              proc main() {{ let p = Point {{ x: 1 }}; {body} }}"
         );
         let tokens = lexer::lex(&source).unwrap();

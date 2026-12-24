@@ -204,24 +204,30 @@ impl Parser<'_> {
             return self.ability(position).map(Item::Ability);
         }
         match self.peek() {
-            TokenKind::Proc => self
-                .proc(visibility, position, Kind::Proc)
-                .map(|proc| Item::Proc(Box::new(proc))),
-            TokenKind::Func => self
-                .proc(visibility, position, Kind::Func)
-                .map(|proc| Item::Proc(Box::new(proc))),
+            TokenKind::Proc | TokenKind::Func => {
+                let kind = if *self.peek() == TokenKind::Proc {
+                    Kind::Proc
+                } else {
+                    Kind::Func
+                };
+                self.advance();
+                self.function(visibility, position, kind)
+                    .map(|proc| Item::Proc(Box::new(proc)))
+            }
             TokenKind::Raw if self.next_is_symbol("{") => {
                 if visibility == Visibility::Public {
-                    return Err(self.expected("`proc` after `pub`"));
+                    return Err(self.expected("a name after `pub raw`"));
                 }
                 self.raw_text().map(Item::Raw)
             }
             TokenKind::Raw => {
                 self.advance();
-                if *self.peek() != TokenKind::Proc {
-                    return Err(self.expected("`proc` or `{` after `raw`"));
+                match self.peek() {
+                    TokenKind::Name(_) => {}
+                    TokenKind::Proc => return Err(Error::RawProc(self.position())),
+                    _ => return Err(self.expected("a name or `{` after `raw`")),
                 }
-                self.proc(visibility, position, Kind::Raw)
+                self.function(visibility, position, Kind::Raw)
                     .map(|proc| Item::Proc(Box::new(proc)))
             }
             TokenKind::Struct => self
@@ -306,8 +312,8 @@ impl Parser<'_> {
         Ok(RawText { text, position })
     }
 
-    fn proc(&mut self, visibility: Visibility, position: Position, kind: Kind) -> Result<Proc> {
-        self.advance();
+    /// A function after its keyword: `name(params) Type { body }`.
+    fn function(&mut self, visibility: Visibility, position: Position, kind: Kind) -> Result<Proc> {
         let name = self.name("a name for the function")?;
         let params = self.list(Self::param)?;
         let returns = match self.peek() {
@@ -761,7 +767,7 @@ mod tests {
 
     #[test]
     fn func_proc_and_raw_proc_are_told_apart() {
-        let module = parse(&tokens("func f() { } proc g() { } raw proc h() { }")).unwrap();
+        let module = parse(&tokens("func f() { } proc g() { } raw h() { }")).unwrap();
         let kinds: Vec<_> = module.procs.iter().map(|proc| proc.kind).collect();
         assert_eq!(kinds, [Kind::Func, Kind::Proc, Kind::Raw]);
     }

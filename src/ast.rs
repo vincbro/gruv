@@ -242,7 +242,7 @@ pub(crate) enum Kind {
     Proc,
     /// `func`: pure, so it calls only funcs and raw functions.
     Func,
-    /// `raw proc`: its C text is trusted, so a func may call it like a func.
+    /// `raw name(..)`: its C text is trusted, so a func may call it like a func.
     Raw,
 }
 
@@ -262,11 +262,11 @@ pub(crate) struct Proc {
 #[derive(Debug)]
 pub(crate) enum ProcBody {
     Gruv(Box<[Stmt]>),
-    /// `raw proc`: C text, which the checker does not read.
+    /// A raw function: C text, which the checker does not read.
     Raw(RawText),
 }
 
-/// C text from a `raw` block or a `raw proc`, and where it starts.
+/// C text from a `raw` block or a raw function, and where it starts.
 #[derive(Debug, Clone)]
 pub(crate) struct RawText {
     pub(crate) text: Box<str>,

@@ -3,15 +3,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw proc alloc(bytes: usize) *c::void {
+raw alloc(bytes: usize) *c::void {
     return calloc(bytes, 1);
 }
 
-raw proc release(p: *c::void) {
+raw release(p: *c::void) {
     free(p);
 }
 
-raw proc first(p: &Buffer) i32 {
+raw first(p: &Buffer) i32 {
     return ((uint8_t *)p->data)[0] + 5;
 }
 

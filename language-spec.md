@@ -567,7 +567,7 @@ pub raw twice(n: i32) i32 {
 
 A named `raw` has a Gruv signature and a C body, and no `func` or `proc`. Callers use it like any function, so the ordinary rules apply at the call: `@` moves, `&` and `&mut` borrow, and the arguments and result have the types the signature says. A `raw` with no name is the verbatim block above: it takes no parameters and cannot be called.
 
-**The V0 compiler still reads `raw proc`.** Dropping the `proc` is decided and not built.
+**A `proc` after `raw` is an error.** A raw function has none, and `raw proc` is a parse error (`E0204`) that says to drop the `proc`.
 
 - **It is trusted, like `unsafe` in Rust.** A raw function can be called from a `func` as well as from a `proc`, and nothing checks that its C body has no side effects. When a program misbehaves, `raw` is the first place to look. The toolchain can count the raw functions and list the funcs that reach one.
 
@@ -763,7 +763,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Methods and imports:** may you call `value.method()` when the file that defines the method is not imported? The V0 compiler requires the import.
 - [ ] **Assigning through a `&mut` parameter:** `p = Point { .. }` could replace what `p` points at, or reseat `p`. The V0 compiler rejects both and asks for field assignment.
 - [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. `main` has to be a `proc` for now. A panic is not an effect for now. See `trust-spec.md`.
-- [ ] **Raw functions:** dropping `proc` from `raw proc` is decided and not built. A raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
+- [ ] **Raw functions:** a raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
 - [ ] **Frozen data:** the V0 compiler does not have it. Open: whether a frozen value may be passed by its bare name (the one exception to "nothing is passed as a bare named value") or needs `.copy()`, how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
 - [ ] **Pure data:** it is worked out from the fields, and the spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.
 - [ ] **Fixed-size arrays:** the spec has no array type, so a lookup table cannot be pure data yet. If one is written `[T; N]`, it looks like a split tag in brackets (`[P -> Q]`), although one comes before the type and the other after it.

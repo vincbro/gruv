@@ -57,7 +57,7 @@ The same goes for numbers, which are values like any other: `let b = a;` is an e
 
 ## Raw: how to print and talk to C
 
-`raw { .. }` pastes C into the generated file, and `raw proc` is a proc with a C body. Callers use it like any proc, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
+`raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
 
 ```gruv
 // prints: 42
@@ -65,7 +65,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc print_int(n: i32) {
+raw print_int(n: i32) {
     printf("%d\n", n);
 }
 

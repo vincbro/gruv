@@ -151,8 +151,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Decide: underscore rules for the `c` namespace
 - [ ] Decide: nullable pointers and ownership across the boundary
 - [x] `raw { C text }` at the top of a file, copied into the C file as it is
-- [x] `raw proc` with a C body, called like any proc
-- [ ] Rename `raw proc` to a named `raw`, called like any function from a `func` or a `proc`
+- [x] A named `raw` with a C body, called like any function from a `func` or a `proc`
 - [x] `*c::void` and `*c::char` and the like: opaque raw pointers that are held, passed and returned
 - [x] The `c::` types, under C's names: `c::char`, `c::int32_t`, `c::size_t`, and so on. `c::int` and `c::long` are errors
 - [x] String literals as `&c::char`, for a parameter or a `let`

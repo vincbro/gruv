@@ -79,13 +79,13 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>> {
     }
 }
 
-/// Where the lexer is in a `raw` block or the header of a `raw proc`, whose `{` opens C text.
+/// Where the lexer is in a `raw` block or the header of a raw function, whose `{` opens C text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RawState {
     Outside,
     /// The token before is `raw`.
     AfterRaw,
-    /// In `raw proc name(params) Type`, this many parentheses deep.
+    /// In `raw name(params) Type`, this many parentheses deep.
     Header(u32),
 }
 
@@ -104,7 +104,10 @@ impl<'a> Lexer<'a> {
             (RawState::AfterRaw | RawState::Header(0), TokenKind::Symbol("{")) => {
                 (RawState::Outside, true)
             }
-            (RawState::AfterRaw, TokenKind::Proc) => (RawState::Header(0), false),
+            // a `proc` after `raw` is a mistake the parser reports, and its C text is still C
+            (RawState::AfterRaw, TokenKind::Proc | TokenKind::Name(_)) => {
+                (RawState::Header(0), false)
+            }
             (RawState::Header(_), TokenKind::Symbol("}" | ";") | TokenKind::End) => {
                 (RawState::Outside, false)
             }
@@ -399,8 +402,8 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_has_c_text_after_its_header() {
-        let text = c_text("raw proc f(a: &Point, b: i32) @i32 { return a->x + b; } proc g() { }");
+    fn a_raw_function_has_c_text_after_its_header() {
+        let text = c_text("raw f(a: &Point, b: i32) @i32 { return a->x + b; } proc g() { }");
         assert_eq!(
             text.as_deref(),
             Some(" return a->x + b; "),

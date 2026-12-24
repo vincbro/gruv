@@ -1,0 +1,7 @@
+// error: a raw function has no `proc`
+raw proc broken(p: &c::char) {
+    char *q = "it's } not ' the end";
+    @@@ not gruv
+}
+
+proc main() { }

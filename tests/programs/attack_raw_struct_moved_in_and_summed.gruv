@@ -3,11 +3,11 @@ raw {
     #include <stdlib.h>
     #include <stdbool.h>
 }
-raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
-raw proc release(p: *c::void) { free(p); }
+raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw release(p: *c::void) { free(p); }
 
 struct V { a: @u8, b: @u64, c: @u8, }
-raw proc sum(v: @V) u64 { return v.a + v.b + v.c; }
+raw sum(v: @V) u64 { return v.a + v.b + v.c; }
 proc main() i32 {
     let v = V { a: 1, b: 2, c: 3 };
     let s = sum(@v);

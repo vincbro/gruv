@@ -3,7 +3,7 @@ raw {
     #include <limits.h>
 }
 
-raw proc overflow() {
+raw overflow() {
     volatile int big = INT_MAX;
     big = big + 1;
 }

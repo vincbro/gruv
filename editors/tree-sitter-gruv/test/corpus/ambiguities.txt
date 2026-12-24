@@ -40,3 +40,12 @@ raw { }
     (parameters)
     (c_code))
   (raw_block))
+
+==================
+A proc after raw is a syntax error
+:error
+==================
+
+raw proc f() { }
+
+---

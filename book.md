@@ -748,13 +748,13 @@ Imports are not passed on: if `a` imports `b`, a file that imports `a` still has
 
 ## 13. Raw: dropping down to C
 
-`raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw procs, so `raw` should be rare, and easy to find when it is there.
+`raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw functions, so `raw` should be rare, and easy to find when it is there.
 
 There are two forms, and both are only allowed at the top of a file.
 
 **`raw { .. }` is a copy-paste.** Its text goes into the generated C file as it is, before the procs. It is for `#include`, `#define` and small helper functions. Nothing is imported for you: to use `printf` you write the include yourself.
 
-**`raw proc` is a proc whose body is C.** You write the signature in Gruv and the body in C, and callers use it like any proc.
+**A named `raw` is a function whose body is C.** You write the signature in Gruv and the body in C, with no `proc` or `func` in front, and callers use it like any function, from a `func` as well as from a `proc`.
 
 ```gruv
 // prints: Hello, World
@@ -762,7 +762,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc say_hello() {
+raw say_hello() {
     printf("Hello, World\n");
 }
 
@@ -777,7 +777,7 @@ proc main() {
 
 ```gruv
 // exit: 42
-raw proc twice(n: i32) i32 {
+raw twice(n: i32) i32 {
     return n * 2;
 }
 
@@ -794,7 +794,7 @@ struct Counter {
     value: @mut i32,
 }
 
-raw proc bump(c: &mut Counter) {
+raw bump(c: &mut Counter) {
     c->value += 3;
 }
 
@@ -805,13 +805,13 @@ proc main() i32 {
 }
 ```
 
-**The `c` namespace uses C's own names.** `c::char` is `char`, `c::int32_t` is `int32_t`, `c::size_t` is `size_t`, and `c::float`, `c::double`, `c::bool`, the `intN_t` and `uintN_t` types and `intptr_t` and `uintptr_t` are there too. C's `int`, `long`, `short`, `signed` and `unsigned` are not, because their size depends on the target, and naming one is a compile error that tells you to use a fixed-width type. If a C function wants an `int`, the raw proc takes an `i32` and the C converts at the edge.
+**The `c` namespace uses C's own names.** `c::char` is `char`, `c::int32_t` is `int32_t`, `c::size_t` is `size_t`, and `c::float`, `c::double`, `c::bool`, the `intN_t` and `uintN_t` types and `intptr_t` and `uintptr_t` are there too. C's `int`, `long`, `short`, `signed` and `unsigned` are not, because their size depends on the target, and naming one is a compile error that tells you to use a fixed-width type. If a C function wants an `int`, the raw function takes an `i32` and the C converts at the edge.
 
-The `c::` types are not numbers. You can hold one, pass it, return it and keep it in a field, and there is no arithmetic and no conversion yet. A value of one comes from a raw proc, or, for `c::char`, from a string literal.
+The `c::` types are not numbers. You can hold one, pass it, return it and keep it in a field, and there is no arithmetic and no conversion yet. A value of one comes from a raw function, or, for `c::char`, from a string literal.
 
 Gruv's own numbers are the exact-width types: `i32` is `int32_t`, `u8` is `uint8_t`, `usize` is `uintptr_t`, `f64` is `double`. The plan is for them to be written in Gruv on top of the `c::` types, with `Copy`, `Eq` and `Into` written by hand as abilities (`i32 has Eq<i32> { .. }`), the way Rust does it. That waits for abilities with bodies.
 
-**String literals** are a `&c::char` that lives for the whole program, so they can be passed to a raw proc or kept in a `let`:
+**String literals** are a `&c::char` that lives for the whole program, so they can be passed to a raw function or kept in a `let`:
 
 ```gruv
 // prints: Hello, World
@@ -819,7 +819,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc print(text: &c::char) {
+raw print(text: &c::char) {
     fputs(text, stdout);
     fputs("\n", stdout);
 }
@@ -840,19 +840,19 @@ raw {
     #include <stdlib.h>
 }
 
-raw proc alloc(bytes: usize) *c::void {
+raw alloc(bytes: usize) *c::void {
     return malloc(bytes);
 }
 
-raw proc release(p: *c::void) {
+raw release(p: *c::void) {
     free(p);
 }
 
-raw proc store(p: *c::void, at: usize, value: u8) {
+raw store(p: *c::void, at: usize, value: u8) {
     ((uint8_t *)p)[at] = value;
 }
 
-raw proc load(p: *c::void, at: usize) u8 {
+raw load(p: *c::void, at: usize) u8 {
     return ((uint8_t *)p)[at];
 }
 
@@ -868,7 +868,7 @@ proc main() i32 {
 }
 ```
 
-**Short struct names.** In a file that has any `raw` item, each struct of the file is also available in C under its short name, so a raw proc can write `Point` and not `gs_shapes__Point`. If a header you include defines the same name, the C compiler stops at that line and says so. Structs from other files keep the long name.
+**Short struct names.** In a file that has any `raw` item, each struct of the file is also available in C under its short name, so a raw function can write `Point` and not `gs_shapes__Point`. If a header you include defines the same name, the C compiler stops at that line and says so. Structs from other files keep the long name.
 
 ```gruv
 // exit: 6
@@ -876,7 +876,7 @@ struct Point {
     x: @i32,
 }
 
-raw proc make(x: i32) @Point {
+raw make(x: i32) @Point {
     return (Point){ .x = x };
 }
 
@@ -888,13 +888,13 @@ proc main() i32 {
 
 **Errors in C text point at your file.** The compiler writes a `#line` directive before every raw text, so the C compiler names the `.gruv` file and the line you wrote. The language compiler never parses the C. The plan for the language server is that inside a raw block it hands completion, hover and errors to a C language server (clangd), pointed at the generated file and mapped back through those `#line` directives.
 
-> **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw procs that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
+> **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw functions that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
 
 > **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. Until then it is an open hole (`HOLES.md`).
 
 > **⚑ Flag 17 (decided): short names for a file's structs in raw text.** Raw text can write `Point`, because the compiler adds `typedef gs_shapes__Point Point;` for the file's structs. A clash with a header is a loud C error. Open: structs of other files still need the long name, `gs_other__Point`.
 
-> **⚑ Flag 20 (decided in direction, not built): a `raw` function has no `proc` in front.** `raw print(text: &c::char) { .. }` will replace `raw proc`, called like any function, and an unnamed `raw { .. }` stays the verbatim block with no parameters. A raw function is trusted and can be called from a `func`, like `unsafe` in Rust: it is the first place to look when something breaks. The compiler in this book still reads `raw proc`.
+> **⚑ Flag 20 (decided and built): a `raw` function has no `proc` in front.** `raw print(text: &c::char) { .. }` is called like any function, and an unnamed `raw { .. }` stays the verbatim block with no parameters. A raw function is trusted and can be called from a `func`, like `unsafe` in Rust: it is the first place to look when something breaks. The old spelling gives `E0204`, which says to drop the `proc`.
 
 > **⚑ Flag 21 (decided in direction, not built): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, enums and structs made of them), and `b` is passed by its name, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Open: whether a frozen value may be passed by its bare name, and what generic code writes to ask for pure data.
 
@@ -971,7 +971,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 17 | Raw code names Gruv structs in C. | **Decided:** short names for the file's own structs. |
 | 18 | `func` for functions with no side effects. | **Decided and built:** the call rule and no `&mut`. |
 | 19 | Tags in brackets, `[in -> out]` and `was`. | Proposal. See `trust-spec.md`. |
-| 20 | `raw` without `proc`. | **Decided** in direction, not built. |
+| 20 | `raw` without `proc`. | **Decided and built.** |
 | 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |

@@ -1,0 +1,11 @@
+// error: 5:5: a raw function has no `proc`, write `raw name(..)
+raw {
+    #include <stdio.h>
+}
+raw proc hello() {
+    puts("hi");
+}
+
+proc main() {
+    hello();
+}

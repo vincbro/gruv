@@ -96,15 +96,15 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** `f(&mut a, &mut a)` and `f(&mut a, &a)` are accepted, since the spec says several mutable borrows may coexist within a thread. The generated C passes two pointers to one object and never marks them `restrict`, so it is defined behavior. A later optimization pass must not assume the pointers differ.
 - **Test:** none yet.
 
-### the body of a `raw proc` is not checked, and its signature is trusted
+### the body of a raw function is not checked, and its signature is trusted
 
 - **Status:** decided by the spec (`raw` is where the person takes responsibility), noted here with what V0 does
 - **Found:** while building `raw`, 2026-12-18.
-- **Hole:** `raw proc f(p: &Point) { p->x = 1; }` writes through a `const` pointer, which the C compiler rejects, but a cast compiles and breaks the promise that `&` only reads. The body can also free or keep a pointer it was given, and can return a pointer to its own stack. The compiler checks the calls and nothing else, and the tags that survive a `raw proc` are undecided.
+- **Hole:** `raw f(p: &Point) { p->x = 1; }` writes through a `const` pointer, which the C compiler rejects, but a cast compiles and breaks the promise that `&` only reads. The body can also free or keep a pointer it was given, and can return a pointer to its own stack. The compiler checks the calls and nothing else, and the tags that survive a raw function are undecided.
 - **Leaning:** the same as the spec. A CI ratchet that counts `raw` items (Phase 10) keeps them few, and only the standard library port is meant to use them.
 - **Test:** none yet.
 
-### `longjmp` and `exit` from a `raw proc`
+### `longjmp` and `exit` from a raw function
 
 - **Status:** open
 - **Found:** while building `raw`, 2026-12-18.
@@ -122,8 +122,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 ### a parameter that has the name of a C macro
 
 - **Status:** open
-- **Found:** while building `raw proc`, 2026-12-18.
-- **Hole:** a `raw proc` parameter keeps its name in C. A C keyword is a clear error (`raw_param_named_like_a_c_keyword`), but a name that a header defines as a macro, like `NULL`, `EOF` or `errno`, gives a confusing C error in the proc's text.
+- **Found:** while building raw functions, 2026-12-18.
+- **Hole:** a raw function parameter keeps its name in C. A C keyword is a clear error (`raw_param_named_like_a_c_keyword`), but a name that a header defines as a macro, like `NULL`, `EOF` or `errno`, gives a confusing C error in the proc's text.
 - **Leaning:** none needed if the language server shows the C error where it happens.
 - **Test:** none yet.
 
@@ -160,8 +160,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
   raw {
       #include <stdlib.h>
   }
-  raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
-  raw proc release(p: *c::void) { free(p); }
+  raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+  raw release(p: *c::void) { free(p); }
 
   struct Handle {
       p: @*c::void,

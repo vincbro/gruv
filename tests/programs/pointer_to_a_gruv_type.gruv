@@ -1,4 +1,4 @@
 // error: a pointer is `*c::void` or a pointer to another `c::` type
-raw proc f(n: *i32) { }
+raw f(n: *i32) { }
 
 proc main() { }

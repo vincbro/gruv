@@ -199,7 +199,7 @@ pub(crate) enum Error {
     #[error("{0}: a string literal is a `&c::char`, and this type says otherwise")]
     StringType(Position),
     #[error(
-        "{0}: the C text of a `raw proc` names the parameter `{1}`, which is a C keyword. Rename it"
+        "{0}: the C text of a raw function names the parameter `{1}`, which is a C keyword. Rename it"
     )]
     CKeywordParam(Position, Box<str>),
     #[error("{0}: a variable's type is written without `@` or `&`")]

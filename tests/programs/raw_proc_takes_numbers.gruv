@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc show(a: i32, b: i32) {
+raw show(a: i32, b: i32) {
     printf("%d and %d\n", a, b);
 }
 

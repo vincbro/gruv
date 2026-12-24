@@ -374,6 +374,6 @@ pub(crate) struct Proc {
 #[derive(Debug)]
 pub(crate) enum Body {
     Gruv(Box<[Stmt]>),
-    /// A `raw proc`: C text, as written.
+    /// A raw function: C text, as written.
     Raw(RawText),
 }

@@ -439,7 +439,7 @@ proc main() {
 ```
 
 - `raw { .. }` is copied into the generated C file as it is. Nothing is included for you.
-- A named `raw` has a Gruv signature and a C body, and is called like any function. Moves and borrows are checked at the call. The V0 compiler still reads `raw proc`. `@T` is a value in C, `&T` is a `const T *` and `&mut T` is a `T *`.
+- A named `raw` has a Gruv signature and a C body, and is called like any function. Moves and borrows are checked at the call. `@T` is a value in C, `&T` is a `const T *` and `&mut T` is a `T *`.
 - **The signature is trusted.** `&` promises that C only reads, and `@` that it takes ownership. A raw function can be called from a `func` too, and nothing checks that it has no side effects, so like `unsafe` in Rust it is the first place to look when something breaks.
 - **The `c` namespace uses C's own names**: `c::char`, `c::int32_t`, `c::size_t`, `c::double`. C's `int` and `long` are not there, because their size depends on the target, and naming one is an error. These types are not numbers: you can hold, pass and return them, and nothing else.
 - **`*c::void` is a raw pointer** (`void *`), and `*c::char` and the other `c::` types work the same. A pointer can be held (in a variable or a field), passed and returned, and only raw code looks at what it points to. `&` is a different thing: a checked borrow.
