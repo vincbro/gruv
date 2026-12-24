@@ -82,25 +82,23 @@ mod tests {
             .collect()
     }
 
-    /// The names of the generic items in `source`: those written `proc name<`, `func name<`,
-    /// `struct name<` or `enum name<` at the start of a line, with or without `pub`.
+    /// The name of the generic item that `line` starts, if it does: `proc name<`, `func name<`,
+    /// `struct name<` or `enum name<`, with or without `pub` and `open`.
+    fn generic_item(line: &str) -> Option<String> {
+        let line = line.strip_prefix("pub ").unwrap_or(line);
+        let line = line.strip_prefix("open ").unwrap_or(line);
+        let rest = ["proc ", "func ", "struct ", "enum "]
+            .iter()
+            .find_map(|keyword| line.strip_prefix(keyword))?;
+        let (name, _) = rest.split_once('<')?;
+        name.chars()
+            .all(|c| c.is_alphanumeric() || c == '_')
+            .then(|| name.to_owned())
+    }
+
+    /// The names of the generic items in `source`.
     fn generic_items(source: &str) -> Vec<String> {
-        let mut names = Vec::new();
-        for line in source.lines() {
-            let line = line.strip_prefix("pub ").unwrap_or(line);
-            let line = line.strip_prefix("open ").unwrap_or(line);
-            for keyword in ["proc ", "func ", "struct ", "enum "] {
-                let Some(rest) = line.strip_prefix(keyword) else {
-                    continue;
-                };
-                if let Some((name, _)) = rest.split_once('<') {
-                    if name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-                        names.push(name.to_owned());
-                    }
-                }
-            }
-        }
-        names
+        source.lines().filter_map(generic_item).collect()
     }
 
     /// The arguments `words`, then `path`.
@@ -124,7 +122,10 @@ mod tests {
             runs.push((args, format!("inspect {line}")));
         }
         for item in generic_items(&source) {
-            runs.push((arguments(&["c", "--item", &item], path), format!("c --item {item}")));
+            runs.push((
+                arguments(&["c", "--item", &item], path),
+                format!("c --item {item}"),
+            ));
             let mut args = arguments(&["signature"], path);
             args.push(item.clone());
             runs.push((args, format!("signature {item}")));
