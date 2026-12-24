@@ -1,6 +1,7 @@
 // exit: 3
 proc count<T>(n: i32, a: @T) i32 {
     if n == 0 {
+        @a.free();
         return 3;
     }
     return count(n - 1, @a);

@@ -1,12 +1,12 @@
 //! What is moved at a point of a proc, for the `inspect` tool.
 //!
-//! This only reads the graph: it works out, like [`Graph::analyze`], what is moved at the start
-//! of each block, but keeps for each variable whether it is moved on every path that reaches the
-//! point or only on some. It reports nothing and changes nothing.
+//! This only reads the graph: it works out, like [`Graph::analyze`], what is moved and what is
+//! still owned at the start of each block, but keeps for each variable whether that holds on
+//! every path that reaches the point or only on some. It reports nothing and changes nothing.
 
 use std::collections::{HashMap, HashSet};
 
-use super::{Block, BlockId, Event, EventKind, Graph};
+use super::{Block, BlockId, Disposal, Event, EventKind, Graph, later};
 use crate::ast::Position;
 
 /// A point in the walk: the events of a block that came before it.
@@ -24,13 +24,35 @@ pub(crate) struct MovedLocal {
     pub(crate) every: bool,
     /// Where it was moved: on the first path that moved it.
     pub(crate) at: Position,
+    /// How: moved, freed or leaked.
+    pub(crate) how: Disposal,
 }
 
-/// What is moved at a point: on some path, on every path, and whether the point is reached.
+/// An owner that is still owned at a point: it is still due to be freed, moved or leaked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct OwedLocal {
+    pub(crate) local: Box<str>,
+    /// Owned on every path that reaches the point, and not only on some.
+    pub(crate) every: bool,
+    /// Where it was last used, or declared.
+    pub(crate) last: Position,
+}
+
+/// What the graph says at one point.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct PointFlow {
+    pub(crate) moved: Vec<MovedLocal>,
+    pub(crate) owed: Vec<OwedLocal>,
+}
+
+/// What is moved and owned at a point: on some path, on every path, and whether the point is
+/// reached.
 #[derive(Debug, Clone, Default)]
 struct Flow {
-    may: HashMap<Box<str>, Position>,
+    may: HashMap<Box<str>, (Position, Disposal)>,
     must: HashSet<Box<str>>,
+    owned_may: HashMap<Box<str>, Position>,
+    owned_must: HashSet<Box<str>>,
     dead: bool,
 }
 
@@ -46,8 +68,12 @@ impl Flow {
             ..Self::default()
         };
         for flow in paths {
-            for (local, position) in &flow.may {
-                joined.may.entry(local.clone()).or_insert(*position);
+            for (local, moved) in &flow.may {
+                joined.may.entry(local.clone()).or_insert(*moved);
+            }
+            for (local, last) in &flow.owned_may {
+                let entry = joined.owned_may.entry(local.clone()).or_insert(*last);
+                *entry = later(*entry, *last);
             }
         }
         if let Some((first, rest)) = paths.split_first() {
@@ -57,36 +83,74 @@ impl Flow {
                 .filter(|local| rest.iter().all(|flow| flow.must.contains(*local)))
                 .cloned()
                 .collect();
+            joined.owned_must = first
+                .owned_must
+                .iter()
+                .filter(|local| rest.iter().all(|flow| flow.owned_must.contains(*local)))
+                .cloned()
+                .collect();
         }
         joined
     }
 
     fn apply(&mut self, event: &Event) {
         match event.kind {
-            EventKind::Use(_) => {}
-            EventKind::Move => {
-                self.may.insert(event.local.clone(), event.position);
-                self.must.insert(event.local.clone());
+            EventKind::Use(_) => {
+                if let Some(last) = self.owned_may.get_mut(&event.local) {
+                    *last = later(*last, event.position);
+                }
             }
-            EventKind::Assign => {
+            EventKind::Move(disposal) => {
+                self.may
+                    .insert(event.local.clone(), (event.position, disposal));
+                self.must.insert(event.local.clone());
+                self.owned_may.remove(&event.local);
+                self.owned_must.remove(&event.local);
+            }
+            EventKind::Assign { owner } => {
                 self.may.remove(&event.local);
                 self.must.remove(&event.local);
+                if owner {
+                    self.own(event);
+                }
             }
+            EventKind::Own => {
+                self.may.remove(&event.local);
+                self.must.remove(&event.local);
+                self.own(event);
+            }
+            EventKind::Exit(_) => {}
         }
     }
 
-    fn moved(&self) -> Vec<MovedLocal> {
+    fn own(&mut self, event: &Event) {
+        self.owned_may.insert(event.local.clone(), event.position);
+        self.owned_must.insert(event.local.clone());
+    }
+
+    fn flow(&self) -> PointFlow {
         let mut moved: Vec<MovedLocal> = self
             .may
             .iter()
-            .map(|(local, at)| MovedLocal {
+            .map(|(local, (at, how))| MovedLocal {
                 local: local.clone(),
                 every: self.must.contains(local),
                 at: *at,
+                how: *how,
             })
             .collect();
         moved.sort_by(|left, right| left.local.cmp(&right.local));
-        moved
+        let mut owed: Vec<OwedLocal> = self
+            .owned_may
+            .iter()
+            .map(|(local, last)| OwedLocal {
+                local: local.clone(),
+                every: self.owned_must.contains(local),
+                last: *last,
+            })
+            .collect();
+        owed.sort_by(|left, right| left.local.cmp(&right.local));
+        PointFlow { moved, owed }
     }
 }
 
@@ -99,8 +163,8 @@ impl Graph {
         }
     }
 
-    /// What is moved at each of `points`, which this graph made.
-    pub(in crate::check) fn moved_at(&self, points: &[Point]) -> Vec<Vec<MovedLocal>> {
+    /// What is moved and owned at each of `points`, which this graph made.
+    pub(in crate::check) fn flow_at(&self, points: &[Point]) -> Vec<PointFlow> {
         let mut starts: Vec<Flow> = Vec::with_capacity(self.blocks.len());
         let mut ends: Vec<Flow> = Vec::with_capacity(self.blocks.len());
         for (index, block) in self.blocks.iter().enumerate() {
@@ -126,7 +190,7 @@ impl Graph {
                 for event in block.events.iter().take(point.events) {
                     flow.apply(event);
                 }
-                flow.moved()
+                flow.flow()
             })
             .collect()
     }
@@ -137,7 +201,7 @@ impl Graph {
         events.sort_unstable_by_key(|event| event.number);
         events
             .into_iter()
-            .filter(|event| !matches!(event.kind, EventKind::Assign))
+            .filter(|event| !matches!(event.kind, EventKind::Assign { .. } | EventKind::Exit(_)))
             .map(|event| (event.local.clone(), event.position))
             .collect()
     }
@@ -161,13 +225,14 @@ mod tests {
         graph.branch(start);
         let otherwise = graph.current();
         graph.join(&[then, otherwise]);
-        let moved = graph.moved_at(&[graph.point()]);
+        let moved = graph.flow_at(&[graph.point()]);
         assert_eq!(
-            moved[0],
+            moved[0].moved,
             [MovedLocal {
                 local: "v0_p".into(),
                 every: false,
-                at: at(1)
+                at: at(1),
+                how: Disposal::Moved,
             }]
         );
     }
@@ -183,10 +248,10 @@ mod tests {
         graph.move_of("v0_p", at(2));
         let otherwise = graph.current();
         graph.join(&[then, otherwise]);
-        let moved = graph.moved_at(&[graph.point()]);
-        assert_eq!(moved[0].len(), 1);
-        assert!(moved[0][0].every);
-        assert_eq!(moved[0][0].at, at(1));
+        let moved = graph.flow_at(&[graph.point()]);
+        assert_eq!(moved[0].moved.len(), 1);
+        assert!(moved[0].moved[0].every);
+        assert_eq!(moved[0].moved[0].at, at(1));
     }
 
     #[test]
@@ -194,7 +259,7 @@ mod tests {
         let mut graph = Graph::new();
         graph.move_of("v0_p", at(1));
         let moved = graph.point();
-        graph.assign("v0_p", at(2));
+        graph.assign("v0_p", at(2), false);
         let start = graph.current();
         graph.branch(start);
         graph.move_of("v0_q", at(3));
@@ -205,9 +270,12 @@ mod tests {
         graph.join(&[then, otherwise]);
         let after = graph.point();
         graph.use_of("v0_p", "p", at(4));
-        let found = graph.moved_at(&[moved, after]);
-        assert_eq!(found[0].len(), 1, "p is moved before the new value");
-        assert!(found[1].is_empty(), "the move of q never reaches the join");
+        let found = graph.flow_at(&[moved, after]);
+        assert_eq!(found[0].moved.len(), 1, "p is moved before the new value");
+        assert!(
+            found[1].moved.is_empty(),
+            "the move of q never reaches the join"
+        );
         assert_eq!(graph.last_uses().get("v0_p"), Some(&at(4)));
     }
 }

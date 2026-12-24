@@ -5,20 +5,20 @@ raw {
     #include <string.h>
 }
 
-raw make(text: &c::char) *c::char {
+raw make(text: &c::char) @*c::char {
     return strdup(text);
 }
 
-raw show(text: *c::char) {
-    puts(text);
+raw show(text: &*c::char) {
+    puts(*text);
 }
 
-raw release(text: *c::char) {
+raw release(text: @*c::char) {
     free(text);
 }
 
 proc main() {
     let owned = make("owned text");
-    show(owned.copy());
+    show(&owned);
     release(@owned);
 }

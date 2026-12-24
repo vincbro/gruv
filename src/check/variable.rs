@@ -51,6 +51,8 @@ pub(super) struct Variable {
     pub(super) reassignable: bool,
     /// A parameter written as a bare type parameter, which is passed on by its name.
     pub(super) forward: bool,
+    /// It owns memory, so it has to be freed, moved or leaked before it goes out of reach.
+    pub(super) owner: bool,
 }
 
 impl Checker<'_> {
@@ -61,9 +63,17 @@ impl Checker<'_> {
         ty: Type,
         access: Access,
         reassignable: bool,
+        position: Position,
     ) -> Box<str> {
         let local = self.fresh_local(name);
+        let owner = matches!(access, Access::Owned { .. }) && self.module.declarations.owes(ty);
+        if owner {
+            self.graph.own(&local, position);
+        }
         self.bind(name, &local, ty, access, reassignable);
+        if let Some(variable) = self.scope_mut().get_mut(name) {
+            variable.owner = owner;
+        }
         self.record_local(&local, name, ty, access, reassignable);
         local
     }
@@ -82,6 +92,7 @@ impl Checker<'_> {
             access,
             reassignable,
             forward: false,
+            owner: false,
         };
         self.scope_mut().insert(name.into(), variable);
         self.check_invariants();
@@ -91,6 +102,24 @@ impl Checker<'_> {
     pub(super) fn forward(&mut self, name: &str) {
         if let Some(variable) = self.scope_mut().get_mut(name) {
             variable.forward = true;
+        }
+    }
+
+    /// The owners of the scopes from `first` on go out of reach at `position`, which `leaves`
+    /// describes. Nothing happens where the code cannot be reached.
+    pub(super) fn exit_scopes(&mut self, first: usize, position: Position, leaves: &'static str) {
+        if self.graph.is_dead() {
+            return;
+        }
+        let mut owners: Vec<Box<str>> = self.scopes[first.min(self.scopes.len())..]
+            .iter()
+            .flat_map(|scope| scope.values())
+            .filter(|variable| variable.owner)
+            .map(|variable| variable.local.clone())
+            .collect();
+        owners.sort_by_key(|local| number(local));
+        for local in owners {
+            self.graph.exit(&local, position, leaves);
         }
     }
 

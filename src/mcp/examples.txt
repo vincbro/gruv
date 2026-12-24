@@ -1774,3 +1774,176 @@ raw bump(a: @i32) {
 }
 
 proc main() {}
+=== E0400
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0401
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+    @p.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0402
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let mut p = alloc(8);
+    p = alloc(16);
+    @p.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let mut p = alloc(8);
+    @p.free();
+    p = alloc(16);
+    @p.free();
+}
+=== E0403
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    alloc(8);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0404
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    let q = p.copy();
+    @p.free();
+    @q.free();
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    let q = @p;
+    @q.free();
+}
+=== E0405
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free(1);
+}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() {
+    let p = alloc(8);
+    @p.free();
+}
+=== E0406
+--- none
+Placeholder until `defer` is built.
+=== E0407
+--- none
+Placeholder until `defer` is built.

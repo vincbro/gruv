@@ -185,6 +185,11 @@ impl Checker<'_> {
         } = self.arm(&subject, pattern, then)?;
         let then_end = self.graph.current();
         self.graph.branch(split);
+        // what the `else` has is the whole value, which was not taken apart: if it owns memory
+        // it is still owned there, and it has to be freed, moved or leaked
+        if subject.held == Held::Owned && self.module.declarations.owes(subject.info.ty) {
+            self.graph.own(&subject.info.local, value.position);
+        }
         let otherwise = self.block(otherwise)?;
         let otherwise_end = self.graph.current();
         self.graph.join(&[then_end, otherwise_end]);
@@ -301,6 +306,10 @@ impl Checker<'_> {
         self.scopes.push(HashMap::new());
         self.open_facts_scope();
         let result = self.arm_in_scope(subject, pattern, index, &variant.data, body);
+        if result.is_ok() {
+            let first = self.scopes.len() - 1;
+            self.exit_scopes(first, pattern.position, "goes out of scope");
+        }
         self.close_facts_scope();
         self.scopes.pop();
         self.check_invariants();
@@ -318,6 +327,7 @@ impl Checker<'_> {
         let mut bindings = Vec::with_capacity(data.len());
         for (index, (written, ty)) in pattern.bindings.iter().zip(data).enumerate() {
             if &*written.name == "_" {
+                self.ignorable(subject, *ty, written.position)?;
                 continue;
             }
             if self.scope_mut().contains_key(&written.name) {
@@ -331,7 +341,7 @@ impl Checker<'_> {
                 Held::Owned => (*ty, Access::Owned { writable: false }),
                 Held::Frozen => (place::frozen_inside(*ty), Access::Frozen),
             };
-            let local = self.declare(&written.name, ty, access, false);
+            let local = self.declare(&written.name, ty, access, false, written.position);
             bindings.push(ir::Bound {
                 local,
                 ty,
@@ -351,6 +361,15 @@ impl Checker<'_> {
             bindings: bindings.into_iter().collect(),
             body: body?,
         })
+    }
+
+    /// Fails if a `_` in a pattern would throw away data that owns memory.
+    fn ignorable(&self, subject: &Subject, ty: Type, position: Position) -> Result<()> {
+        if subject.held == Held::Owned && self.module.declarations.owes(ty) {
+            let what = "the data matched by `_`".to_owned();
+            return Err(Error::DropsOwner(position, what.into()));
+        }
+        Ok(())
     }
 
     /// Fails if `local` is borrowed by a `match` or `is` that the code is inside.

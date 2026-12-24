@@ -1,5 +1,5 @@
 use super::{
-    Checker, Error, Result, ir,
+    Checker, Disposal, Error, Result, ir,
     place::{self, PlaceInfo},
     variable::{self, Access},
 };
@@ -13,8 +13,28 @@ impl Checker<'_> {
         written: &ast::Expr,
         position: Position,
     ) -> Result<ir::Expr> {
+        self.take_as(info, written, position, Disposal::Moved)
+    }
+
+    /// Gives up the value of the variable `info` names, by a move, a `free` or a `leak`.
+    pub(super) fn take_as(
+        &mut self,
+        info: &PlaceInfo,
+        written: &ast::Expr,
+        position: Position,
+        disposal: Disposal,
+    ) -> Result<ir::Expr> {
+        self.check_takeable(info, written)?;
+        self.graph.dispose(&info.local, position, disposal);
+        self.check_invariants();
+        Ok(Self::read(info, position))
+    }
+
+    /// Fails if the variable `info` names cannot be given up.
+    fn check_takeable(&self, info: &PlaceInfo, written: &ast::Expr) -> Result<()> {
+        let position = written.position;
         if !info.fields.is_empty() {
-            return Err(Error::MoveField(written.position));
+            return Err(Error::MoveField(position));
         }
         self.ensure_unlocked(&info.local, position)?;
         if info.access == Access::Frozen {
@@ -29,9 +49,7 @@ impl Checker<'_> {
                 place::text(written).into(),
             ));
         }
-        self.graph.move_of(&info.local, position);
-        self.check_invariants();
-        Ok(Self::read(info, position))
+        Ok(())
     }
 
     /// C does not say in which order the operands of a call or an operator run, so a
@@ -63,7 +81,9 @@ fn uses(expr: &ir::Expr, local: &str) -> bool {
         | ir::ExprKind::Float(_)
         | ir::ExprKind::Bool(_)
         | ir::ExprKind::Str(_) => false,
-        ir::ExprKind::Place(place) | ir::ExprKind::Borrow(place) => &*place.local == local,
+        ir::ExprKind::Place(place)
+        | ir::ExprKind::Borrow(place)
+        | ir::ExprKind::Dispose { place, .. } => &*place.local == local,
         ir::ExprKind::Struct(_, fields) => fields.iter().any(|(_, value)| uses(value, local)),
         ir::ExprKind::Variant(_, _, values) => values.iter().any(|value| uses(value, local)),
         ir::ExprKind::Call(_, args) => args.iter().any(|arg| uses(arg, local)),

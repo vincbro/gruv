@@ -317,6 +317,31 @@ pub(crate) enum Error {
         "{0}: the C text of a raw function does not change with type arguments, so `{1}` cannot be generic"
     )]
     RawGeneric(Position, Box<str>),
+    #[error(
+        "{position}: `{name}` owns memory and {leaves}: free it with `@{name}.free()`, move it, or give up the duty to free it with `@{name}.leak()`"
+    )]
+    NotFreed {
+        position: Position,
+        name: Box<str>,
+        /// Where it was last used, or declared.
+        last: Position,
+        /// When it goes out of reach: "is still owned when the proc returns".
+        leaves: &'static str,
+    },
+    #[error("{0}: `{1}` is used after it was {3}, and a second `free` of it is a double free")]
+    UseAfterFree(Position, Box<str>, Position, &'static str),
+    #[error(
+        "{0}: `{1}` still owns memory, so giving it a new value would lose it: free it or move it first"
+    )]
+    OverwritesOwner(Position, Box<str>),
+    #[error("{0}: {1} owns memory and is thrown away: keep it, and free, move or leak it")]
+    DropsOwner(Position, Box<str>),
+    #[error(
+        "{0}: `{1}` is a pointer and owns what it points to, so it is moved with `@{1}` and not copied"
+    )]
+    CopyPointer(Position, Box<str>),
+    #[error("{0}: `{1}` takes no arguments")]
+    DisposeArguments(Position, Box<str>),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -367,6 +392,13 @@ impl Error {
             Self::DuplicateAbility(..) => Code::DuplicateAbility,
             Self::NotCopyable(..) => Code::NotCopyable,
             Self::NoCopy(..) => Code::NoCopy,
+            _ => self.later_code(),
+        }
+    }
+
+    /// [`Self::code`] for the errors it does not list.
+    fn later_code(&self) -> Code {
+        match self {
             Self::UnknownField { .. } => Code::UnknownField,
             Self::PrivateField { .. } => Code::PrivateField,
             Self::PrivateConstruction { .. } => Code::PrivateConstruction,
@@ -426,6 +458,13 @@ impl Error {
             Self::GenericTooDeep(..) => Code::GenericTooDeep,
             Self::AbilityParams { .. } => Code::AbilityParams,
             Self::RawGeneric(..) => Code::RawGeneric,
+            Self::NotFreed { .. } => Code::NotFreed,
+            Self::UseAfterFree(..) => Code::UseAfterFree,
+            Self::OverwritesOwner(..) => Code::OverwritesOwner,
+            Self::DropsOwner(..) => Code::DropsOwner,
+            Self::CopyPointer(..) => Code::CopyPointer,
+            Self::DisposeArguments(..) => Code::DisposeArguments,
+            _ => unreachable!("`code` lists the other errors"),
         }
     }
 
@@ -454,6 +493,7 @@ impl Error {
             | Self::TypeArgCount { position, .. }
             | Self::CannotInfer { position, .. }
             | Self::AbilityParams { position, .. }
+            | Self::NotFreed { position, .. }
             | Self::MainSignature(position, ..)
             | Self::DuplicateProc(position, ..)
             | Self::DuplicateVariable(position, ..)
@@ -481,8 +521,15 @@ impl Error {
             | Self::PrivateType(position, ..)
             | Self::UnknownAbility(position, ..)
             | Self::DuplicateAbility(position, ..)
-            | Self::NotCopyable(position, ..)
-            | Self::NoCopy(position, ..)
+            | Self::NotCopyable(position, ..) => *position,
+            _ => self.later_position(),
+        }
+    }
+
+    /// [`Self::position`] for the errors it does not list.
+    fn later_position(&self) -> Position {
+        match self {
+            Self::NoCopy(position, ..)
             | Self::NoFields(position, ..)
             | Self::MissingField(position, ..)
             | Self::FieldSetTwice(position, ..)
@@ -527,7 +574,13 @@ impl Error {
             | Self::TypeParamName(position, ..)
             | Self::BoundsNotBuilt(position, ..)
             | Self::GenericTooDeep(position, ..)
+            | Self::UseAfterFree(position, ..)
+            | Self::OverwritesOwner(position, ..)
+            | Self::DropsOwner(position, ..)
+            | Self::CopyPointer(position, ..)
+            | Self::DisposeArguments(position, ..)
             | Self::BorrowedByMatch(position, ..) => *position,
+            _ => unreachable!("`position` lists the other errors"),
         }
     }
 
@@ -543,6 +596,18 @@ impl Error {
             Self::MovedInLoop(_, _, moved) => vec![Related {
                 position: *moved,
                 note: "moved here, and the loop goes around again",
+            }],
+            Self::NotFreed { position, last, .. } if last != position => vec![Related {
+                position: *last,
+                note: "last used here, and still owns memory",
+            }],
+            Self::UseAfterFree(_, _, freed, how) => vec![Related {
+                position: *freed,
+                note: if *how == "leaked" {
+                    "leaked here"
+                } else {
+                    "freed here"
+                },
             }],
             _ => Vec::new(),
         }

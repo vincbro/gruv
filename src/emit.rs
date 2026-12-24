@@ -4,6 +4,7 @@
 //! Names that come from gruv start with `gruv_`, and names that come from the user's
 //! code start with `g_`, so neither can produce the other.
 
+mod cleanup;
 #[cfg(test)]
 mod fuzz;
 
@@ -161,6 +162,7 @@ fn runtime_header(types: Types<'_>) -> (String, Vec<(Type, Lines)>) {
     let before = line_count(&header);
     let (definitions, mut lines) = type_definitions(types);
     header.push_str(&definitions);
+    header.push_str(&cleanup::definitions(types));
     for (_, type_lines) in &mut lines {
         type_lines.first += before;
         type_lines.last += before;
@@ -570,11 +572,21 @@ fn c_string(text: &str) -> String {
 
 /// How a parameter is declared in C: owned values by value, borrows as pointers.
 fn param_declaration(ty: Type, mode: Mode, name: &str, types: Types<'_>) -> String {
-    let ty = c_type(ty, types);
     match mode {
-        Mode::Own | Mode::OwnMut | Mode::Frozen => format!("{ty} {name}"),
-        Mode::Ref => format!("const {ty} *{name}"),
-        Mode::RefMut => format!("{ty} *{name}"),
+        Mode::Own | Mode::OwnMut | Mode::Frozen => format!("{} {name}", c_type(ty, types)),
+        Mode::Ref => borrow_declaration(ty, name, types),
+        Mode::RefMut => format!("{} *{name}", c_type(ty, types)),
+    }
+}
+
+/// A read-only borrow in C: a pointer to a `const` value. For a pointer the `const` goes after
+/// the `*`, so the value that is borrowed cannot change, and a `T **` still converts to it.
+fn borrow_declaration(ty: Type, name: &str, types: Types<'_>) -> String {
+    let c = c_type(ty, types);
+    if matches!(ty.thaw(), Type::Ptr(_)) {
+        format!("{c} const *{name}")
+    } else {
+        format!("const {c} *{name}")
     }
 }
 
@@ -903,18 +915,15 @@ impl Emitter<'_> {
         let mut text = String::new();
         for bound in bindings {
             let data = format!("{place}.as.{name}._{}", bound.index);
-            let (qualifier, declarator, value) = if bound.pointer {
-                ("const ", " *", format!("&{data}"))
+            let (declaration, value) = if bound.pointer {
+                let declaration = borrow_declaration(bound.ty, &bound.local, self.types);
+                (declaration, format!("&{data}"))
             } else {
-                ("", " ", data)
+                let ty = c_type(bound.ty, self.types);
+                (format!("{ty} {}", bound.local), data)
             };
-            let ty = c_type(bound.ty, self.types);
-            writeln!(
-                text,
-                "{pad}{qualifier}{ty}{declarator}{} = {value};",
-                bound.local
-            )
-            .expect("writing to a String cannot fail");
+            writeln!(text, "{pad}{declaration} = {value};")
+                .expect("writing to a String cannot fail");
         }
         text.push_str(&self.block(body, indent));
         text
@@ -1000,16 +1009,13 @@ impl Emitter<'_> {
                 pointer,
                 value,
             } => {
-                let (qualifier, declarator) = if *pointer {
-                    ("const ", " *")
-                } else {
-                    ("", " ")
-                };
                 let value = self.expr(value, pre);
-                format!(
-                    "{qualifier}{}{declarator}{local} = {value}",
-                    c_type(*ty, self.types),
-                )
+                let declaration = if *pointer {
+                    borrow_declaration(*ty, local, self.types)
+                } else {
+                    format!("{} {local}", c_type(*ty, self.types))
+                };
+                format!("{declaration} = {value}")
             }
             Stmt::Assign { target, value } => {
                 let value = self.expr(value, pre);
@@ -1071,6 +1077,15 @@ impl Emitter<'_> {
                 let args = self.operands(&args, pre);
                 let name = c_name(&target.module, &target.name, &target.args, self.types);
                 format!("{name}({})", args.join(", "))
+            }
+            ExprKind::Dispose { place, ty, leak } => {
+                let action = if *leak {
+                    cleanup::Action::Leak
+                } else {
+                    cleanup::Action::Free
+                };
+                cleanup::statement(action, *ty, &Self::place(place), self.types)
+                    .unwrap_or_else(|| "((void)0)".to_owned())
             }
             ExprKind::Str(text) => format!("\"{}\"", c_string(text)),
             ExprKind::Unary(UnaryOp::Not, operand) => format!("(!{})", self.expr(operand, pre)),

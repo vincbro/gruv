@@ -69,7 +69,7 @@ fn build(graph: &mut Graph, ops: &[Op], in_body: bool) {
         match op {
             Op::Use(number) => graph.use_of(&local(*number), "x", at),
             Op::Move(number) => graph.move_of(&local(*number), at),
-            Op::Assign(number) => graph.assign(&local(*number), at),
+            Op::Assign(number) => graph.assign(&local(*number), at, false),
             Op::If(then, otherwise) => {
                 let split = graph.current();
                 graph.branch(split);

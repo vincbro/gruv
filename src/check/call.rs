@@ -1,5 +1,5 @@
 use super::{
-    Checker, Error, Result,
+    Checker, Disposal, Error, Result,
     declare::{Bindings, ParamSig, Signature},
     ir::{self, CType, Mode, Type},
     place::{self, PlaceInfo},
@@ -373,6 +373,9 @@ impl Checker<'_> {
         }
         let info = self.place_before_dot(receiver)?;
         let declarations = self.module.declarations;
+        if name == "leak" || (name == "free" && !self.has_own_free(info.ty)) {
+            return self.dispose(&info, call, consuming);
+        }
         let (owner, type_name) = match info.ty.thaw() {
             Type::Struct(id) => {
                 let definition = declarations.struct_def(id);
@@ -427,6 +430,56 @@ impl Checker<'_> {
         self.finish_call(call, &sources)
     }
 
+    /// Whether the type is a struct or an enum whose file has a proc called `free`, which is
+    /// its own cleanup and takes the place of the built-in one.
+    fn has_own_free(&self, ty: Type) -> bool {
+        let declarations = self.module.declarations;
+        let owner = match ty.thaw() {
+            Type::Struct(id) => declarations.struct_def(id).module.clone(),
+            Type::Enum(id) => declarations.enum_def(id).module.clone(),
+            _ => return false,
+        };
+        declarations.proc_signature(&owner, "free").is_some()
+    }
+
+    /// `@x.free()` and `@x.leak()`: `x` gives up its duty to be freed, and `free` also
+    /// releases what it owns.
+    fn dispose(
+        &mut self,
+        info: &PlaceInfo,
+        call: &MethodCall<'_>,
+        consuming: bool,
+    ) -> Result<ir::Expr> {
+        let MethodCall {
+            receiver,
+            name,
+            args,
+            position,
+        } = *call;
+        if !consuming {
+            return Err(Error::NeedsConsume(position, name.into()));
+        }
+        if !args.is_empty() {
+            return Err(Error::DisposeArguments(position, name.into()));
+        }
+        let leak = name == "leak";
+        let disposal = if leak {
+            Disposal::Leaked
+        } else {
+            Disposal::Freed
+        };
+        self.take_as(info, receiver, position, disposal)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Dispose {
+                place: info.to_place(),
+                ty: info.ty,
+                leak,
+            },
+            ty: None,
+            position,
+        })
+    }
+
     fn copy(
         &mut self,
         receiver: &ast::Expr,
@@ -442,6 +495,9 @@ impl Checker<'_> {
         }
         let info = self.place_before_dot(receiver)?;
         let declarations = self.module.declarations;
+        if matches!(info.ty.thaw(), Type::Ptr(_)) {
+            return Err(Error::CopyPointer(position, place::text(receiver).into()));
+        }
         if declarations.has_copy(info.ty.thaw()) == Some(false) {
             return Err(Error::NoCopy(
                 position,

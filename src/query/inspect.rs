@@ -7,7 +7,7 @@ use super::{Analysis, Diagnostic, EnumSignature, ProcSignature, Source, StructSi
 use crate::{
     ast::Position,
     check::{
-        Declarations, Held, LocalFact, MovedLocal, ProcFacts,
+        Declarations, Disposal, Held, LocalFact, MovedLocal, OwedLocal, ProcFacts, StatementFact,
         ir::{self, Expr, ExprKind, Stmt},
     },
     code::Code,
@@ -28,6 +28,17 @@ pub(crate) enum Target<'a> {
 pub(crate) enum Moved {
     No,
     /// On some of the paths that reach the point, and where it was moved on the first.
+    SomePath(Position),
+    /// On every path that reaches the point.
+    EveryPath(Position),
+}
+
+/// Whether a variable still owes a `free`, a move or a `leak` at a point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Due {
+    /// It owns nothing, or it was already freed, moved or leaked.
+    No,
+    /// On some of the paths that reach the point, and where it was last used on the first.
     SomePath(Position),
     /// On every path that reaches the point.
     EveryPath(Position),
@@ -54,6 +65,12 @@ pub(crate) struct VariableFact {
     /// Whether it is moved when the statement is done. For a name there is no statement: both
     /// are the state at the end of the variable's scope.
     pub(crate) moved_after: Moved,
+    /// How it was given up where it is moved: `moved`, `freed` or `leaked`.
+    pub(crate) disposal: Option<Disposal>,
+    /// Whether it is still due to be freed, moved or leaked when the statement starts.
+    pub(crate) due: Due,
+    /// The same when the statement is done.
+    pub(crate) due_after: Due,
     /// The last place it is used or moved in the proc.
     pub(crate) last_use: Option<Position>,
 }
@@ -165,6 +182,59 @@ fn moved_of(list: &[MovedLocal], local: &str) -> Moved {
     }
 }
 
+fn due_of(list: &[OwedLocal], local: &str) -> Due {
+    match list.iter().find(|owed| &*owed.local == local) {
+        None => Due::No,
+        Some(found) if found.every => Due::EveryPath(found.last),
+        Some(found) => Due::SomePath(found.last),
+    }
+}
+
+fn disposal_of(list: &[MovedLocal], local: &str) -> Option<Disposal> {
+    list.iter()
+        .find(|moved| &*moved.local == local)
+        .map(|moved| moved.how)
+}
+
+/// What the graph says before and after a statement.
+struct Around<'a> {
+    before: &'a [MovedLocal],
+    after: &'a [MovedLocal],
+    owed_before: &'a [OwedLocal],
+    owed_after: &'a [OwedLocal],
+}
+
+impl<'a> Around<'a> {
+    fn empty() -> Self {
+        Self {
+            before: &[],
+            after: &[],
+            owed_before: &[],
+            owed_after: &[],
+        }
+    }
+
+    /// The state when the statement is done, both before and after.
+    fn at_end(statement: &'a StatementFact) -> Self {
+        Self {
+            before: &statement.after,
+            after: &statement.after,
+            owed_before: &statement.owed_after,
+            owed_after: &statement.owed_after,
+        }
+    }
+
+    /// The state around the statement.
+    fn of(statement: &'a StatementFact) -> Self {
+        Self {
+            before: &statement.before,
+            after: &statement.after,
+            owed_before: &statement.owed_before,
+            owed_after: &statement.owed_after,
+        }
+    }
+}
+
 /// Where a variable is, for [`variable`].
 struct Home<'a> {
     proc: &'a str,
@@ -173,12 +243,8 @@ struct Home<'a> {
     declarations: &'a Declarations,
 }
 
-fn variable(
-    home: &Home<'_>,
-    local: &LocalFact,
-    before: &[MovedLocal],
-    after: &[MovedLocal],
-) -> VariableFact {
+fn variable(home: &Home<'_>, local: &LocalFact, around: &Around<'_>) -> VariableFact {
+    let (before, after) = (around.before, around.after);
     VariableFact {
         name: local.name.clone(),
         proc: home.proc.into(),
@@ -191,6 +257,9 @@ fn variable(
         declared: local.declared,
         moved: moved_of(before, &local.local),
         moved_after: moved_of(after, &local.local),
+        disposal: disposal_of(after, &local.local),
+        due: due_of(around.owed_before, &local.local),
+        due_after: due_of(around.owed_after, &local.local),
         last_use: home.facts.last_uses.get(&local.local).copied(),
     }
 }
@@ -203,13 +272,7 @@ fn at_line(
     at: Position,
 ) -> Inspection {
     let statement = facts.statement_at(at);
-    let (before, after): (&[MovedLocal], &[MovedLocal]) = match statement {
-        Some(index) => (
-            &facts.statements[index].before,
-            &facts.statements[index].after,
-        ),
-        None => (&[], &[]),
-    };
+    let around = statement.map_or_else(Around::empty, |index| Around::of(&facts.statements[index]));
     let home = Home {
         proc: &proc.name,
         file: path,
@@ -218,7 +281,7 @@ fn at_line(
     };
     let variables = facts
         .in_scope(statement)
-        .map(|local| variable(&home, local, before, after))
+        .map(|local| variable(&home, local, &around))
         .collect();
     Inspection {
         proc: Some(proc.name.clone()),
@@ -226,6 +289,21 @@ fn at_line(
         variables,
         ..Inspection::default()
     }
+}
+
+/// The variables called `wanted` in a proc, each as it stands at the end of its scope.
+fn named_variables(home: &Home<'_>, wanted: &str) -> Vec<VariableFact> {
+    let facts = home.facts;
+    let named = facts.locals.iter().filter(|local| *local.name == *wanted);
+    named
+        .map(|local| {
+            let last = local.to.checked_sub(1).filter(|last| *last >= local.from);
+            let around = last.map_or_else(Around::empty, |last| {
+                Around::at_end(&facts.statements[last])
+            });
+            variable(home, local, &around)
+        })
+        .collect()
 }
 
 fn by_name(analysis: &Analysis, name: &str) -> Inspection {
@@ -266,16 +344,7 @@ fn by_name(analysis: &Analysis, name: &str) -> Inspection {
                 facts: proc_facts,
                 declarations,
             };
-            for local in proc_facts
-                .locals
-                .iter()
-                .filter(|local| *local.name == *wanted)
-            {
-                let scope = local.from..local.to;
-                let last = scope.end.checked_sub(1).filter(|last| *last >= scope.start);
-                let end = last.map_or(&[][..], |last| &proc_facts.statements[last].after[..]);
-                found.variables.push(variable(&home, local, end, end));
-            }
+            found.variables.extend(named_variables(&home, wanted));
         }
     }
     for item in declarations.written_structs() {
@@ -386,6 +455,7 @@ fn calls_in_expr(expr: &Expr, found: &mut Vec<Box<str>>) {
         | ExprKind::Bool(_)
         | ExprKind::Str(_)
         | ExprKind::Place(_)
+        | ExprKind::Dispose { .. }
         | ExprKind::Borrow(_) => {}
     }
 }

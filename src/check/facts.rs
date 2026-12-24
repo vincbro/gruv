@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use super::{
     Checker, Result,
-    graph::{MovedLocal, Point},
+    graph::{MovedLocal, OwedLocal, Point},
     ir::Type,
     variable::Access,
 };
@@ -61,6 +61,9 @@ pub(crate) struct StatementFact {
     pub(crate) position: Position,
     pub(crate) before: Vec<MovedLocal>,
     pub(crate) after: Vec<MovedLocal>,
+    /// The owners still due to be freed, moved or leaked.
+    pub(crate) owed_before: Vec<OwedLocal>,
+    pub(crate) owed_after: Vec<OwedLocal>,
 }
 
 /// Everything recorded about one proc.
@@ -221,15 +224,21 @@ impl Checker<'_> {
             .iter()
             .flat_map(|(_, before, after)| [*before, after.unwrap_or(*before)])
             .collect();
-        let moved = self.graph.moved_at(&points);
+        let moved = self.graph.flow_at(&points);
         let mut moved = moved.into_iter();
         let statements = facts
             .statements
             .iter()
-            .map(|(position, _, _)| StatementFact {
-                position: *position,
-                before: moved.next().unwrap_or_default(),
-                after: moved.next().unwrap_or_default(),
+            .map(|(position, _, _)| {
+                let before = moved.next().unwrap_or_default();
+                let after = moved.next().unwrap_or_default();
+                StatementFact {
+                    position: *position,
+                    before: before.moved,
+                    after: after.moved,
+                    owed_before: before.owed,
+                    owed_after: after.owed,
+                }
             })
             .collect::<Vec<_>>();
         let total = statements.len();

@@ -5,6 +5,7 @@ use super::{
     call::MethodCall,
     expr,
     ir::{self, CType, Place, Type},
+    place,
     variable::Access,
 };
 use crate::ast::{self, BinaryOp, ExprKind, Position, StmtKind};
@@ -22,7 +23,14 @@ impl Checker<'_> {
     pub(super) fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
         self.scopes.push(HashMap::new());
         self.open_facts_scope();
-        let checked = stmts.iter().map(|stmt| self.recorded_stmt(stmt)).collect();
+        let checked = stmts
+            .iter()
+            .map(|stmt| self.recorded_stmt(stmt))
+            .collect::<Result<Box<[_]>>>();
+        if let (Ok(_), Some(last)) = (&checked, stmts.last()) {
+            let first = self.scopes.len() - 1;
+            self.exit_scopes(first, last.position, "goes out of scope");
+        }
         self.close_facts_scope();
         self.scopes.pop();
         self.check_invariants();
@@ -68,10 +76,12 @@ impl Checker<'_> {
                 return Err(Error::OutsideLoop(position));
             }
             StmtKind::Break => {
+                self.exit_loop_scopes(position, "is still owned when the loop breaks");
                 self.graph.break_loop();
                 ir::Stmt::Break
             }
             StmtKind::Continue => {
+                self.exit_loop_scopes(position, "is still owned when the loop continues");
                 self.graph.continue_loop();
                 ir::Stmt::Continue
             }
@@ -121,7 +131,7 @@ impl Checker<'_> {
         } else {
             Access::Owned { writable }
         };
-        let local = self.declare(name, ty, access, binding.reassignable);
+        let local = self.declare(name, ty, access, binding.reassignable, position);
         Ok(ir::Stmt::Let {
             local,
             ty,
@@ -151,7 +161,7 @@ impl Checker<'_> {
             return Err(Error::DuplicateVariable(position, name.into()));
         }
         let ty = Type::CType(CType::Char);
-        let local = self.declare(name, ty, Access::Ref, false);
+        let local = self.declare(name, ty, Access::Ref, false, position);
         Ok(ir::Stmt::Let {
             local,
             ty,
@@ -197,6 +207,10 @@ impl Checker<'_> {
         } else {
             let info = self.place(target)?;
             self.require_writable(&info, target.position)?;
+            if self.module.declarations.owes(info.ty) {
+                let text = place::text(target);
+                return Err(Error::OverwritesOwner(position, text.into()));
+            }
             (info.to_place(), info.ty, None)
         };
         let mut value = if op.is_some() {
@@ -226,12 +240,19 @@ impl Checker<'_> {
         }
         if let (Some(local), None) = (whole, op) {
             // a new value takes the place of a moved one
-            self.graph.assign(&local, position);
+            let owner = self.module.declarations.owes(ty);
+            self.graph.assign(&local, position, owner);
         }
         Ok(ir::Stmt::Assign {
             target: place,
             value,
         })
+    }
+
+    /// The owners declared inside the innermost loop go out of reach.
+    fn exit_loop_scopes(&mut self, position: Position, leaves: &'static str) {
+        let first = self.loop_scopes.last().copied().unwrap_or(0);
+        self.exit_scopes(first, position, leaves);
     }
 
     fn expr_stmt(&mut self, expr: &ast::Expr) -> Result<ir::Stmt> {
@@ -244,6 +265,10 @@ impl Checker<'_> {
         } else {
             return Err(Error::UnusedExpression(expr.position));
         };
+        if call.ty.is_some_and(|ty| self.module.declarations.owes(ty)) {
+            let what = "the result of this call".to_owned();
+            return Err(Error::DropsOwner(expr.position, what.into()));
+        }
         Ok(ir::Stmt::Expr(call))
     }
 
@@ -260,6 +285,7 @@ impl Checker<'_> {
                 });
             }
         };
+        self.exit_scopes(0, position, "is still owned when the proc returns");
         self.graph.jump();
         Ok(returned)
     }

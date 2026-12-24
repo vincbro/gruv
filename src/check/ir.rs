@@ -444,6 +444,13 @@ pub(crate) enum ExprKind {
     /// A value of an enum: which variant, by its index, and the values of its data.
     Variant(EnumId, usize, Box<[Expr]>),
     Call(ProcName, Box<[Expr]>),
+    /// `@x.free()` or `@x.leak()`: the value gives up its duty to be freed, and it is freed by
+    /// the cleanup of its type unless `leak` is set. The expression has no value.
+    Dispose {
+        place: Place,
+        ty: Type,
+        leak: bool,
+    },
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
 }

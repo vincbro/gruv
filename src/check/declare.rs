@@ -1011,6 +1011,13 @@ impl Declarations {
         }
     }
 
+    /// Whether a value of `ty` owns memory, so it has to be freed, moved or leaked: any type
+    /// that is not pure data. A pointer is an owner, and so is a struct or an enum that holds
+    /// one, and a type parameter, which could stand for any of them.
+    pub(crate) fn owes(&self, ty: Type) -> bool {
+        self.pointer_in(ty).is_some()
+    }
+
     /// Fails if `ty` is not pure data, which is what `Copy` and freezing both ask for.
     pub(super) fn require_pure_data(&self, ty: Type, position: Position) -> Result<()> {
         match self.pointer_in(ty) {
