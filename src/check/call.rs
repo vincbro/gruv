@@ -1,0 +1,304 @@
+use super::{
+    Checker, Error, Result,
+    declare::{ParamSig, Signature},
+    ir::{self, CType, Mode, Type},
+    variable::Access,
+};
+use crate::ast::{self, Callee, ExprKind, Position};
+
+/// A method call, `receiver.name(args)`, taken apart.
+#[derive(Clone, Copy)]
+pub(super) struct MethodCall<'e> {
+    pub(super) receiver: &'e ast::Expr,
+    pub(super) name: &'e str,
+    pub(super) args: &'e [ast::Expr],
+    pub(super) position: Position,
+}
+
+impl<'e> MethodCall<'e> {
+    pub(super) fn of(expr: &'e ast::Expr) -> Option<Self> {
+        let ExprKind::Method {
+            receiver,
+            name,
+            args,
+        } = &expr.kind
+        else {
+            return None;
+        };
+        Some(Self {
+            receiver,
+            name,
+            args,
+            position: expr.position,
+        })
+    }
+
+    /// A method call written with `@` in front, and whether it was `@mut`.
+    pub(super) fn consumed(expr: &'e ast::Expr) -> Option<(Self, bool)> {
+        let ExprKind::Move { inner, mutable } = &expr.kind else {
+            return None;
+        };
+        Some((Self::of(inner)?, *mutable))
+    }
+}
+
+/// What a call's argument comes from.
+enum Source<'e> {
+    Written(&'e ast::Expr),
+    /// The value before the `.` of a method call.
+    Receiver {
+        expr: &'e ast::Expr,
+        consuming: bool,
+        method: &'e str,
+    },
+}
+
+impl Checker<'_> {
+    pub(super) fn call(
+        &mut self,
+        callee: &Callee,
+        args: &[ast::Expr],
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let (target, signature) = self.module.resolve(callee, position)?;
+        let sources: Vec<Source<'_>> = args.iter().map(Source::Written).collect();
+        self.finish_call(target, signature, &sources, position)
+    }
+
+    fn finish_call(
+        &mut self,
+        target: ir::ProcName,
+        signature: &Signature,
+        sources: &[Source<'_>],
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let (expected, found) = (signature.params.len(), sources.len());
+        if expected != found {
+            return Err(Error::ArgumentCount {
+                position,
+                name: target.name,
+                expected,
+                found,
+            });
+        }
+        let mut args = Vec::with_capacity(found);
+        let mut moves = Vec::with_capacity(found);
+        for (param, source) in signature.params.iter().zip(sources) {
+            let before = self.moved.clone();
+            args.push(self.argument(param, source)?);
+            moves.push(self.moves_since(&before));
+        }
+        let operands: Vec<&ir::Expr> = args.iter().collect();
+        Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Call(target, args.into_iter().collect()),
+            ty: signature.returns,
+            position,
+        })
+    }
+
+    fn argument(&mut self, param: &ParamSig, source: &Source<'_>) -> Result<ir::Expr> {
+        match (source, param.mode) {
+            (Source::Written(arg), Mode::Own | Mode::OwnMut) => self.owned_argument(arg, param),
+            (Source::Written(arg), Mode::Ref | Mode::RefMut) => self.borrowed_argument(arg, param),
+            (
+                Source::Receiver {
+                    expr,
+                    consuming,
+                    method,
+                },
+                mode,
+            ) => self.receiver_argument(expr, *consuming, method, mode),
+        }
+    }
+
+    fn owned_argument(&mut self, arg: &ast::Expr, param: &ParamSig) -> Result<ir::Expr> {
+        let wants_write = param.mode == Mode::OwnMut;
+        if let ExprKind::Move { mutable, .. } = &arg.kind
+            && *mutable != wants_write
+        {
+            let wanted = if wants_write { "@mut" } else { "@" };
+            return Err(Error::NeedsMove {
+                position: arg.position,
+                wanted,
+            });
+        }
+        self.expr(arg, Some(param.ty))
+    }
+
+    fn borrowed_argument(&mut self, arg: &ast::Expr, param: &ParamSig) -> Result<ir::Expr> {
+        let position = arg.position;
+        let mutable = param.mode == Mode::RefMut;
+        let (wanted, wanted_text) = if mutable {
+            ("writable borrow", "&mut")
+        } else {
+            ("borrow", "&")
+        };
+        let needs_borrow = Error::NeedsBorrow {
+            position,
+            wanted,
+            wanted_text,
+        };
+        let info = match &arg.kind {
+            ExprKind::Borrow {
+                inner,
+                mutable: written,
+            } => {
+                if *written != mutable {
+                    return Err(needs_borrow);
+                }
+                let info = self.place(inner)?;
+                if mutable {
+                    Self::require_writable(&info, position)?;
+                }
+                info
+            }
+            ExprKind::Str(text) if !mutable => {
+                return self.string_argument(text, param, position);
+            }
+            ExprKind::Name(_) | ExprKind::Field(..) => {
+                // a borrow that was passed in can be passed on as it is
+                let info = self.place(arg)?;
+                let same_kind = match info.access {
+                    Access::Ref => !mutable,
+                    Access::RefMut => mutable,
+                    Access::Owned { .. } => false,
+                };
+                if !same_kind || !info.fields.is_empty() {
+                    return Err(needs_borrow);
+                }
+                info
+            }
+            _ => return Err(needs_borrow),
+        };
+        self.expect(info.ty, Some(param.ty), position)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Borrow(info.to_place()),
+            ty: Some(info.ty),
+            position,
+        })
+    }
+
+    fn string_argument(
+        &self,
+        text: &str,
+        param: &ParamSig,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let ty = Type::CType(CType::Char);
+        self.expect(ty, Some(param.ty), position)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Str(text.into()),
+            ty: Some(ty),
+            position,
+        })
+    }
+
+    fn receiver_argument(
+        &mut self,
+        receiver: &ast::Expr,
+        consuming: bool,
+        method: &str,
+        mode: Mode,
+    ) -> Result<ir::Expr> {
+        let position = receiver.position;
+        let info = self.place(receiver)?;
+        match (mode, consuming) {
+            (Mode::Own, true) => self.take(&info, receiver, position),
+            (Mode::Own | Mode::OwnMut, false) => Err(Error::NeedsConsume(position, method.into())),
+            (Mode::OwnMut, true) => Err(Error::ConsumeMut(position, method.into())),
+            (Mode::Ref | Mode::RefMut, true) => Err(Error::NoConsume(position, method.into())),
+            (Mode::Ref | Mode::RefMut, false) => {
+                if mode == Mode::RefMut {
+                    Self::require_writable(&info, position)?;
+                }
+                Ok(ir::Expr {
+                    kind: ir::ExprKind::Borrow(info.to_place()),
+                    ty: Some(info.ty),
+                    position,
+                })
+            }
+        }
+    }
+
+    pub(super) fn consuming_method(
+        &mut self,
+        method: &MethodCall<'_>,
+        mutable: bool,
+    ) -> Result<ir::Expr> {
+        if mutable {
+            return Err(Error::ConsumeMut(method.position, method.name.into()));
+        }
+        self.method(method, true)
+    }
+
+    /// A method call: `value.name(args)`, or `value.copy()`.
+    pub(super) fn method(&mut self, call: &MethodCall<'_>, consuming: bool) -> Result<ir::Expr> {
+        let MethodCall {
+            receiver,
+            name,
+            args,
+            position,
+        } = *call;
+        if name == "copy" {
+            return self.copy(receiver, args, consuming, position);
+        }
+        let info = self.place(receiver)?;
+        let Type::Struct(id) = info.ty else {
+            return Err(Error::UnknownMethod(
+                position,
+                self.name_of(info.ty),
+                name.into(),
+            ));
+        };
+        let declarations = self.module.declarations;
+        let definition = declarations.struct_def(id);
+        let defined_in =
+            (*definition.module != *self.module.name).then(|| definition.module.clone());
+        let callee = Callee {
+            module: defined_in,
+            name: name.into(),
+        };
+        let unknown = || Error::UnknownMethod(position, definition.name.to_string(), name.into());
+        let (target, signature) =
+            self.module
+                .resolve(&callee, position)
+                .map_err(|error| match error {
+                    Error::UnknownProc(..) => unknown(),
+                    other => other,
+                })?;
+        if signature.params.first().map(|param| param.ty) != Some(info.ty) {
+            return Err(unknown());
+        }
+        let mut sources = vec![Source::Receiver {
+            expr: receiver,
+            consuming,
+            method: name,
+        }];
+        sources.extend(args.iter().map(Source::Written));
+        self.finish_call(target, signature, &sources, position)
+    }
+
+    fn copy(
+        &mut self,
+        receiver: &ast::Expr,
+        args: &[ast::Expr],
+        consuming: bool,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        if consuming {
+            return Err(Error::NoConsume(position, "copy".into()));
+        }
+        if !args.is_empty() {
+            return Err(Error::CopyArguments(position));
+        }
+        let info = self.place(receiver)?;
+        if let Type::Struct(id) = info.ty {
+            let definition = self.module.declarations.struct_def(id);
+            if !definition.copy {
+                return Err(Error::NoCopy(position, definition.name.clone()));
+            }
+        }
+        Ok(Self::read(&info, position))
+    }
+}
