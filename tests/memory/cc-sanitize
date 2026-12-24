@@ -1,0 +1,3 @@
+#!/bin/sh
+# A C compiler for `gruv` (the `CC` variable) that builds with AddressSanitizer and UBSan.
+exec cc -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all "$@"

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs NAME.bin, the program next to this script, under macOS `leaks` and then on its own.
+# `leaks` exits with its own verdict rather than the program's code, and writes its report
+# to the program's stdout, so only the second run shows how the program went. Both runs see
+# the same program, since a gruv program has no input.
+report=$(MallocScribble=1 leaks --quiet --atExit -- "$0.bin" "$@" 2>&1)
+status=$?
+# a clean run has to say so: no report at all is a failure too
+case $status:$report in
+    0:*" 0 leaks for 0 total leaked bytes."*) exec "$0.bin" "$@" ;;
+esac
+printf '%s\n' "$report" >&2
+exit 98

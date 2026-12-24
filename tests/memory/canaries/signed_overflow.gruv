@@ -1,0 +1,13 @@
+// sanitize: signed integer overflow
+raw {
+    #include <limits.h>
+}
+
+raw proc overflow() {
+    volatile int big = INT_MAX;
+    big = big + 1;
+}
+
+proc main() {
+    overflow();
+}

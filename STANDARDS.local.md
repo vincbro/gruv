@@ -10,8 +10,11 @@ gruv is at the language-design stage, with a V0 compiler written in Rust. The Ru
 
 - **Gate** (must pass before any change is done): `just check`
 - **Full gate** (property tests run for many cases): `just check-full`
+- **Memory checks** (macOS only, not part of the gate): `just check-memory`
 
 An end-to-end test is a `.gruv` file in `tests/programs/` whose first line says what should happen. See `tests/programs.rs`.
+
+`just check-memory` runs the same tests twice with another `CC`: the programs built with ASan and UBSan, then checked for leaks with macOS `leaks`. The wrappers are in `tests/memory/`, and so are the canaries, programs that are wrong on purpose and that a pass has to catch. Two leaks go unreported: memory that a live variable still points at when the program panics, and anything in a program whose raw C calls `_exit`, which skips the check.
 
 ## Overrides
 

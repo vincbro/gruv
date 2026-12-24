@@ -131,6 +131,34 @@ c file:
     echo "wrote:"
     printf '  %s\n' "$folder"/*.[ch]
 
+# Build every program in tests/programs/ and every book example with ASan and UBSan and run
+# it, then build it again and check it for leaks with macOS `leaks`. The canaries are programs
+# that are wrong on purpose: the recipe fails if a pass stops finding them.
+check-memory:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "$(uname)" = Darwin ] || { echo "check-memory uses the leaks tool of macOS" >&2; exit 1; }
+    memory="$PWD/tests/memory"
+    # MallocNanoZone=0 keeps ASan from warning about macOS's allocator on stderr, which the
+    # tests require to be empty. A finding exits instead of aborting.
+    export MallocNanoZone=0
+    export ASAN_OPTIONS=abort_on_error=0:detect_stack_use_after_return=1
+    export UBSAN_OPTIONS=abort_on_error=0:print_stacktrace=1
+    # the first line of a canary is `// <pass>: <what that pass has to say about it>`
+    for canary in "$memory"/canaries/*.gruv; do
+        read -r _ pass expected < "$canary"
+        if output=$(CC="$memory/cc-${pass%:}" cargo run --quiet --locked -- run "$canary" 2>&1) \
+            || ! grep -qF -- "$expected" <<< "$output"; then
+            printf '%s\nthe %s pass missed %s\n' "$output" "${pass%:}" "$canary" >&2
+            exit 1
+        fi
+        echo "canary $(basename "$canary"): the ${pass%:} pass reports '$expected'"
+    done
+    for pass in sanitize leaks; do
+        echo "== tests/programs and book.md: $pass"
+        CC="$memory/cc-$pass" cargo test --locked --test programs
+    done
+
 # Check the tree-sitter grammar: its tests, and that every Gruv program in the repo parses.
 # Needs the tree-sitter CLI.
 grammar:
