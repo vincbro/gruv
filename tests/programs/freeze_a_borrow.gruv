@@ -1,0 +1,11 @@
+// error: `c` is not an owned variable, so it cannot be frozen
+struct Config {
+    x: @i32,
+}
+
+func f(c: &Config) i32 {
+    let frozen = #c;
+    return 0;
+}
+
+proc main() { }

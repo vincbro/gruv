@@ -3,7 +3,7 @@ struct Point {
     x: @i32,
 }
 
-raw proc eat(p: @Point) { }
+raw eat(p: @Point) { }
 
 proc main() {
     let p = Point { x: 1 };

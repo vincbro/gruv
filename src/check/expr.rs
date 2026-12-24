@@ -1,8 +1,9 @@
 use super::{
     Checker, Error, Result,
     call::MethodCall,
-    ir::{self, Type},
+    ir::{self, Plain, Type},
     place,
+    variable::Access,
 };
 use crate::ast::{self, BinaryOp, ExprKind, Position, UnaryOp};
 
@@ -82,6 +83,11 @@ impl Checker<'_> {
             }
             ExprKind::Name(_) | ExprKind::Field(..) => {
                 let info = self.place(expr)?;
+                if matches!(info.ty, Type::Frozen(_)) {
+                    // a frozen value is passed by its name, as often as you like
+                    self.expect(info.ty, expected, position)?;
+                    return Ok(Self::read(&info, position));
+                }
                 Err(Error::NeedsMode {
                     position,
                     text: place::text(expr),
@@ -118,6 +124,7 @@ impl Checker<'_> {
                 self.expect(info.ty, expected, position)?;
                 Ok(moved)
             }
+            ExprKind::Freeze(inner) => self.freeze(inner, expected, position),
             ExprKind::Str(_) => Err(Error::StringNeedsBorrow(position)),
             ExprKind::Unary(op, operand) => self.unary(*op, operand, expected, position),
             ExprKind::Binary(op, left, right) => self.binary(*op, left, right, expected, position),
@@ -138,8 +145,56 @@ impl Checker<'_> {
                 ty: self.name_of(info.ty),
             });
         }
-        self.expect(info.ty, expected, expr.position)?;
-        Ok(Self::read(&info, expr.position))
+        // a number read out of a frozen value is a plain number, which is a copy of it
+        let ty = match info.ty {
+            Type::Frozen(Plain::Struct(_)) => info.ty,
+            other => other.thaw(),
+        };
+        self.expect(ty, expected, expr.position)?;
+        let mut read = Self::read(&info, expr.position);
+        read.ty = Some(ty);
+        Ok(read)
+    }
+
+    /// `#inner`: gives up an owned variable, or takes a fresh value, of pure data.
+    fn freeze(
+        &mut self,
+        inner: &ast::Expr,
+        expected: Option<Type>,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let declarations = self.module.declarations;
+        let mut frozen = if let ExprKind::Name(_) | ExprKind::Field(..) = inner.kind {
+            let info = self.place(inner)?;
+            if !matches!(info.access, Access::Owned { .. }) || !info.fields.is_empty() {
+                let text = format!("`{}`", place::text(inner));
+                return Err(Error::FreezeNeedsOwner(position, text));
+            }
+            let ty = declarations.frozen(info.ty, position)?;
+            self.graph.move_of(&info.local, position);
+            self.check_invariants();
+            let mut read = Self::read(&info, position);
+            read.ty = Some(ty);
+            read
+        } else {
+            let value = self.expr(inner, expected.map(Type::thaw))?;
+            let ty = value
+                .ty
+                .expect("`expr` only returns expressions that have a value");
+            if matches!(ty, Type::Frozen(_)) {
+                return Err(Error::FreezeNeedsOwner(
+                    position,
+                    "a frozen value".to_owned(),
+                ));
+            }
+            let mut frozen = value;
+            frozen.ty = Some(declarations.frozen(ty, position)?);
+            frozen
+        };
+        frozen.position = position;
+        let ty = frozen.ty.expect("a frozen value has a type");
+        self.expect(ty, expected, position)?;
+        Ok(frozen)
     }
 
     /// The value of a call, which has to exist and be of the type `expected`.

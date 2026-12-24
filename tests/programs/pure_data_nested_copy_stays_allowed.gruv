@@ -1,0 +1,17 @@
+// exit: 9
+struct Inner {
+    x: @i32,
+}
+Inner has Copy;
+
+struct Outer {
+    inner: @Inner,
+    y: @i32,
+}
+Outer has Copy;
+
+proc main() i32 {
+    let a = Outer { inner: Inner { x: 4 }, y: 5 };
+    let b = a.copy();
+    return b.inner.x + b.y;
+}

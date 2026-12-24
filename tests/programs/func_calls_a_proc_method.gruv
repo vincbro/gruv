@@ -1,0 +1,15 @@
+// error: a `func` cannot call the proc `touch`
+struct Point {
+    x: @mut i32,
+}
+
+proc touch(p: &mut Point) {
+    p.x += 1;
+}
+
+func look(p: @mut Point) i32 {
+    p.touch();
+    return p.x.copy();
+}
+
+proc main() { }

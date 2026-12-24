@@ -3,7 +3,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw proc free_twice() {
+raw free_twice() {
     // volatile, so the C compiler can't see that both are the same pointer
     void *volatile p = malloc(16);
     free(p);

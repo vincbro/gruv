@@ -1,0 +1,5 @@
+// error: `n` is read-only here
+proc main() {
+    let mut n = #1;
+    n += 1;
+}

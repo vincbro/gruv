@@ -3,8 +3,8 @@ raw {
     #include <stdlib.h>
     #include <stdbool.h>
 }
-raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
-raw proc release(p: *c::void) { free(p); }
+raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw release(p: *c::void) { free(p); }
 
 proc main() i32 {
     let p: *c::void = 0;

@@ -4,7 +4,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw proc make() *c::void {
+raw make() *c::void {
     return malloc(32);
 }
 

@@ -1,0 +1,13 @@
+// error: `config` is frozen, pass it by its name
+struct Config {
+    x: @i32,
+}
+
+func get(c: &Config) i32 {
+    return c.x.copy();
+}
+
+proc main() i32 {
+    let config = #Config { x: 1 };
+    return get(&config);
+}

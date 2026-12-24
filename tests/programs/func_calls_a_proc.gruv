@@ -1,0 +1,13 @@
+// error: 9:5: a `func` cannot call the proc `touch`
+proc touch() { }
+
+func pure() i32 {
+    return 1;
+}
+
+func impure() i32 {
+    touch();
+    return pure();
+}
+
+proc main() { }

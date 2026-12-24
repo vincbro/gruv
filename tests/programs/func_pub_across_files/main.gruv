@@ -1,0 +1,6 @@
+// exit: 6
+import math;
+
+proc main() i32 {
+    return math::double(3);
+}

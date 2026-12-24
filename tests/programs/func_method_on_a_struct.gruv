@@ -1,0 +1,17 @@
+// exit: 7
+struct Point {
+    x: @i32,
+}
+
+func get(p: &Point) i32 {
+    return p.x.copy();
+}
+
+func twice(p: &Point) i32 {
+    return p.get() + p.get();
+}
+
+proc main() i32 {
+    let p = Point { x: 3 };
+    return twice(&p) + p.get() - 2;
+}

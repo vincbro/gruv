@@ -104,7 +104,15 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["learn", "search", "check", "explain", "c", "signature"]
+            [
+                "learn",
+                "search",
+                "check",
+                "explain",
+                "c",
+                "signature",
+                "inspect"
+            ]
         );
 
         assert!(text(&answers[3]).contains("## Topics"));
@@ -183,7 +191,7 @@ proc bump(c: &mut Counter, by: u32) {
     c.n = c.n + by;
 }
 
-raw proc show(n: i32) {
+raw show(n: i32) {
     printf(\"%d\\n\", n);
 }
 
@@ -237,6 +245,36 @@ proc main() i32 {
         assert_eq!(parsed(5)["errors"][0]["code"], "E0312");
     }
 
+    const FROZEN: &str = "struct P { x: @i32, y: @i32, }
+P has Copy;
+
+func total(p: #P) i32 {
+    return p.x + p.y;
+}
+
+proc main() i32 {
+    let a = #P { x: 3, y: 4 };
+    return total(a);
+}
+";
+
+    #[test]
+    fn a_frozen_value_is_reported_as_frozen() {
+        let answers = session(&[
+            call(1, "signature", &json!({"source": FROZEN, "name": "total"})),
+            call(2, "inspect", &json!({"source": FROZEN, "line": 10})),
+        ]);
+        let signature: Value = serde_json::from_str(text(&answers[0])).unwrap();
+        let param = &signature["procs"][0]["params"][0];
+        assert_eq!(param["how"], "frozen");
+        assert_eq!(param["mark"], "#");
+        let inspect: Value = serde_json::from_str(text(&answers[1])).unwrap();
+        let frozen = &inspect["variables"][0];
+        assert_eq!(frozen["name"], "a");
+        assert_eq!(frozen["how"], "frozen");
+        assert_eq!(frozen["writable"], false);
+    }
+
     #[test]
     fn c_and_signature_work_on_a_path() {
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fib.gruv");
@@ -288,6 +326,77 @@ proc main() i32 {
         let (ok, stdout, _) = run(&["c", "--json", path]);
         let report: Value = serde_json::from_str(&stdout).unwrap();
         assert!(!ok && report["errors"][0]["code"] == "E0312");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    const MOVES: &str = "struct P { x: @i32 }
+
+proc eat(p: @P) {
+}
+
+proc main() {
+    let a = P { x: 1 };
+    if true {
+        eat(@a);
+    }
+    let n = 1;
+}
+";
+
+    #[test]
+    fn a_client_can_inspect_a_line_and_a_name() {
+        let answers = session(&[
+            call(1, "inspect", &json!({"source": MOVES, "line": 11})),
+            call(2, "inspect", &json!({"source": MOVES, "name": "eat"})),
+            call(
+                3,
+                "inspect",
+                &json!({"source": "proc main() { let x: i32 = true; }", "line": 1}),
+            ),
+        ]);
+        let parsed =
+            |index: usize| -> Value { serde_json::from_str(text(&answers[index])).unwrap() };
+        let line = parsed(0);
+        assert_eq!(line["variables"][0]["moved"]["state"], "some_path");
+        assert_eq!(line["variables"][0]["moved"]["at"]["line"], 9);
+        assert_eq!(line["variables"][0]["owner"], "moved on some path");
+        assert_eq!(parsed(1)["procs"][0]["called_by"], json!(["main::main"]));
+        assert_eq!(parsed(2)["errors"][0]["code"], "E0312");
+    }
+
+    #[test]
+    fn inspect_is_a_command() {
+        let folder = env::temp_dir().join(format!("gruv-mcp-inspect-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("main.gruv");
+        fs::write(&file, MOVES).unwrap();
+        let path = file.to_str().unwrap();
+
+        let (ok, stdout, stderr) = run(&["inspect", path, "11"]);
+        assert!(ok, "{stderr}");
+        let line: Value = serde_json::from_str(&stdout).unwrap();
+        assert_eq!(line["variables"][0]["moved"]["state"], "some_path");
+        let (ok, stdout, _) = run(&["inspect", path, "11:5"]);
+        assert!(ok && stdout.contains("\"statement\""), "{stdout}");
+        let (ok, stdout, _) = run(&["inspect", path, "--name", "main"]);
+        let named: Value = serde_json::from_str(&stdout).unwrap();
+        assert!(
+            ok && named["procs"][0]["calls"] == json!(["main::eat"]),
+            "{stdout}"
+        );
+        let (ok, _, stderr) = run(&["inspect", path, "--name", "nope"]);
+        assert!(!ok && stderr.contains("error[E0009]"), "{stderr}");
+        let (ok, _, stderr) = run(&["inspect", path]);
+        assert!(!ok && stderr.contains("<POSITION>"), "{stderr}");
+        let (ok, _, stderr) = run(&["inspect", path, "0"]);
+        assert!(!ok && stderr.contains("not a line"), "{stderr}");
+
+        fs::write(&file, "proc main() {\n    let x: i32 = true;\n}\n").unwrap();
+        let (ok, stdout, stderr) = run(&["inspect", path, "2"]);
+        assert!(
+            !ok && stdout.is_empty() && stderr.contains("error[E0312]"),
+            "{stderr}"
+        );
         fs::remove_dir_all(&folder).unwrap();
     }
 

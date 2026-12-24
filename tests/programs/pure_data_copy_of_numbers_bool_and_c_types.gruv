@@ -1,0 +1,23 @@
+// exit: 7
+struct Sample {
+    level: @i32,
+    ratio: @f64,
+    on: @bool,
+    code: @c::int32_t,
+    tag: @c::char,
+}
+Sample has Copy;
+
+raw make_code() c::int32_t {
+    return 4;
+}
+
+raw make_tag() c::char {
+    return 'x';
+}
+
+proc main() i32 {
+    let a = Sample { level: 7, ratio: 0.5, on: true, code: make_code(), tag: make_tag() };
+    let b = a.copy();
+    return b.level.copy();
+}

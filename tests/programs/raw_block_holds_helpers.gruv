@@ -4,7 +4,7 @@ raw {
     static int triple(int n) { return n * FACTOR / 4 * 3; }
 }
 
-raw proc run(n: i32) i32 {
+raw run(n: i32) i32 {
     return triple(n);
 }
 

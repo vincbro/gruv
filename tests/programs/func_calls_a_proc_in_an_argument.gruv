@@ -1,0 +1,14 @@
+// error: a `func` cannot call the proc `next`
+proc next() i32 {
+    return 1;
+}
+
+func f(n: @i32) i32 {
+    return n + 1;
+}
+
+func g() i32 {
+    return f(next());
+}
+
+proc main() { }

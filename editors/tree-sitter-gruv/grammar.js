@@ -1,5 +1,5 @@
 /**
- * Gruv, as far as the compiler reads it, plus `func` and `raw` without `proc`, which are decided.
+ * Gruv, as far as the compiler reads it. A named `raw` has no `proc` in front of it.
  * It grows with the language. It is more lenient than the compiler: it only has to color.
  */
 
@@ -74,7 +74,7 @@ export default grammar({
       seq(optional("pub"), choice("proc", "func"), $._signature, field("body", $.block)),
 
     raw_function_definition: ($) =>
-      seq(optional("pub"), "raw", optional("proc"), $._signature, $._c_body),
+      seq(optional("pub"), "raw", $._signature, $._c_body),
 
     _signature: ($) =>
       seq(field("name", $.identifier), $.parameters, optional(field("return_type", $.type))),
@@ -85,7 +85,7 @@ export default grammar({
 
     type: ($) =>
       seq(
-        optional(seq(choice("@", "&"), optional("mut"))),
+        optional(choice(seq(choice("@", "&"), optional("mut")), "#")),
         optional("*"),
         optional(seq(field("module", $.identifier), "::")),
         field("name", $._type_identifier),
@@ -214,7 +214,7 @@ export default grammar({
       prec(
         PRECEDENCE.unary,
         seq(
-          choice("-", "!", seq(choice("@", "&"), optional("mut"))),
+          choice("-", "!", "#", seq(choice("@", "&"), optional("mut"))),
           field("operand", $._expression),
         ),
       ),

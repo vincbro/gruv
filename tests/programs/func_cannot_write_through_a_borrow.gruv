@@ -1,0 +1,10 @@
+// error: `p` is read-only here
+struct Point {
+    x: @mut i32,
+}
+
+func f(p: &Point) {
+    p.x = 1;
+}
+
+proc main() { }

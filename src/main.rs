@@ -90,6 +90,18 @@ enum Command {
         /// One proc or struct, as `name` or `module::name`. Leave it out for all of the file.
         name: Option<String>,
     },
+    /// Print what the compiler knows at a line of a file, or about a variable, proc or struct,
+    /// as JSON: what the `inspect` tool of `gruv mcp` returns.
+    Inspect {
+        /// The .gruv file the program starts in.
+        file: PathBuf,
+        /// A line of the file, and a column on it if you want: `12` or `12:5`.
+        #[arg(value_parser = parse_position, required_unless_present = "name", conflicts_with = "name")]
+        position: Option<(u32, Option<u32>)>,
+        /// A variable, proc or struct, as `name` or `module::name`, instead of a line.
+        #[arg(long)]
+        name: Option<String>,
+    },
     /// Compile a program into build/NAME/, with the generated C next to the executable.
     Build {
         /// The .gruv file the program starts in.
@@ -123,6 +135,18 @@ fn main() -> anyhow::Result<ExitCode> {
             show_c(&file, &selection, json)
         }
         Command::Signature { file, name } => signature(&file, name.as_deref()),
+        Command::Inspect {
+            file,
+            position,
+            name,
+        } => {
+            let target = match (&name, position) {
+                (Some(name), _) => query::Target::Name(name),
+                (None, Some((line, column))) => query::Target::Line { line, column },
+                (None, None) => unreachable!("clap requires a position or a name"),
+            };
+            inspect(&file, target)
+        }
         Command::Build { file, emit_c: true } => emit_c(&file),
         Command::Build {
             file,
@@ -131,8 +155,21 @@ fn main() -> anyhow::Result<ExitCode> {
     }
 }
 
+/// Prints the errors of a program that did not check once each, as `gruv check` does, and
+/// fails. Any other failure is returned for `main` to print.
+fn report_errors<T>(result: driver::Result<T>) -> anyhow::Result<Result<T, ExitCode>> {
+    match result {
+        Ok(done) => Ok(Ok(done)),
+        Err(driver::Error::Diagnostics(errors)) => finish(None, &errors, false).map(Err),
+        Err(other) => Err(other.into()),
+    }
+}
+
 fn run(file: &Path) -> anyhow::Result<ExitCode> {
-    let status = driver::run(file)?;
+    let status = match report_errors(driver::run(file))? {
+        Ok(status) => status,
+        Err(failed) => return Ok(failed),
+    };
     let code = status
         .code()
         .context("the program was stopped by a signal")?;
@@ -145,11 +182,11 @@ fn check(file: &Path, json: bool) -> anyhow::Result<ExitCode> {
         println!("{}", mcp::diagnostics_json(&diagnostics));
         return Ok(exit_code(diagnostics.is_empty()));
     }
-    let mut stderr = io::stderr().lock();
-    for diagnostic in &diagnostics {
-        writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
+    if diagnostics.is_empty() {
+        println!("ok: no errors in {}", file.display());
+        return Ok(ExitCode::SUCCESS);
     }
-    Ok(exit_code(diagnostics.is_empty()))
+    finish(None, &diagnostics, false)
 }
 
 const fn exit_code(success: bool) -> ExitCode {
@@ -173,6 +210,28 @@ fn show_c(file: &Path, selection: &query::Selection<'_>, json: bool) -> anyhow::
 fn signature(file: &Path, name: Option<&str>) -> anyhow::Result<ExitCode> {
     match driver::signatures(file, name)? {
         Ok(found) => finish(Some(mcp::signature_json(&Ok(found)) + "\n"), &[], true),
+        Err(errors) => finish(None, &errors, false),
+    }
+}
+
+/// `LINE` or `LINE:COLUMN`, both from 1.
+fn parse_position(text: &str) -> Result<(u32, Option<u32>), String> {
+    let number = |digits: &str| {
+        digits
+            .parse::<u32>()
+            .ok()
+            .filter(|number| *number > 0)
+            .ok_or_else(|| format!("`{digits}` is not a line or column number from 1"))
+    };
+    match text.split_once(':') {
+        Some((line, column)) => Ok((number(line)?, Some(number(column)?))),
+        None => Ok((number(text)?, None)),
+    }
+}
+
+fn inspect(file: &Path, target: query::Target<'_>) -> anyhow::Result<ExitCode> {
+    match driver::inspect(file, target)? {
+        Ok(found) => finish(Some(mcp::inspect_json(&Ok(found)) + "\n"), &[], true),
         Err(errors) => finish(None, &errors, false),
     }
 }
@@ -222,13 +281,19 @@ fn serve_editor() -> anyhow::Result<ExitCode> {
 
 fn build(file: &Path) -> anyhow::Result<ExitCode> {
     let name = file.file_stem().context("the path has no file name")?;
-    driver::build(file, &Path::new("build").join(name))?;
-    Ok(ExitCode::SUCCESS)
+    match report_errors(driver::build(file, &Path::new("build").join(name)))? {
+        Ok(_) => Ok(ExitCode::SUCCESS),
+        Err(failed) => Ok(failed),
+    }
 }
 
 fn emit_c(file: &Path) -> anyhow::Result<ExitCode> {
     let mut code = String::new();
-    for generated in driver::to_c(file)? {
+    let files = match report_errors(driver::to_c(file))? {
+        Ok(files) => files,
+        Err(failed) => return Ok(failed),
+    };
+    for generated in files {
         code.extend(["// ==== ", &generated.name, "\n", &generated.contents, "\n"]);
     }
     io::stdout()

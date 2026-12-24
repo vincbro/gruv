@@ -1,0 +1,13 @@
+// error: has no method `get`
+struct Config {
+    x: @i32,
+}
+
+func get(c: &Config) i32 {
+    return c.x.copy();
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let n = config.get();
+}

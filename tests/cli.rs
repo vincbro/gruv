@@ -135,6 +135,72 @@ mod tests {
     }
 
     #[test]
+    fn run_and_build_print_each_error_once_with_its_code() {
+        let file = two_broken_procs("once");
+        for command in ["run", "build"] {
+            let output = gruv().arg(command).arg(&file).output().unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(1), "{command}: {stderr}");
+            let lines: Vec<_> = stderr.lines().collect();
+            assert_eq!(lines.len(), 2, "{command}: one line per error: {stderr}");
+            assert!(
+                lines[0].starts_with("error[E0307]: ") && lines[0].contains("main.gruv:1:24: "),
+                "{stderr}"
+            );
+            assert!(
+                lines[1].starts_with("error[E0312]: ") && lines[1].contains("main.gruv:2:30: "),
+                "{stderr}"
+            );
+            assert!(!stderr.contains("Error:"), "{command}: {stderr}");
+        }
+        let output = gruv()
+            .args(["build", "--emit-c"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stderr).lines().count(), 2);
+        assert_eq!(output.stdout, b"");
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn check_says_ok_when_there_are_no_errors() {
+        let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fib.gruv");
+        let output = gruv().arg("check").arg(&example).output().unwrap();
+        assert_eq!(output.status.code(), Some(0));
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(stdout, format!("ok: no errors in {}\n", example.display()));
+        assert_eq!(output.stderr, b"");
+    }
+
+    #[test]
+    fn a_module_used_with_a_dot_is_told_to_use_two_colons() {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("dot-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join("shapes.gruv"),
+            "pub proc one() i32 { return 1; }\n",
+        )
+        .unwrap();
+        let main = folder.join("main.gruv");
+        fs::write(
+            &main,
+            "import shapes;\nproc main() i32 { return shapes.one(); }\n",
+        )
+        .unwrap();
+        let output = gruv().arg("run").arg(&main).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(
+            stderr.contains("main.gruv:2:26: unknown variable `shapes`"),
+            "{stderr}"
+        );
+        assert_eq!(stderr.lines().count(), 1, "{stderr}");
+        assert!(stderr.contains("`shapes::item`"), "{stderr}");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn check_prints_the_code_of_every_error() {
         let file = two_broken_procs("check-codes");
         let output = gruv().arg("check").arg(&file).output().unwrap();
@@ -182,6 +248,25 @@ mod tests {
         assert!(
             c.contains("g_order_call_arguments__sum3(gruv_t"),
             "the call takes the stored values, not calls:\n{c}"
+        );
+    }
+
+    #[test]
+    fn a_frozen_value_is_the_plain_value_in_c() {
+        let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
+        let output = gruv()
+            .args(["build", "--emit-c"])
+            .arg(program.join("freeze_is_one_value_in_c.gruv"))
+            .output()
+            .unwrap();
+        let c = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            c.contains("__show(gs_freeze_is_one_value_in_c__Config c)"),
+            "`#Config` is passed by value, as `Config` is:\n{c}"
+        );
+        assert!(
+            c.contains("__show(v0_config)"),
+            "and the call passes the variable as it is:\n{c}"
         );
     }
 

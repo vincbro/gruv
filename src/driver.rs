@@ -81,6 +81,16 @@ pub(crate) fn signatures(
     Ok(query::signatures(program.entry(), &program.imports(), name))
 }
 
+/// What the compiler knows at `target` in the Gruv file at `path`, or the errors of the
+/// program. The files that it imports are the `.gruv` files in its folder.
+pub(crate) fn inspect(
+    path: &Path,
+    target: query::Target<'_>,
+) -> Result<result::Result<query::Inspection, Vec<query::Diagnostic>>> {
+    let program = read_program(path)?;
+    Ok(query::inspect(program.entry(), &program.imports(), target))
+}
+
 fn read_program(path: &Path) -> Result<Program> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let folder = match path.parent() {

@@ -28,6 +28,6 @@ proc main() i32 {
 }
 
 
-raw proc print(str: &c::char) {
+raw print(str: &c::char) {
     printf(str);
 }

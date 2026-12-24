@@ -1,0 +1,18 @@
+// exit: 6
+struct Inner {
+    x: @i32,
+}
+
+struct Outer {
+    inner: @Inner,
+    y: @i32,
+}
+
+func read(i: #Inner) i32 {
+    return i.x.copy();
+}
+
+proc main() i32 {
+    let outer = #Outer { inner: Inner { x: 2 }, y: 4 };
+    return read(outer.inner) + outer.y;
+}

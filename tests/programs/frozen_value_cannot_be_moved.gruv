@@ -1,0 +1,11 @@
+// error: `config` is frozen, pass it by its name
+struct Config {
+    x: @i32,
+}
+
+proc eat(c: @Config) { }
+
+proc main() {
+    let config = #Config { x: 1 };
+    eat(@config);
+}

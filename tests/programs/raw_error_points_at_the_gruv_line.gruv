@@ -1,5 +1,5 @@
 // error: raw_error_points_at_the_gruv_line.gruv:7:
-raw proc broken() i32 {
+raw broken() i32 {
     int fine = 1;
     return fine;
 

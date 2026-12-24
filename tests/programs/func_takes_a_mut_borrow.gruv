@@ -1,0 +1,10 @@
+// error: 6:14: a `func` cannot take a `&mut`
+struct Point {
+    x: @mut i32,
+}
+
+func bump(p: &mut Point) {
+    p.x += 1;
+}
+
+proc main() { }

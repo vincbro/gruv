@@ -8,9 +8,9 @@ pub(crate) use error::{Error, Result};
 
 use crate::{
     ast::{
-        Ability, BinaryOp, Callee, Expr, ExprKind, Field, FieldInit, Import, Modifier, Module,
-        Param, Position, Proc, ProcBody, RawText, Stmt, StmtKind, Struct, StructLiteral, TypeName,
-        UnaryOp, Visibility,
+        Ability, BinaryOp, Callee, Expr, ExprKind, Field, FieldInit, Import, Kind, Modifier,
+        Module, Param, Position, Proc, ProcBody, RawText, Stmt, StmtKind, Struct, StructLiteral,
+        TypeName, UnaryOp, Visibility,
     },
     lexer::{Token, TokenKind},
 };
@@ -158,6 +158,8 @@ impl Parser<'_> {
             Modifier::Borrow {
                 mutable: self.eat(&TokenKind::Mut),
             }
+        } else if self.eat(&TokenKind::Symbol("#")) {
+            Modifier::Frozen
         } else {
             Modifier::Bare
         };
@@ -204,21 +206,30 @@ impl Parser<'_> {
             return self.ability(position).map(Item::Ability);
         }
         match self.peek() {
-            TokenKind::Proc => self
-                .proc(visibility, position, false)
-                .map(|proc| Item::Proc(Box::new(proc))),
+            TokenKind::Proc | TokenKind::Func => {
+                let kind = if *self.peek() == TokenKind::Proc {
+                    Kind::Proc
+                } else {
+                    Kind::Func
+                };
+                self.advance();
+                self.function(visibility, position, kind)
+                    .map(|proc| Item::Proc(Box::new(proc)))
+            }
             TokenKind::Raw if self.next_is_symbol("{") => {
                 if visibility == Visibility::Public {
-                    return Err(self.expected("`proc` after `pub`"));
+                    return Err(self.expected("a name after `pub raw`"));
                 }
                 self.raw_text().map(Item::Raw)
             }
             TokenKind::Raw => {
                 self.advance();
-                if *self.peek() != TokenKind::Proc {
-                    return Err(self.expected("`proc` or `{` after `raw`"));
+                match self.peek() {
+                    TokenKind::Name(_) => {}
+                    TokenKind::Proc => return Err(Error::RawProc(self.position())),
+                    _ => return Err(self.expected("a name or `{` after `raw`")),
                 }
-                self.proc(visibility, position, true)
+                self.function(visibility, position, Kind::Raw)
                     .map(|proc| Item::Proc(Box::new(proc)))
             }
             TokenKind::Struct => self
@@ -232,7 +243,7 @@ impl Parser<'_> {
                 self.struct_item(visibility, true, position)
                     .map(Item::Struct)
             }
-            _ => Err(self.expected("`proc`, `struct` or `pub`")),
+            _ => Err(self.expected("`proc`, `func`, `struct` or `pub`")),
         }
     }
 
@@ -303,20 +314,21 @@ impl Parser<'_> {
         Ok(RawText { text, position })
     }
 
-    fn proc(&mut self, visibility: Visibility, position: Position, raw: bool) -> Result<Proc> {
-        self.advance();
-        let name = self.name("a name for the proc")?;
+    /// A function after its keyword: `name(params) Type { body }`.
+    fn function(&mut self, visibility: Visibility, position: Position, kind: Kind) -> Result<Proc> {
+        let name = self.name("a name for the function")?;
         let params = self.list(Self::param)?;
         let returns = match self.peek() {
             TokenKind::Symbol("{") => None,
             _ => Some(self.type_name()?),
         };
-        let body = if raw {
+        let body = if kind == Kind::Raw {
             ProcBody::Raw(self.c_text()?)
         } else {
             ProcBody::Gruv(self.block()?)
         };
         Ok(Proc {
+            kind,
             visibility,
             name,
             params,
@@ -579,6 +591,14 @@ impl Parser<'_> {
                 };
                 return Ok(Expr { kind, position });
             }
+            TokenKind::Symbol("#") => {
+                self.advance();
+                let inner = Box::new(self.nested(Self::unary)?);
+                return Ok(Expr {
+                    kind: ExprKind::Freeze(inner),
+                    position,
+                });
+            }
             _ => return self.postfix(),
         };
         self.advance();
@@ -753,6 +773,13 @@ mod tests {
             panic!("the proc is written in Gruv");
         };
         &body[0]
+    }
+
+    #[test]
+    fn func_proc_and_raw_function_are_told_apart() {
+        let module = parse(&tokens("func f() { } proc g() { } raw h() { }")).unwrap();
+        let kinds: Vec<_> = module.procs.iter().map(|proc| proc.kind).collect();
+        assert_eq!(kinds, [Kind::Func, Kind::Proc, Kind::Raw]);
     }
 
     #[test]

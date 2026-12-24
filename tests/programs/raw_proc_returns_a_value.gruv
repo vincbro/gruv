@@ -1,5 +1,5 @@
 // exit: 42
-raw proc twice(n: i32) i32 {
+raw twice(n: i32) i32 {
     return n * 2;
 }
 

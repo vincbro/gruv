@@ -71,7 +71,7 @@ A struct is made with a literal that names every field once, in any order, as in
 - A `pub` function cannot show a private type in its signature, and neither can a `pub open struct` in its fields.
 - `Stats has Copy;` is an item of its own, in the file that defines the struct. Every field must be a number or a struct that has `Copy`.
 
-**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers and `bool` are pure data, and so is an enum whose variants hold only pure data and a struct whose fields are all pure data. This is worked out from the fields, with nothing to opt into. A pointer (`*T`) or a borrow in a field makes a struct not pure data. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen (see *Frozen data*). *Pure data* is about memory and is not the same thing as a `func`, which is about side effects.
+**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers and `bool` are pure data, and so is an enum whose variants hold only pure data and a struct whose fields are all pure data. This is worked out from the fields, with nothing to opt into. A pointer (`*T`) or a borrow in a field makes a struct not pure data. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen (see *Frozen data*). *Pure data* is about memory and is not the same thing as a `func`, which is about side effects. A `c::` type holds no pointer and no cleanup, so it counts as pure data too, which is a default taken for now (see *Open questions*). `has Copy` on a struct that is not pure data is an error.
 
 ## Ownership, borrowing and mutability
 
@@ -205,7 +205,7 @@ Custom allocators are a lower implementation priority.
 
 ## Functions, abilities and generics
 
-Functions are written as `func name(param: Type) Return` or `proc name(param: Type) Return`. **A `func` has no side effects and a `proc` may have any.** The V0 compiler only has `proc`, and `func` is decided in direction and not built.
+Functions are written as `func name(param: Type) Return` or `proc name(param: Type) Return`. **A `func` has no side effects and a `proc` may have any.** The V0 compiler checks the call rule and the `&mut` rule; nothing allocates yet, so that rule has nothing to check.
 
 ```c
 func power(user: &User) @u32
@@ -229,6 +229,7 @@ A **`proc`** may call anything, including IO and allocation. It is the only kind
 - A `func` can be used where a `proc` is expected, but not the other way. Changing a `pub func` into a `proc` breaks its callers, and the reverse does not.
 - The keyword is always written and never inferred. A reader and a reviewer can see that a function has no side effects, and the compiler checks it.
 - A panic is not an effect.
+- `main` is a `proc`, since a program that starts in a func could do nothing a caller could see. A `func main` is an error. This is a default taken for now, and not decided.
 - A tag, in the proposed trust checks, can call funcs and only funcs. That is why `.len()` and `.cap()` can appear in one.
 
 ### Tags (proposed)
@@ -534,7 +535,7 @@ start_worker(config);         // a frozen value is passed by its name, as often 
 - **The tags on a frozen value never drop**, since nothing can change it.
 - **The compiler may copy it or share it.** Giving each thread its own copy and passing one shared copy cannot be told apart, so it can choose. Reads need no lock and no atomic.
 - A frozen value of a type that owns heap memory is not allowed for now. The direction for sharing that is `Shared<T>`, and it is open.
-- Not built.
+- **The V0 compiler builds it** for numbers, `bool`, `c::` types and structs of them, as `#a` and the type `#T` in parameters, fields, returns and `let`. It is the plain value in C. A field written `#T` is never `mut`, and a number read out of a frozen value is a plain number. Freezing a struct with a pointer is `E0370`, a borrow or a field is `E0371`, and moving or borrowing a frozen value is `E0372`. Enums and generic types wait for their own steps.
 
 ## C interop
 
@@ -566,7 +567,7 @@ pub raw twice(n: i32) i32 {
 
 A named `raw` has a Gruv signature and a C body, and no `func` or `proc`. Callers use it like any function, so the ordinary rules apply at the call: `@` moves, `&` and `&mut` borrow, and the arguments and result have the types the signature says. A `raw` with no name is the verbatim block above: it takes no parameters and cannot be called.
 
-**The V0 compiler still reads `raw proc`.** Dropping the `proc` is decided and not built.
+**A `proc` after `raw` is an error.** A raw function has none, and `raw proc` is a parse error (`E0204`) that says to drop the `proc`.
 
 - **It is trusted, like `unsafe` in Rust.** A raw function can be called from a `func` as well as from a `proc`, and nothing checks that its C body has no side effects. When a program misbehaves, `raw` is the first place to look. The toolchain can count the raw functions and list the funcs that reach one.
 
@@ -749,7 +750,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Borrows that live longer than a call:** the direction is that every borrow carries a tag for where its data lives (a stack scope, or the heap) and for how long. A borrow of data that may not live long enough is an error, since using it would be undefined behavior. Data on the heap, or in a scope that outlives the borrow, is fine. The details are in `trust-spec.md`'s keys, to be worked out in Phase 2.
 - [ ] **Standard library shape:** `String`, `List`, `Maybe`, `Result`, maps and so on take their API from Rust's `std` where the ownership model allows it, with the `get` and `get_checked` naming from `trust-spec.md`.
 - [ ] **`raw` in the standard library:** the owner of a `*c::void` (a `Box`), heap-tagged `&` views of its data, and which tags survive a raw function.
-- [ ] **`*c::void` copies:** `.copy()` works on it like on a number, so a double free compiles. It should be a type that has to be moved.
+- [ ] **`*c::void` copies:** `.copy()` works on it like on a number, so a double free compiles. It should be a type that has to be moved. A struct that holds a pointer can no longer have `Copy`, so only the bare pointer is left.
 - [ ] **Other pointer types:** `*T` for a Gruv type, such as `*Point` or `*i32`, and pointers to pointers.
 - [ ] **Numbers written in Gruv:** the built-in numbers become Gruv types that wrap the `c::` ones, with their abilities (`Copy`, `Eq<T>`, `Add<T>`, `Into<T>`) written by hand. This needs abilities with type arguments and bodies, operators that call abilities, and a way for a literal to become an `i32`.
 - [ ] **Ability bodies:** the parser and checker for `T has Ability<Args> { .. }`.
@@ -761,10 +762,10 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **`@` on bare types:** the V0 compiler reads `u32` in a parameter or field as `@u32`. Is the bare form allowed, or is `@` required?
 - [ ] **Methods and imports:** may you call `value.method()` when the file that defines the method is not imported? The V0 compiler requires the import.
 - [ ] **Assigning through a `&mut` parameter:** `p = Point { .. }` could replace what `p` points at, or reseat `p`. The V0 compiler rejects both and asks for field assignment.
-- [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. A panic is not an effect for now. See `trust-spec.md`.
-- [ ] **Raw functions:** dropping `proc` from `raw proc` is decided and not built. A raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
-- [ ] **Frozen data:** the V0 compiler does not have it. Open: whether a frozen value may be passed by its bare name (the one exception to "nothing is passed as a bare named value") or needs `.copy()`, how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
-- [ ] **Pure data:** it is worked out from the fields, and the spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.
+- [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. `main` has to be a `proc` for now. A panic is not an effect for now. See `trust-spec.md`.
+- [ ] **Raw functions:** a raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
+- [ ] **Frozen data:** the V0 compiler passes a frozen value by its bare name, which is the one exception to "nothing is passed as a bare named value" and is a default taken for now (the other way is `.copy()`, which is a copy per use). Open: how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
+- [ ] **Pure data:** the V0 compiler works it out from the fields and counts a `c::` type as pure (a default, not decided). The spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.
 - [ ] **Fixed-size arrays:** the spec has no array type, so a lookup table cannot be pure data yet. If one is written `[T; N]`, it looks like a split tag in brackets (`[P -> Q]`), although one comes before the type and the other after it.
 - [ ] **Tags on types:** `Type[tags]` and `[in -> out]` replace the `ensure` and `after` of the earlier sketch. Open: what an empty exit part means, one bracket for facts and for where a borrow points, struct-level rules, and type aliases. See `trust-spec.md`.
 - [ ] **Naming checks:** see "Still to check" in `toolchain-spec.md` (GitHub extension list, `gruv` command, registries, domains, trademarks).

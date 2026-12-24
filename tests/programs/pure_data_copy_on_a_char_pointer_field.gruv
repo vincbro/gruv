@@ -1,0 +1,8 @@
+// error: `Text` is not pure data, its field `start` is a pointer
+struct Text {
+    start: @*c::char,
+    length: @usize,
+}
+Text has Copy;
+
+proc main() { }

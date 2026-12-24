@@ -1,12 +1,13 @@
 //! `gruv mcp`: a Model Context Protocol server for coding agents, and the tools it serves.
 //!
-//! The tools are `learn`, `search`, `check`, `explain`, `c` and `signature`, and each is also a command. What
-//! `learn` teaches is built into the binary from `book.md`.
+//! The tools are `learn`, `search`, `check`, `explain`, `c`, `signature` and `inspect`, and each
+//! is also a command. What `learn` teaches is built into the binary from `book.md`.
 
 mod book;
 mod c;
 mod error;
 mod examples;
+mod inspect;
 mod rpc;
 mod search;
 mod signature;
@@ -16,6 +17,7 @@ use std::io;
 
 pub(crate) use c::json_of as c_json;
 pub(crate) use error::{Error, Result};
+pub(crate) use inspect::json_of as inspect_json;
 pub(crate) use signature::json_of as signature_json;
 pub(crate) use tools::{diagnostics_json, explain, learn, search_text};
 

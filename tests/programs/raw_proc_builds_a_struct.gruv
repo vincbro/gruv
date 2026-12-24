@@ -3,7 +3,7 @@ struct Point {
     x: @i32,
 }
 
-raw proc make(x: i32) @Point {
+raw make(x: i32) @Point {
     return (Point){ .x = x };
 }
 

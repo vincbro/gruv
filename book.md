@@ -185,11 +185,26 @@ proc main() i32 {
 - A proc that returns a value must return on every path. The compiler checks that.
 - Procs can be used before they are written. Order doesn't matter in a file.
 
+A function is a `func` or a `proc`, and the keyword is always written. **A `func` is pure and a `proc` may do anything.** A `func` may call only other funcs and `raw` functions, and it takes `@`, `@mut` and `&` parameters but no `&mut`. A proc can call both, and `main` is a proc.
+
+```gruv
+// exit: 9
+func square(n: @i32) i32 {
+    return n * n;
+}
+
+proc main() i32 {
+    return square(3);
+}
+```
+
+A `func` that calls a proc is `E0367`, a `func` that takes `&mut` is `E0368`, and `main` written as a `func` is `E0369`. A func that wants to change a value is given it with `@mut` and hands it back.
+
 > **⚑ Flag 4 (decided): numbers follow the same rule as everything else.** `.copy()` turns a `@T` or a `&T` into a new `@T` for any `T` that has `Copy`, and numbers have it built in. So `factorial(n)` with a variable is an error, `factorial(@n)` moves `n` and `factorial(n.copy())` keeps it. A `&i32` is read through by operators (`n + 1`) and `n.copy()` reads it out. Operators and conditions read in place and need neither (`n * factorial(n.copy() - 1)`).
 
 > **⚑ Flag 5: `u32` means `@u32`.** The spec writes `@u32` for an owned parameter and field, and the compiler accepts `@u32` too, but the plain `u32` I wrote everywhere above is read as the same thing. The spec doesn't say what a bare type means outside generics. Is the bare form allowed, or should `@` be required everywhere (and then be noise on every number)?
 
-> **⚑ Flag 18 (decided in direction): `func` and `proc`.** Every function in this book is a `proc`. The plan is a second keyword, `func`, for functions with no side effects. A `func` calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate (a caller passes in an owned value with room, and the func changes it and hands it back), and reads no mutable global. A `proc` can do anything. Not built. Open: `&mut` in a func, how a func used in a tag is known to end, which kind a closure or an ability function is, and whether a panic is an effect (I assumed not).
+> **⚑ Flag 18 (decided and built, apart from what is open): `func` and `proc`.** A `func` is pure: it calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate (a caller passes in an owned value with room, and the func changes it and hands it back), and reads no mutable global. A `proc` can do anything, and a func can be used where a proc is expected, never the reverse. The V0 compiler checks the call rule (`E0367`) and the `&mut` rule (`E0368`); nothing allocates or has global state yet, so the rest has nothing to check. Writing through a `&` borrow was already an error. Open: `&mut` in a func, how a func used in a tag is known to end, which kind a closure or an ability function is, whether a func may take a proc as an argument, and whether a panic is an effect (I assumed not). The V0 compiler has no function values, so "a func where a proc is expected" is only the call rule, and `main` has to be a `proc`.
 
 > **⚑ Flag 19 (proposal): tags are written in brackets after the type.** `@u8[<= 64]` says what is known about a value, and `[P -> Q]` says that P holds at the call and Q at the return, with `was(x)` for the value at the call. They replace the `ensure` and `after` of the first sketch, and `trust-spec.md` has the rules. Nothing of it is built, which is why `get(xs, i)` is not checked yet.
 
@@ -407,7 +422,7 @@ proc main() i32 {
 
 For plain data, a move and a copy look the same in the C code. The difference is only in what the compiler lets you do afterwards.
 
-To keep using a value, copy it. That needs `has Copy`, written after the struct. It is allowed only for pure data: every field must be a number or another struct that has `Copy`.
+To keep using a value, copy it. That needs `has Copy`, written after the struct. It is allowed only for pure data: every field must be a number, a `bool`, a `c::` type or another struct that has `Copy`, and a pointer anywhere inside is an error (`E0370`, flag 24). Pure data is worked out from the fields, so there is nothing to declare.
 
 ```gruv
 // exit: 8
@@ -428,6 +443,34 @@ proc main() i32 {
     return first + second - 8;
 }
 ```
+
+**`#a` freezes a value of pure data.** It gives `a` away and gives back a frozen `#T`, which nothing can write, so it is passed by its bare name as often as you like. A parameter and a field can have the type `#Config`, and in C it is the plain value, passed by value.
+
+```gruv
+// exit: 30
+struct Config {
+    x: @mut i32,
+    y: @i32,
+}
+Config has Copy;
+
+func total(c: #Config) i32 {
+    return c.x + c.y;
+}
+
+proc main() i32 {
+    let data = Config { x: 4, y: 11 };
+    let config = #data;            // data is gone
+    let mine = mut config.copy();  // a new value, which can be written
+    mine.x = 0;
+    return total(config) + total(config) + mine.x;
+}
+```
+
+- Only an owned variable, or a fresh value, of pure data can be frozen. A struct with a pointer in it is `E0370`, a borrow, a field or a value that is frozen already is `E0371`, and a value that still has a borrow in the same call is moved and used at once (`E0346`). A borrow turns into an owner with `.copy()`: `#p.copy()`.
+- A frozen value is read and passed by its name. `@config`, `&config` and `&mut config` are `E0372`, and any write is `E0349`. There is no `&#`.
+- `config.copy()` needs `has Copy`, as everywhere, and gives an owned `Config`. What is read out of a frozen struct is frozen too: `outer.inner` is a `#Inner`, and `outer.y` is a number.
+- A function that takes `#Config` is not given a `Config` and the other way round: `use_it(@data)` is a mismatch, `E0312`.
 
 `@mut p` moves a value and asks for write access along the way. A parameter written `@mut Counter` can then change its own copy.
 
@@ -733,13 +776,13 @@ Imports are not passed on: if `a` imports `b`, a file that imports `a` still has
 
 ## 13. Raw: dropping down to C
 
-`raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw procs, so `raw` should be rare, and easy to find when it is there.
+`raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw functions, so `raw` should be rare, and easy to find when it is there.
 
 There are two forms, and both are only allowed at the top of a file.
 
 **`raw { .. }` is a copy-paste.** Its text goes into the generated C file as it is, before the procs. It is for `#include`, `#define` and small helper functions. Nothing is imported for you: to use `printf` you write the include yourself.
 
-**`raw proc` is a proc whose body is C.** You write the signature in Gruv and the body in C, and callers use it like any proc.
+**A named `raw` is a function whose body is C.** You write the signature in Gruv and the body in C, with no `proc` or `func` in front, and callers use it like any function, from a `func` as well as from a `proc`.
 
 ```gruv
 // prints: Hello, World
@@ -747,7 +790,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc say_hello() {
+raw say_hello() {
     printf("Hello, World\n");
 }
 
@@ -762,7 +805,7 @@ proc main() {
 
 ```gruv
 // exit: 42
-raw proc twice(n: i32) i32 {
+raw twice(n: i32) i32 {
     return n * 2;
 }
 
@@ -779,7 +822,7 @@ struct Counter {
     value: @mut i32,
 }
 
-raw proc bump(c: &mut Counter) {
+raw bump(c: &mut Counter) {
     c->value += 3;
 }
 
@@ -790,13 +833,13 @@ proc main() i32 {
 }
 ```
 
-**The `c` namespace uses C's own names.** `c::char` is `char`, `c::int32_t` is `int32_t`, `c::size_t` is `size_t`, and `c::float`, `c::double`, `c::bool`, the `intN_t` and `uintN_t` types and `intptr_t` and `uintptr_t` are there too. C's `int`, `long`, `short`, `signed` and `unsigned` are not, because their size depends on the target, and naming one is a compile error that tells you to use a fixed-width type. If a C function wants an `int`, the raw proc takes an `i32` and the C converts at the edge.
+**The `c` namespace uses C's own names.** `c::char` is `char`, `c::int32_t` is `int32_t`, `c::size_t` is `size_t`, and `c::float`, `c::double`, `c::bool`, the `intN_t` and `uintN_t` types and `intptr_t` and `uintptr_t` are there too. C's `int`, `long`, `short`, `signed` and `unsigned` are not, because their size depends on the target, and naming one is a compile error that tells you to use a fixed-width type. If a C function wants an `int`, the raw function takes an `i32` and the C converts at the edge.
 
-The `c::` types are not numbers. You can hold one, pass it, return it and keep it in a field, and there is no arithmetic and no conversion yet. A value of one comes from a raw proc, or, for `c::char`, from a string literal.
+The `c::` types are not numbers. You can hold one, pass it, return it and keep it in a field, and there is no arithmetic and no conversion yet. A value of one comes from a raw function, or, for `c::char`, from a string literal.
 
 Gruv's own numbers are the exact-width types: `i32` is `int32_t`, `u8` is `uint8_t`, `usize` is `uintptr_t`, `f64` is `double`. The plan is for them to be written in Gruv on top of the `c::` types, with `Copy`, `Eq` and `Into` written by hand as abilities (`i32 has Eq<i32> { .. }`), the way Rust does it. That waits for abilities with bodies.
 
-**String literals** are a `&c::char` that lives for the whole program, so they can be passed to a raw proc or kept in a `let`:
+**String literals** are a `&c::char` that lives for the whole program, so they can be passed to a raw function or kept in a `let`:
 
 ```gruv
 // prints: Hello, World
@@ -804,7 +847,7 @@ raw {
     #include <stdio.h>
 }
 
-raw proc print(text: &c::char) {
+raw print(text: &c::char) {
     fputs(text, stdout);
     fputs("\n", stdout);
 }
@@ -825,19 +868,19 @@ raw {
     #include <stdlib.h>
 }
 
-raw proc alloc(bytes: usize) *c::void {
+raw alloc(bytes: usize) *c::void {
     return malloc(bytes);
 }
 
-raw proc release(p: *c::void) {
+raw release(p: *c::void) {
     free(p);
 }
 
-raw proc store(p: *c::void, at: usize, value: u8) {
+raw store(p: *c::void, at: usize, value: u8) {
     ((uint8_t *)p)[at] = value;
 }
 
-raw proc load(p: *c::void, at: usize) u8 {
+raw load(p: *c::void, at: usize) u8 {
     return ((uint8_t *)p)[at];
 }
 
@@ -853,7 +896,7 @@ proc main() i32 {
 }
 ```
 
-**Short struct names.** In a file that has any `raw` item, each struct of the file is also available in C under its short name, so a raw proc can write `Point` and not `gs_shapes__Point`. If a header you include defines the same name, the C compiler stops at that line and says so. Structs from other files keep the long name.
+**Short struct names.** In a file that has any `raw` item, each struct of the file is also available in C under its short name, so a raw function can write `Point` and not `gs_shapes__Point`. If a header you include defines the same name, the C compiler stops at that line and says so. Structs from other files keep the long name.
 
 ```gruv
 // exit: 6
@@ -861,7 +904,7 @@ struct Point {
     x: @i32,
 }
 
-raw proc make(x: i32) @Point {
+raw make(x: i32) @Point {
     return (Point){ .x = x };
 }
 
@@ -873,15 +916,15 @@ proc main() i32 {
 
 **Errors in C text point at your file.** The compiler writes a `#line` directive before every raw text, so the C compiler names the `.gruv` file and the line you wrote. The language compiler never parses the C. The plan for the language server is that inside a raw block it hands completion, hover and errors to a C language server (clangd), pointed at the generated file and mapped back through those `#line` directives.
 
-> **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw procs that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
+> **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw functions that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
 
-> **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. Until then it is an open hole (`HOLES.md`).
+> **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. A struct that holds a pointer can no longer be given `Copy` (flag 24), so only the pointer on its own can still be copied. Until then it is an open hole (`HOLES.md`).
 
 > **⚑ Flag 17 (decided): short names for a file's structs in raw text.** Raw text can write `Point`, because the compiler adds `typedef gs_shapes__Point Point;` for the file's structs. A clash with a header is a loud C error. Open: structs of other files still need the long name, `gs_other__Point`.
 
-> **⚑ Flag 20 (decided in direction, not built): a `raw` function has no `proc` in front.** `raw print(text: &c::char) { .. }` will replace `raw proc`, called like any function, and an unnamed `raw { .. }` stays the verbatim block with no parameters. A raw function is trusted and can be called from a `func`, like `unsafe` in Rust: it is the first place to look when something breaks. The compiler in this book still reads `raw proc`.
+> **⚑ Flag 20 (decided and built): a `raw` function has no `proc` in front.** `raw print(text: &c::char) { .. }` is called like any function, and an unnamed `raw { .. }` stays the verbatim block with no parameters. A raw function is trusted and can be called from a `func`, like `unsafe` in Rust: it is the first place to look when something breaks. The old spelling gives `E0204`, which says to drop the `proc`.
 
-> **⚑ Flag 21 (decided in direction, not built): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, enums and structs made of them), and `b` is passed by its name, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Open: whether a frozen value may be passed by its bare name, and what generic code writes to ask for pure data.
+> **⚑ Flag 21 (decided and built, apart from what is open): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, `bool`, structs made of them), and `b` is passed by its bare name as often as you like, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Defaults I took, to change if wrong: a frozen field is never `mut`, so it cannot be replaced either; a number read out of a frozen value is a plain number; a frozen value has no methods that take `&self`, only ones that take `#Self`; and `let mut x = #1; x = #2;` is allowed, since that gives `x` a new value and writes nothing. Open: what generic code writes to ask for pure data, and how the spec's "passed by its bare name" sits next to "nothing is passed as a bare named value".
 
 ## 14. What the compiler says no to
 
@@ -903,12 +946,16 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | Reading a struct as a bare value | `structs_bare_struct_value` | Say `@`, `&` or `.copy()`. |
 | `.copy()` without `has Copy` | `structs_no_copy` | Copying is opt-in. |
 | `has Copy` with a field that isn't | `structs_copy_of_non_copy_field` | Only pure data. |
+| `has Copy` on a struct that holds a pointer | `pure_data_copy_on_a_pointer_field`, `pure_data_copy_on_a_struct_that_holds_a_pointer` | A pointer is not pure data: both copies would free it. |
 | A bare number variable where a value is passed | `numbers_bare_variable_in_a_value_position` | Say `@n` or `n.copy()`. |
 | Moving a number, then using it | `numbers_move_gives_the_number_away` | It is gone. |
 | `raw` inside a proc, or `pub raw { }` | `raw_inside_a_proc_is_not_allowed`, `raw_block_cannot_be_pub` | It is a top-level item, and only procs are public. |
 | `c::int`, `c::long` and the other C types that depend on the target | `raw_unsupported_c_type` | Use `c::int32_t` or a Gruv type, and convert inside the raw code. |
 | A string literal anywhere but a `&c::char` parameter or a `let` | `string_literal_as_a_value` | It is a borrow, and borrows can't go further yet. |
 | Arithmetic on a `*c::void` | `ptr_has_no_arithmetic` | Only raw code looks at what it points to. |
+| Freezing a struct with a pointer, a borrow or a field | `freeze_struct_with_a_pointer`, `freeze_a_borrow`, `freeze_a_field` | Only an owned value of pure data can be frozen. |
+| Writing, borrowing or moving a frozen value | `frozen_value_cannot_be_written`, `frozen_value_cannot_be_borrowed`, `frozen_value_cannot_be_moved` | It is passed by its name and nothing else. |
+| A `func` that calls a `proc`, or takes `&mut` | `func_calls_a_proc`, `func_takes_a_mut_borrow` | A func has no side effects. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
 Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
@@ -917,11 +964,17 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
 
-`gruv signature file.gruv [name]` prints, as JSON, how each proc of the file takes its parameters (`@`, `@mut`, `&`, `&mut`) with their types, what it returns, whether it is `pub` or a `raw proc`, and where it is, and for each struct its fields, whether each is `@mut`, whether it is `open`, and whether it `has Copy`. With a `name`, or `module::name`, it gives the procs and structs of that name in any file. `gruv c file.gruv --json` prints the C with the line ranges of each part as data. A program with errors prints them instead, on stderr.
+`gruv signature file.gruv [name]` prints, as JSON, how each proc of the file takes its parameters (`@`, `@mut`, `&`, `&mut`) with their types, what it returns, whether it is `pub` or a `raw` function, and where it is, and for each struct its fields, whether each is `@mut`, whether it is `open`, and whether it `has Copy`. With a `name`, or `module::name`, it gives the procs and structs of that name in any file. `gruv c file.gruv --json` prints the C with the line ranges of each part as data. A program with errors prints them instead, on stderr.
 
 > **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct comes out of `gruv.h`, where all the structs are.
 
 > **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet.
+
+`gruv inspect file.gruv 12` (or `12:5`) prints, as JSON, what the compiler knows at line 12: the variables in scope at the statement that starts there, each with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path or not) and where it was moved, and its last use. `--name x` gives the same for a variable called `x`, and for a proc, what it calls and what calls it, and for a struct its fields. A program with errors prints them instead.
+
+> **⚑ Flag 25 (open): what `gruv inspect` says.** The state at a line is the state at the last statement that starts at or before it (and the column), so a line that continues a statement or closes a block gets that statement's. "Moved" is read from the same graph as the move errors, and a move on only some of the paths that reach a point is `some_path`. What a variable owes is said only as "still owned" or "moved", because nothing is freed automatically yet, and a struct is not said to be pure data, because the compiler does not know. A parameter is declared at its type. With errors, a line gets the errors at or before it.
+
+> **⚑ Flag 26 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure, and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
 
 ## 15. Not yet
 
@@ -934,8 +987,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 - **Generics, abilities beyond `Copy`, closures.**
 - **`for` loops, arrays and slices.**
 - **`raw` and C interop.**
-- **`func`.** The split between functions with no side effects and the rest.
-- **Threads and freezing**, with `#a` on pure data.
+- **Threads**, which freezing is for.
 
 ## Flags: the questions in one place
 
@@ -958,12 +1010,14 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 15 | How the standard library gets built on `raw` procs. | Open. |
 | 16 | `*c::void` can be copied, so a double free compiles. | Open. |
 | 17 | Raw code names Gruv structs in C. | **Decided:** short names for the file's own structs. |
-| 18 | `func` for functions with no side effects. | **Decided** in direction, not built. |
+| 18 | `func` for functions with no side effects. | **Decided and built:** the call rule and no `&mut`. |
 | 19 | Tags in brackets, `[in -> out]` and `was`. | Proposal. See `trust-spec.md`. |
-| 20 | `raw` without `proc`. | **Decided** in direction, not built. |
-| 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
+| 20 | `raw` without `proc`. | **Decided and built.** |
+| 21 | Freezing with `#a`, for pure data only. | **Decided and built.** |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 | 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
+| 25 | What `gruv inspect` says and how it is asked. | Open. The last statement that starts at or before the line; moved on every path or some path; owner only "still owned" or "moved". |
+| 26 | Is a `c::` type pure data? | **Default taken:** yes, like a number. Open. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

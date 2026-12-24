@@ -1,0 +1,10 @@
+// error: `Handle` is not pure data, its field `p` is a pointer
+struct Handle {
+    p: @*c::void,
+}
+
+struct Job {
+    h: #Handle,
+}
+
+proc main() { }

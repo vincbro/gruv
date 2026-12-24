@@ -129,8 +129,8 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Ownership: moves, `free`, `leak`, the free-or-move check on every path
 - [ ] Generated cleanup and custom cleanup
 - [ ] `@*T` and `*T`
-- [ ] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected
-- [ ] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
+- [x] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected. The V0 compiler checks the call and `&mut` rules; allocation waits for the heap
+- [x] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
 - [ ] Fixed-size arrays
 - [ ] Methods
 - [ ] Abilities, `has`, generated `Copy` and `Clone`
@@ -151,8 +151,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Decide: underscore rules for the `c` namespace
 - [ ] Decide: nullable pointers and ownership across the boundary
 - [x] `raw { C text }` at the top of a file, copied into the C file as it is
-- [x] `raw proc` with a C body, called like any proc
-- [ ] Rename `raw proc` to a named `raw`, called like any function from a `func` or a `proc`
+- [x] A named `raw` with a C body, called like any function from a `func` or a `proc`
 - [x] `*c::void` and `*c::char` and the like: opaque raw pointers that are held, passed and returned
 - [x] The `c::` types, under C's names: `c::char`, `c::int32_t`, `c::size_t`, and so on. `c::int` and `c::long` are errors
 - [x] String literals as `&c::char`, for a parameter or a `let`
@@ -205,7 +204,8 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [x] A source map from Gruv lines to the generated C (functions, structs and `raw` items; `gruv c FILE [--lines A-B | --item NAME]`)
 - [x] `gruv mcp` with `learn`, `search`, `check` and `explain`, each also a command, and a wrong and a right program for every code a program can give
 - [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
-- [ ] `gruv mcp`: `inspect`
+- [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
+- [x] Fixes from a fresh agent's first programs: a hint on `shapes.item` (`E0307`), `run` and `build` print each error once with its code, `gruv check` says `ok`, and the primer teaches `::`, the number patterns and the mistakes to expect
 - [ ] `gruv diff`: what a change did to the guarantees
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it

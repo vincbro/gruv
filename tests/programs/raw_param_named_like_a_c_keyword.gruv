@@ -1,4 +1,4 @@
 // error: names the parameter `register`, which is a C keyword
-raw proc f(register: i32) { }
+raw f(register: i32) { }
 
 proc main() { }

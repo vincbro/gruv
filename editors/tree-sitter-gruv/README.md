@@ -1,6 +1,6 @@
 # tree-sitter-gruv
 
-Syntax highlighting for Gruv. It colors what the compiler reads today, plus `func` and `raw` without `proc`, and the C inside `raw` is colored as C. It only parses, so it doesn't need the compiler.
+Syntax highlighting for Gruv. It colors what the compiler reads today, and the C inside `raw` is colored as C. It only parses, so it doesn't need the compiler.
 
 After a change here, run `just grammar` at the root of the repo. It runs the grammar's tests and parses every Gruv program in the repo.
 

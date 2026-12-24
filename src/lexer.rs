@@ -14,6 +14,7 @@ pub(crate) enum TokenKind {
     Integer(u64),
     Float(f64),
     Proc,
+    Func,
     Struct,
     Raw,
     Pub,
@@ -45,7 +46,7 @@ pub(crate) struct Token {
 /// Longest first, so that `<=` is never read as `<` followed by `=`.
 const SYMBOLS: &[&str] = &[
     "::", "+%", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "+", "-", "*",
-    "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".",
+    "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".", "#",
 ];
 
 /// The result always ends with exactly one [`TokenKind::End`].
@@ -78,13 +79,13 @@ pub(crate) fn lex(source: &str) -> Result<Vec<Token>> {
     }
 }
 
-/// Where the lexer is in a `raw` block or the header of a `raw proc`, whose `{` opens C text.
+/// Where the lexer is in a `raw` block or the header of a raw function, whose `{` opens C text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RawState {
     Outside,
     /// The token before is `raw`.
     AfterRaw,
-    /// In `raw proc name(params) Type`, this many parentheses deep.
+    /// In `raw name(params) Type`, this many parentheses deep.
     Header(u32),
 }
 
@@ -103,7 +104,10 @@ impl<'a> Lexer<'a> {
             (RawState::AfterRaw | RawState::Header(0), TokenKind::Symbol("{")) => {
                 (RawState::Outside, true)
             }
-            (RawState::AfterRaw, TokenKind::Proc) => (RawState::Header(0), false),
+            // a `proc` after `raw` is a mistake the parser reports, and its C text is still C
+            (RawState::AfterRaw, TokenKind::Proc | TokenKind::Name(_)) => {
+                (RawState::Header(0), false)
+            }
             (RawState::Header(_), TokenKind::Symbol("}" | ";") | TokenKind::End) => {
                 (RawState::Outside, false)
             }
@@ -233,6 +237,7 @@ impl<'a> Lexer<'a> {
     fn word(&mut self) -> TokenKind {
         match self.take_while(|c| c.is_ascii_alphanumeric() || c == '_') {
             "proc" => TokenKind::Proc,
+            "func" => TokenKind::Func,
             "struct" => TokenKind::Struct,
             "raw" => TokenKind::Raw,
             "pub" => TokenKind::Pub,
@@ -397,8 +402,8 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_has_c_text_after_its_header() {
-        let text = c_text("raw proc f(a: &Point, b: i32) @i32 { return a->x + b; } proc g() { }");
+    fn a_raw_function_has_c_text_after_its_header() {
+        let text = c_text("raw f(a: &Point, b: i32) @i32 { return a->x + b; } proc g() { }");
         assert_eq!(
             text.as_deref(),
             Some(" return a->x + b; "),

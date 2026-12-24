@@ -21,6 +21,14 @@ pub(crate) enum Error {
     UnknownType(Position, Box<str>),
     #[error("{0}: unknown variable `{1}`")]
     UnknownVariable(Position, Box<str>),
+    #[error(
+        "{0}: unknown variable `{1}`: `{1}` is a module, which is used as `{1}::item`, not `{1}.item`"
+    )]
+    ModuleAsVariable(Position, Box<str>),
+    #[error(
+        "{0}: unknown variable `{1}`: if `{1}` is a module, add `import {1};` and use it as `{1}::item`, not `{1}.item`"
+    )]
+    UnknownBeforeDot(Position, Box<str>),
     #[error("{0}: unknown proc `{1}`")]
     UnknownProc(Position, Box<str>),
     #[error("{0}: `{1}` is not imported, add `import {1};`")]
@@ -199,13 +207,35 @@ pub(crate) enum Error {
     #[error("{0}: a string literal is a `&c::char`, and this type says otherwise")]
     StringType(Position),
     #[error(
-        "{0}: the C text of a `raw proc` names the parameter `{1}`, which is a C keyword. Rename it"
+        "{0}: the C text of a raw function names the parameter `{1}`, which is a C keyword. Rename it"
     )]
     CKeywordParam(Position, Box<str>),
     #[error("{0}: a variable's type is written without `@` or `&`")]
     LocalModifier(Position),
     #[error("{0}: `.copy()` takes no arguments")]
     CopyArguments(Position),
+    #[error("{0}: a `func` cannot call the proc `{1}`, make the caller a `proc` or `{1}` a `func`")]
+    FuncCallsProc(Position, Box<str>),
+    #[error("{0}: a `func` cannot take a `&mut`, take the value with `@mut` and return it instead")]
+    FuncMutBorrow(Position),
+    #[error("{0}: `main` is a `proc`, not a `func`")]
+    MainNotProc(Position),
+    #[error(
+        "{0}: {1} is not an owned variable, so it cannot be frozen: freeze a copy with `#x.copy()`, and a value that is frozen already is passed by its name"
+    )]
+    FreezeNeedsOwner(Position, String),
+    #[error(
+        "{0}: `{1}` is frozen, pass it by its name to a parameter that takes `#T`: a frozen value has no `@`, `&` or `&mut`, and `.copy()` makes a copy that can be written"
+    )]
+    FrozenUse(Position, Box<str>),
+    #[error(
+        "{position}: `{ty}` is not pure data, {why}, and only pure data can have `Copy` or be frozen"
+    )]
+    NotPureData {
+        position: Position,
+        ty: Box<str>,
+        why: String,
+    },
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -226,7 +256,9 @@ impl Error {
             Self::DuplicateVariable(..) => Code::DuplicateVariable,
             Self::DuplicateParam(..) => Code::DuplicateParam,
             Self::UnknownType(..) => Code::UnknownType,
-            Self::UnknownVariable(..) => Code::UnknownVariable,
+            Self::UnknownVariable(..) | Self::ModuleAsVariable(..) | Self::UnknownBeforeDot(..) => {
+                Code::UnknownVariable
+            }
             Self::UnknownProc(..) => Code::UnknownProc,
             Self::NotImported(..) => Code::NotImported,
             Self::Private { .. } => Code::Private,
@@ -286,6 +318,12 @@ impl Error {
             Self::CKeywordParam(..) => Code::CKeywordParam,
             Self::LocalModifier(..) => Code::LocalModifier,
             Self::CopyArguments(..) => Code::CopyArguments,
+            Self::FuncCallsProc(..) => Code::FuncCallsProc,
+            Self::FuncMutBorrow(..) => Code::FuncMutBorrow,
+            Self::MainNotProc(..) => Code::MainNotProc,
+            Self::NotPureData { .. } => Code::NotPureData,
+            Self::FreezeNeedsOwner(..) => Code::FreezeNeedsOwner,
+            Self::FrozenUse(..) => Code::FrozenUse,
         }
     }
 
@@ -297,6 +335,7 @@ impl Error {
             Self::ArgumentCount { position, .. }
             | Self::FieldNotMutable { position, .. }
             | Self::InvalidOperand { position, .. }
+            | Self::NotPureData { position, .. }
             | Self::Mismatch { position, .. }
             | Self::NeedsBorrow { position, .. }
             | Self::NeedsMode { position, .. }
@@ -313,6 +352,8 @@ impl Error {
             | Self::DuplicateParam(position, ..)
             | Self::UnknownType(position, ..)
             | Self::UnknownVariable(position, ..)
+            | Self::ModuleAsVariable(position, ..)
+            | Self::UnknownBeforeDot(position, ..)
             | Self::UnknownProc(position, ..)
             | Self::NotImported(position, ..)
             | Self::NotMutable(position, ..)
@@ -358,7 +399,12 @@ impl Error {
             | Self::StringType(position, ..)
             | Self::CKeywordParam(position, ..)
             | Self::LocalModifier(position, ..)
-            | Self::CopyArguments(position, ..) => *position,
+            | Self::CopyArguments(position, ..)
+            | Self::FuncCallsProc(position, ..)
+            | Self::FuncMutBorrow(position, ..)
+            | Self::MainNotProc(position, ..)
+            | Self::FreezeNeedsOwner(position, ..)
+            | Self::FrozenUse(position, ..) => *position,
         }
     }
 

@@ -43,7 +43,7 @@ Writing a file is not part of the language: `gruv build` could not write its out
 The C compiler (`cc`, or the one in `CC`) could not be started: it is not installed or not on `PATH`. It depends on the machine, not on the program.
 === E0007
 --- none
-The generated C was rejected by the C compiler. For a program that passes `check` this comes from the C text of a `raw` block or `raw proc`, which the compiler does not read: the C compiler's message names the line of your `.gruv` file.
+The generated C was rejected by the C compiler. For a program that passes `check` this comes from the C text of a `raw` block or a raw function, which the compiler does not read: the C compiler's message names the line of your `.gruv` file.
 === E0008
 --- none
 The built program could not be started. It depends on the machine, not on the program.
@@ -55,10 +55,10 @@ Source text cannot give this code: it is the answer to asking `gruv c --item NAM
 Source text cannot give this code: it is the answer to asking `gruv c --lines A-B` for lines with no function, struct or `raw` item on them. Pick lines that touch one.
 === E0101
 --- wrong
-raw proc f() {
+raw f() {
     int x = 1;
 --- right
-raw proc f() {
+raw f() {
     int x = 1;
 }
 
@@ -139,6 +139,21 @@ proc main() i32 {
 --- right
 proc main() i32 {
     return ((1));
+}
+=== E0204
+--- wrong
+raw proc hello() {
+}
+
+proc main() {
+    hello();
+}
+--- right
+raw hello() {
+}
+
+proc main() {
+    hello();
 }
 === E0301
 --- wrong
@@ -1160,38 +1175,38 @@ proc main() {
 }
 === E0358
 --- wrong
-raw proc f(n: c::int) {}
+raw f(n: c::int) {}
 
 proc main() {}
 --- right
-raw proc f(n: c::int32_t) {}
+raw f(n: c::int32_t) {}
 
 proc main() {}
 === E0359
 --- wrong
-raw proc f(n: c::quad) {}
+raw f(n: c::quad) {}
 
 proc main() {}
 --- right
-raw proc f(n: c::double) {}
+raw f(n: c::double) {}
 
 proc main() {}
 === E0360
 --- wrong
-raw proc f(n: c::void) {}
+raw f(n: c::void) {}
 
 proc main() {}
 --- right
-raw proc f(n: *c::void) {}
+raw f(n: *c::void) {}
 
 proc main() {}
 === E0361
 --- wrong
-raw proc f(n: *i32) {}
+raw f(n: *i32) {}
 
 proc main() {}
 --- right
-raw proc f(n: *c::int32_t) {}
+raw f(n: *c::int32_t) {}
 
 proc main() {}
 === E0362
@@ -1215,11 +1230,11 @@ proc main() {
 }
 === E0364
 --- wrong
-raw proc f(register: i32) {}
+raw f(register: i32) {}
 
 proc main() {}
 --- right
-raw proc f(count: i32) {}
+raw f(count: i32) {}
 
 proc main() {}
 === E0365
@@ -1251,4 +1266,121 @@ Point has Copy;
 proc main() {
     let p = Point { x: 1 };
     let q = p.copy();
+}
+=== E0367
+--- wrong
+proc touch() {}
+
+func pure() {
+    touch();
+}
+
+proc main() {}
+--- right
+func touch() {}
+
+func pure() {
+    touch();
+}
+
+proc main() {}
+=== E0368
+--- wrong
+struct Point {
+    x: @mut i32,
+}
+
+func bump(p: &mut Point) {
+    p.x += 1;
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @mut i32,
+}
+
+func bumped(p: @mut Point) Point {
+    p.x += 1;
+    return @p;
+}
+
+proc main() {}
+=== E0369
+--- wrong
+func main() {}
+--- right
+proc main() {}
+=== E0370
+--- wrong
+raw alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+
+struct Handle {
+    p: @*c::void,
+}
+Handle has Copy;
+
+proc main() {}
+--- right
+raw alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+
+struct Handle {
+    p: @*c::void,
+}
+
+proc main() {}
+=== E0371
+--- wrong
+struct Config {
+    x: @i32,
+}
+
+func read(c: &Config) i32 {
+    let frozen = #c;
+    return 0;
+}
+
+proc main() {}
+--- right
+struct Config {
+    x: @i32,
+}
+Config has Copy;
+
+func read(c: &Config) i32 {
+    let frozen = #c.copy();
+    return 0;
+}
+
+proc main() {}
+=== E0372
+--- wrong
+struct Config {
+    x: @i32,
+}
+
+func get(c: &Config) i32 {
+    return c.x.copy();
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let n = get(&config);
+}
+--- right
+struct Config {
+    x: @i32,
+}
+
+func get(c: #Config) i32 {
+    return c.x.copy();
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let n = get(config);
 }

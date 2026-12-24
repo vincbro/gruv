@@ -57,6 +57,7 @@ codes! {
     Expected = "E0201", "The parser found something other than what the syntax needs here.";
     AssignNotAPlace = "E0202", "The left side of an assignment is not a variable or a field.";
     TooDeep = "E0203", "The code is nested too deeply.";
+    RawProc = "E0204", "A `proc` is written after `raw`, and a raw function has none.";
 
     NoMain = "E0301", "The program has no `main` proc.";
     MainSignature = "E0302", "`main` takes parameters or returns something other than `i32` or nothing.";
@@ -121,9 +122,15 @@ codes! {
     PointerNeedsC = "E0361", "A pointer points to something other than a `c::` type.";
     StringNeedsBorrow = "E0362", "A string literal is used where it cannot be a `&c::char`.";
     StringType = "E0363", "A string literal is given a type other than `&c::char`.";
-    CKeywordParam = "E0364", "A parameter of a `raw proc` has the name of a C keyword.";
+    CKeywordParam = "E0364", "A parameter of a raw function has the name of a C keyword.";
     LocalModifier = "E0365", "The type of a variable is written with `@` or `&`.";
     CopyArguments = "E0366", "`.copy()` is called with arguments.";
+    FuncCallsProc = "E0367", "A `func` calls a `proc`, which may have effects.";
+    FuncMutBorrow = "E0368", "A `func` takes a `&mut` parameter.";
+    MainNotProc = "E0369", "`main` is written as a `func`, and it has to be a `proc`.";
+    NotPureData = "E0370", "A type that holds a pointer is asked to have `Copy` or to be frozen, and only pure data can.";
+    FreezeNeedsOwner = "E0371", "`#` is applied to something that is not an owned variable or a fresh value.";
+    FrozenUse = "E0372", "A frozen value is moved or borrowed, and it is only passed by its name.";
 }
 
 #[cfg(test)]

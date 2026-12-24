@@ -5,10 +5,14 @@
 //! places that led to it. The command line goes through the same code, so what a tool is
 //! told is what a person reads.
 
+mod inspect;
+
 use std::{
     fmt::{self, Write},
     path::{Path, PathBuf},
 };
+
+pub(crate) use inspect::{Inspection, Moved, ProcFact, Target, VariableFact, inspect};
 
 use crate::{
     ast::{Position, Visibility},
@@ -87,6 +91,9 @@ pub(crate) struct Analysis {
     /// The checked modules, the entry first.
     pub(crate) modules: Vec<ir::Module>,
     pub(crate) declarations: Declarations,
+    /// What the checker knew in each proc, for each module of `modules`, if it was asked to
+    /// record it; otherwise empty.
+    pub(crate) facts: Vec<Vec<check::ProcFacts>>,
 }
 
 /// Checks a program given as text: the `entry` file, and the files it imports, directly or
@@ -125,6 +132,12 @@ pub(crate) fn load_sources(
 
 /// Checks the parsed files of a program, the entry first.
 pub(crate) fn analyze(loaded: &[Loaded]) -> Result<Analysis, Vec<Diagnostic>> {
+    analyze_recording(loaded, false)
+}
+
+/// Checks the parsed files as [`analyze`] does, and keeps what the checker knew at each
+/// statement when `record` is set.
+fn analyze_recording(loaded: &[Loaded], record: bool) -> Result<Analysis, Vec<Diagnostic>> {
     let entry = loaded
         .first()
         .expect("a program has at least its entry file");
@@ -144,8 +157,18 @@ pub(crate) fn analyze(loaded: &[Loaded]) -> Result<Analysis, Vec<Diagnostic>> {
         .map_err(|error| vec![from_check(&entry.path, &error)])?;
     let mut modules = Vec::with_capacity(loaded.len());
     let mut diagnostics = Vec::new();
+    let mut facts = Vec::new();
     for file in loaded {
-        match check::procs(&file.name, &file.module, &declarations) {
+        let (checked, found) = if record {
+            check::procs_with_facts(&file.name, &file.module, &declarations)
+        } else {
+            (
+                check::procs(&file.name, &file.module, &declarations),
+                Vec::new(),
+            )
+        };
+        facts.push(found);
+        match checked {
             Ok(procs) => modules.push(module(file, procs)),
             Err(errors) => {
                 diagnostics.extend(errors.iter().map(|error| from_check(&file.path, error)));
@@ -156,6 +179,7 @@ pub(crate) fn analyze(loaded: &[Loaded]) -> Result<Analysis, Vec<Diagnostic>> {
         Ok(Analysis {
             modules,
             declarations,
+            facts,
         })
     } else {
         Err(diagnostics)
@@ -322,7 +346,7 @@ pub(crate) struct ProcSignature {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
     pub(crate) visibility: Visibility,
-    /// Whether it is a `raw proc`, whose body is C that the compiler does not check.
+    /// Whether it is a `raw` function, whose body is C that the compiler does not check.
     pub(crate) raw: bool,
     /// The struct it is a method of: the struct of its own file that its first parameter is.
     pub(crate) method_of: Option<Box<str>>,
@@ -388,63 +412,19 @@ pub(crate) fn signatures(
     let mut procs = Vec::new();
     let mut structs = Vec::new();
     for module in &analysis.modules {
-        let file = format!("{}.gruv", module.name);
         for proc in module
             .procs
             .iter()
             .filter(|proc| wanted_here(&module.name, &proc.name))
         {
-            let params: Vec<_> = proc
-                .params
-                .iter()
-                .map(|param| ParamSignature {
-                    name: source_name(&param.local).into(),
-                    ty: declarations.name_of(param.ty).into(),
-                    mode: param.mode,
-                })
-                .collect();
-            let method_of = proc.params.first().and_then(|param| match param.ty {
-                ir::Type::Struct(id) => {
-                    let owner = &declarations.structs()[id.0];
-                    (owner.module == module.name).then(|| owner.name.clone())
-                }
-                _ => None,
-            });
-            procs.push(ProcSignature {
-                module: module.name.clone(),
-                name: proc.name.clone(),
-                visibility: proc.visibility,
-                raw: matches!(proc.body, ir::Body::Raw(_)),
-                method_of,
-                params: params.into(),
-                returns: proc.returns.map(|ty| declarations.name_of(ty).into()),
-                file: file.as_str().into(),
-                lines: proc.lines,
-            });
+            procs.push(proc_signature(proc, &module.name, declarations));
         }
     }
     for item in declarations.structs() {
         if !wanted_here(&item.module, &item.name) {
             continue;
         }
-        structs.push(StructSignature {
-            module: item.module.clone(),
-            name: item.name.clone(),
-            visibility: item.visibility,
-            open: item.open,
-            copy: item.copy,
-            fields: item
-                .fields
-                .iter()
-                .map(|field| FieldSignature {
-                    name: field.name.clone(),
-                    ty: declarations.name_of(field.ty).into(),
-                    mutable: field.mutable,
-                })
-                .collect(),
-            file: format!("{}.gruv", item.module).into(),
-            lines: item.lines,
-        });
+        structs.push(struct_signature(item, declarations));
     }
     if procs.is_empty() && structs.is_empty() {
         let start = Position { line: 1, col: 1 };
@@ -458,6 +438,58 @@ pub(crate) fn signatures(
         procs: procs.into(),
         structs: structs.into(),
     })
+}
+
+/// How `proc`, a proc of the module `module`, takes and returns its values.
+fn proc_signature(proc: &ir::Proc, module: &str, declarations: &Declarations) -> ProcSignature {
+    let params: Vec<_> = proc
+        .params
+        .iter()
+        .map(|param| ParamSignature {
+            name: source_name(&param.local).into(),
+            ty: declarations.name_of(param.ty).into(),
+            mode: param.mode,
+        })
+        .collect();
+    let method_of = proc.params.first().and_then(|param| match param.ty {
+        ir::Type::Struct(id) => {
+            let owner = &declarations.structs()[id.0];
+            (&*owner.module == module).then(|| owner.name.clone())
+        }
+        _ => None,
+    });
+    ProcSignature {
+        module: module.into(),
+        name: proc.name.clone(),
+        visibility: proc.visibility,
+        raw: matches!(proc.body, ir::Body::Raw(_)),
+        method_of,
+        params: params.into(),
+        returns: proc.returns.map(|ty| declarations.name_of(ty).into()),
+        file: format!("{module}.gruv").into(),
+        lines: proc.lines,
+    }
+}
+
+fn struct_signature(item: &ir::Struct, declarations: &Declarations) -> StructSignature {
+    StructSignature {
+        module: item.module.clone(),
+        name: item.name.clone(),
+        visibility: item.visibility,
+        open: item.open,
+        copy: item.copy,
+        fields: item
+            .fields
+            .iter()
+            .map(|field| FieldSignature {
+                name: field.name.clone(),
+                ty: declarations.name_of(field.ty).into(),
+                mutable: field.mutable,
+            })
+            .collect(),
+        file: format!("{}.gruv", item.module).into(),
+        lines: item.lines,
+    }
 }
 
 /// The name a variable was written with: the checker numbers each one, as `v0_p`.
@@ -565,6 +597,52 @@ mod tests {
 
     fn check_one(text: &str) -> Vec<Diagnostic> {
         check_sources(Source { name: "main", text }, &[])
+    }
+
+    #[test]
+    fn a_module_used_with_a_dot_says_to_use_two_colons() {
+        let imported = check_sources(
+            Source {
+                name: "main",
+                text: "import shapes;\nproc main() i32 { return shapes.area(); }",
+            },
+            &[Source {
+                name: "shapes",
+                text: "pub proc area() i32 { return 1; }",
+            }],
+        );
+        assert_eq!(imported[0].code.as_str(), "E0307");
+        assert!(
+            imported[0].message.starts_with("unknown variable `shapes`"),
+            "the first part is unchanged: {}",
+            imported[0].message
+        );
+        assert!(
+            imported[0].message.contains("`shapes::item`"),
+            "{}",
+            imported[0].message
+        );
+
+        let not_imported = check_one("proc main() i32 { return shapes.area(); }");
+        assert_eq!(not_imported[0].code.as_str(), "E0307");
+        assert!(
+            not_imported[0].message.contains("import shapes;"),
+            "{}",
+            not_imported[0].message
+        );
+
+        let field = check_one("proc main() i32 { return shapes.width; }");
+        assert!(
+            field[0].message.contains("`shapes::item`"),
+            "{}",
+            field[0].message
+        );
+
+        let plain = check_one("proc main() i32 { return nothing; }");
+        assert_eq!(
+            plain[0].message, "unknown variable `nothing`",
+            "a name that is not before a dot gets no hint"
+        );
     }
 
     #[test]
@@ -820,7 +898,7 @@ proc finish(c: @Counter) u32 {
     return c.n.copy();
 }
 
-raw proc show(n: i32) {
+raw show(n: i32) {
     printf(\"%d\\n\", n);
 }
 

@@ -1,4 +1,4 @@
 // error: `c::void` is only used behind a pointer
-raw proc f(n: c::void) { }
+raw f(n: c::void) { }
 
 proc main() { }

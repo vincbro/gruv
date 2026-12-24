@@ -1,0 +1,9 @@
+// error: `config` is read-only here
+struct Config {
+    x: @mut i32,
+}
+
+proc main() {
+    let config = mut #Config { x: 1 };
+    config.x = 2;
+}

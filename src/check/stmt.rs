@@ -21,7 +21,9 @@ struct Binding {
 impl Checker<'_> {
     pub(super) fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
         self.scopes.push(HashMap::new());
-        let checked = stmts.iter().map(|stmt| self.stmt(stmt)).collect();
+        self.open_facts_scope();
+        let checked = stmts.iter().map(|stmt| self.recorded_stmt(stmt)).collect();
+        self.close_facts_scope();
         self.scopes.pop();
         self.check_invariants();
         checked
@@ -83,13 +85,16 @@ impl Checker<'_> {
         }
         let annotated = annotation
             .map(|annotation| {
-                if annotation.modifier != ast::Modifier::Bare {
+                if !matches!(
+                    annotation.modifier,
+                    ast::Modifier::Bare | ast::Modifier::Frozen
+                ) {
                     return Err(Error::LocalModifier(annotation.position));
                 }
                 let module = self.module;
                 module
                     .declarations
-                    .resolve_type(module.name, module.imports, annotation)
+                    .resolve_written(module.name, module.imports, annotation)
             })
             .transpose()?;
         // checked before the name is declared, so `let x = x + 1` reads the outer `x`
@@ -102,7 +107,16 @@ impl Checker<'_> {
         }
         let moved_writable = matches!(value.kind, ExprKind::Move { mutable: true, .. });
         let writable = binding.writable || moved_writable;
-        let local = self.declare(name, ty, Access::Owned { writable }, binding.reassignable);
+        let access = if matches!(ty, Type::Frozen(_)) {
+            if writable {
+                // nothing can write a frozen value, not even its owner
+                return Err(Error::NotWritable(position, name.to_owned()));
+            }
+            Access::Frozen
+        } else {
+            Access::Owned { writable }
+        };
+        let local = self.declare(name, ty, access, binding.reassignable);
         Ok(ir::Stmt::Let {
             local,
             ty,
@@ -156,11 +170,15 @@ impl Checker<'_> {
     ) -> Result<ir::Stmt> {
         let (place, ty, whole) = if let ExprKind::Name(name) = &target.kind {
             let variable = self.lookup(name, position)?;
-            if !matches!(variable.access, Access::Owned { .. }) {
+            if matches!(variable.access, Access::Ref | Access::RefMut) {
                 return Err(Error::AssignBorrow(position, name.clone()));
             }
             if !variable.reassignable {
                 return Err(Error::NotMutable(position, name.clone()));
+            }
+            if variable.access == Access::Frozen && op.is_some() {
+                // `x += 1` would write the frozen value
+                return Err(Error::NotWritable(position, name.to_string()));
             }
             if op.is_some() {
                 // `x += 1` reads `x` first

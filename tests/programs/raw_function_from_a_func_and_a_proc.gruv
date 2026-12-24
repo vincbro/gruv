@@ -1,0 +1,16 @@
+// exit: 11
+pub raw twice(n: i32) i32 {
+    return n * 2;
+}
+
+raw plus_one(n: i32) i32 {
+    return n + 1;
+}
+
+func both(n: @i32) i32 {
+    return plus_one(twice(@n));
+}
+
+proc main() i32 {
+    return both(5) + plus_one(-1);
+}

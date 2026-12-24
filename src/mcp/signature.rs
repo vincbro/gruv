@@ -33,8 +33,8 @@ pub(crate) fn json_of(answer: &result::Result<Signatures, Vec<Diagnostic>>) -> S
     match answer {
         Ok(found) => tools::pretty(&json!({
             "ok": true,
-            "procs": found.procs.iter().map(proc).collect::<Vec<_>>(),
-            "structs": found.structs.iter().map(item).collect::<Vec<_>>(),
+            "procs": found.procs.iter().map(proc_json).collect::<Vec<_>>(),
+            "structs": found.structs.iter().map(struct_json).collect::<Vec<_>>(),
         })),
         Err(diagnostics) => tools::diagnostics_json(diagnostics),
     }
@@ -47,7 +47,7 @@ fn visibility(visibility: Visibility) -> &'static str {
     }
 }
 
-fn proc(proc: &ProcSignature) -> Value {
+pub(super) fn proc_json(proc: &ProcSignature) -> Value {
     json!({
         "name": &*proc.name,
         "module": &*proc.module,
@@ -68,11 +68,12 @@ fn param(param: &ParamSignature) -> Value {
         Mode::OwnMut => ("own_mut", "@mut"),
         Mode::Ref => ("borrow", "&"),
         Mode::RefMut => ("borrow_mut", "&mut"),
+        Mode::Frozen => ("frozen", "#"),
     };
     json!({"name": &*param.name, "type": param.ty, "how": how, "mark": mark})
 }
 
-fn item(item: &StructSignature) -> Value {
+pub(super) fn struct_json(item: &StructSignature) -> Value {
     json!({
         "name": &*item.name,
         "module": &*item.module,
