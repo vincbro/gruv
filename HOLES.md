@@ -280,3 +280,27 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 - **Observed:** no answer, exit 1, an error message and no panic. **Expected:** a `-32700` answer for line 1 and `{}` for line 2.
 - **Test:** `mcp_stops_with_a_message_on_input_that_is_not_utf8` in `tests/robust.rs` pins today's end.
+
+### a borrowing `match` locks the whole variable (safe programs rejected)
+
+- **Status:** decided (flag 31), closes with the keys for borrows that last (C8)
+- **Found:** building enums (slice C5), 2026-12-24.
+- **Hole:** the names a `match &x` binds are borrows that live for a whole arm, which is the first borrow that lasts longer than a call. The checker does not know which borrow is still used, so inside the arms it rejects moving `x`, assigning it, borrowing it with `&mut`, and writing any field of it, even after the last use of the names, or of a field that the names do not point at. `match &h.shape { .. => { h.count = 1; } }` is safe and is rejected (`E0384`).
+- **Observed:** `E0384`. **Expected:** accepted when the bindings are not used after the write, and when the field written is not the one matched.
+- **Test:** `tests/programs/enum_field_written_inside_the_match_that_borrows_its_owner.gruv` pins the rejection, and `enum_value_moved_after_the_borrowing_match_is_fine` the case that must keep working.
+
+### `match` and `if ... is` cannot take a value that is not a variable (safe programs rejected)
+
+- **Status:** decided (flag 30)
+- **Found:** building enums (slice C5), 2026-12-24.
+- **Hole:** `match @make() { .. }` and `match &make() { .. }` are rejected (`E0383`), as is `match &mut x`, which the spec uses to change a variant. The first needs a hidden local that the arms own, the second a borrow of a temporary that lasts for the `match`, and the third a way to write through the bindings.
+- **Observed:** `E0383`. **Expected:** the first accepted, and the second too once borrows last.
+- **Test:** `tests/programs/enum_match_on_a_call_result.gruv` and `enum_match_on_a_mutable_borrow.gruv`.
+
+### a C name can be shared by two enums with `__` in their names
+
+- **Status:** open (a C compile error, and nothing unsafe)
+- **Found:** building enums (slice C5), 2026-12-24.
+- **Hole:** a variant is `gt_file__Enum__Variant` in C. The enum `A` with the variant `B__C` and the enum `A__B` with the variant `C` get the same C name, and the C compiler rejects the program (`E0007`) without naming the Gruv names. Struct and enum names can hold `__` as nothing forbids it.
+- **Leaning:** reject `__` in the name of a type or a variant, or number the tags.
+- **Test:** none yet.

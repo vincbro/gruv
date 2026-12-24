@@ -26,7 +26,7 @@ When a change affects the language, update the docs as part of the same change, 
 
 If the docs disagree with each other, the spec wins. Fix the others to match it.
 
-The V0 compiler lags the spec. The spec, the guide and the README describe the direction and say where the compiler differs (frozen data is built, but not for enums or generic types). `book.md` describes only what the compiler does today, and its `gruv` code blocks are compiled by the tests, so change them only when the compiler changes.
+The V0 compiler lags the spec. The spec, the guide and the README describe the direction and say where the compiler differs (frozen data and enums are built, but not generic types, `Maybe`, `Result` or `?`). `book.md` describes only what the compiler does today, and its `gruv` code blocks are compiled by the tests, so change them only when the compiler changes.
 
 ## Holes
 

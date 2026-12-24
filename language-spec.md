@@ -346,6 +346,16 @@ match &result {
 
 Matching `&value` borrows its contents; matching `@value` consumes it. `if ... is` handles an optional branch, and `match` handles several cases.
 
+**The V0 compiler builds the parts that need no generics:** `enum` declarations, making a value (`Shape::Circle(1.5)`, and `Shape::Empty` for a variant with no data), `match`, `if ... is`, and the C layout (a tag and a union, held by value, so an enum is copied or moved like a struct). It takes these defaults, which are not decided (see *Open questions*):
+
+- A variant can hold several values, `Rect(f32, f32)`, in order. A pattern binds each by position, and `_` takes one without naming it. The data is written `T` or `@T`, which mean the same, and never `@mut`, `#` or a borrow.
+- `match` names every variant exactly once, and a missing one is an error that lists what is missing (`E0381`). There is no catch-all arm until the wildcard and `? (rest)` forms are built with generics.
+- `match` and `if ... is` are statements. An arm is a block, or one statement followed by a comma.
+- What is looked into is a variable or a field, written `&value` (the bindings are borrows), `@value` (it is consumed and the bindings own what they take), or a borrow or a frozen value that was passed in, by its name. `&mut`, `@mut` and the result of a call wait.
+- While the arms of a borrowing `match`, or the body of a borrowing `if ... is`, are running, the borrowed variable cannot be moved, written to or borrowed with `&mut` (`E0384`). This is stricter than it needs to be, and goes away with borrows that last.
+- `if @value is ..` consumes `value` on both branches, since there is no `rest` to hold what is left in the `else`.
+- A `pub enum` is open: whoever can see it can make and match its variants. Enum and variant names start with an uppercase letter, and an enum cannot hold itself. `==` on an enum is an error, as on a struct. A proc whose first parameter is an enum of its file is called with dot syntax like a struct's.
+
 ### The `?` operator
 
 **`?` alone passes failure up. `? { }` handles it in your own block.** Both work on `Maybe` and `Result`. Neither asserts or crashes.
@@ -535,7 +545,7 @@ start_worker(config);         // a frozen value is passed by its name, as often 
 - **The tags on a frozen value never drop**, since nothing can change it.
 - **The compiler may copy it or share it.** Giving each thread its own copy and passing one shared copy cannot be told apart, so it can choose. Reads need no lock and no atomic.
 - A frozen value of a type that owns heap memory is not allowed for now. The direction for sharing that is `Shared<T>`, and it is open.
-- **The V0 compiler builds it** for numbers, `bool`, `c::` types and structs of them, as `#a` and the type `#T` in parameters, fields, returns and `let`. It is the plain value in C. A field written `#T` is never `mut`, and a number read out of a frozen value is a plain number. Freezing a struct with a pointer is `E0370`, a borrow or a field is `E0371`, and moving or borrowing a frozen value is `E0372`. Enums and generic types wait for their own steps.
+- **The V0 compiler builds it** for numbers, `bool`, `c::` types and structs of them, as `#a` and the type `#T` in parameters, fields, returns and `let`. It is the plain value in C. A field written `#T` is never `mut`, and a number read out of a frozen value is a plain number. Freezing a struct with a pointer is `E0370`, a borrow or a field is `E0371`, and moving or borrowing a frozen value is `E0372`. An enum is frozen like a struct, and a frozen enum is matched by its name, with the data frozen too. Generic types wait for their own step.
 
 ## C interop
 
@@ -768,4 +778,11 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Pure data:** the V0 compiler works it out from the fields and counts a `c::` type as pure (a default, not decided). The spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.
 - [ ] **Fixed-size arrays:** the spec has no array type, so a lookup table cannot be pure data yet. If one is written `[T; N]`, it looks like a split tag in brackets (`[P -> Q]`), although one comes before the type and the other after it.
 - [ ] **Tags on types:** `Type[tags]` and `[in -> out]` replace the `ensure` and `after` of the earlier sketch. Open: what an empty exit part means, one bracket for facts and for where a borrow points, struct-level rules, and type aliases. See `trust-spec.md`.
+- [ ] **Variants with several values:** the V0 compiler takes `Rect(f32, f32)`, bound by position, and the spec shows only one value.
+- [ ] **`match` without a catch-all:** every variant has to be named once. Whether a `_` arm exists, and how it relates to `? (rest)`, is open (see C6).
+- [ ] **`match` as a statement:** whether a `match` can give a value, and what an arm may be without braces.
+- [ ] **What a `match` looks at:** a variable or field with `&` or `@`, or a borrow or frozen value passed in. `&mut`, `@mut` and a call result are not built.
+- [ ] **Moving a value that a `match` borrows:** an error inside the arms for now, until borrows can last.
+- [ ] **`if @value is ..`:** consumes `value` on both branches until `? (rest)` exists.
+- [ ] **Who can build an enum:** a `pub enum` is open, with no private variant data, and `==` on an enum is rejected until abilities (`has Eq`) exist.
 - [ ] **Naming checks:** see "Still to check" in `toolchain-spec.md` (GitHub extension list, `gruv` command, registries, domains, trademarks).
