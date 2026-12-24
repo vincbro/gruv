@@ -44,7 +44,9 @@ gruv tree     # show the dependency tree
 
 ## The language server and `raw`
 
-The language server (the lamp) understands Gruv, and hands what is inside `raw { .. }` and the body of a named `raw` to a C language server, so that completion, hover and diagnostics there are C's own. The compiler writes `#line` directives before each `raw` text, so the generated C file maps back to the `.gruv` one, and clangd can be pointed at the generated file. This is a goal. Nothing of it is built.
+The language server (the lamp) understands Gruv, and hands what is inside `raw { .. }` and the body of a named `raw` to a C language server, so that completion, hover and diagnostics there are C's own. The compiler writes `#line` directives before each `raw` text, so the generated C file maps back to the `.gruv` one, and clangd can be pointed at the generated file. This is a goal. Handing `raw` text to clangd is not built.
+
+**Built so far:** `gruv lsp` is a language server over standard input and output (Content-Length framed JSON-RPC 2.0, written by hand like `gruv mcp`). It does full text sync, `publishDiagnostics`, `hover` and `definition`. The errors are those of `gruv check`, from the same query, for each open file: the open files are read from the editor and the other `.gruv` files of the folder from disk, the module name is the file name, and a file other than `main.gruv` is checked as part of the program that starts in `main.gruv` if that reaches it (a file that is checked on its own does not get the missing `main` as an error). Compiler lines and columns (from 1, in characters) become the protocol's (from 0, in UTF-16 units); the error code is the diagnostic's `code`, `gruv` its `source`, and the chain its related information. Hover and definition read the parse trees and keep the last ones that parsed, so a syntax error is published and the names still answer, though their places can be off while the text is broken; they do not use the checker's types, so a variable's type is shown where it is written or follows from a literal, a struct literal or a call, and a field or a method has no hover. `editors/lsp.md` has the setup for wend. Not built: completion, rename, formatting, hover with tags, and where a value was moved as a hover.
 
 ## Tools for coding agents
 
@@ -108,6 +110,8 @@ A `for` over a finite range or collection is bounded already. A `while` needs so
 - Should the checker report more than one error in a proc, and the errors of the declarations together? (Default taken: no, one per proc, and the declarations stop the check.)
 - What does `signature` say beyond how values are taken and returned? (Default taken: the declaration only, as plain data from the checked program, and `name` matches a proc and a struct alike; what a proc changes and whether it reaches `raw` wait for the checker to know.)
 - Which transport does the server speak besides standard input and output, and does it ever serve resources or prompts as well as tools? (Default taken: tools only, over standard input and output.)
+- Which file does the language server check a file that is not `main.gruv` against, and what does it do with a file that no program reaches? (Default taken: the program that starts in `main.gruv` if it reaches the file, and otherwise the file alone with the missing `main` left out of its errors, which stops the check of its procs.)
+- Should hover and go to definition use the checker's types, and keep working on the old tree while the text is broken? (Default taken: they read the parse trees, and keep the last ones that parsed.)
 
 ## Still to check
 

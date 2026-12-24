@@ -209,7 +209,8 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [ ] `gruv diff`: what a change did to the guarantees
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
-- [ ] Language server (lamp): diagnostics, go to definition, completion
+- [x] Language server (lamp), `gruv lsp`: diagnostics, hover and go to definition; setup for wend in `editors/lsp.md`
+- [ ] Language server: completion, hover from the checker's types (so also fields and methods), hover that shows where a value moved
 - [ ] Hover: tags, dropped tags and inferred effects
 - [ ] Show where a value was moved
 - [ ] Formatter (polish), `gruv fmt`
