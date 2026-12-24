@@ -103,7 +103,8 @@ proptest! {
             &module("main", &main, &declarations),
             &[module("other", other, &declarations)],
             declarations.structs(),
-        );
+        )
+        .files;
         prop_assert_eq!(c_compiler_errors(&files), "");
     }
 }

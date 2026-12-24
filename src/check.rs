@@ -153,6 +153,7 @@ impl<'a> Checker<'a> {
             params: params.into_iter().collect(),
             returns: self.returns,
             body: ir::Body::Gruv(body),
+            lines: lines_of(proc),
         };
         Ok(checked)
     }
@@ -177,6 +178,7 @@ impl<'a> Checker<'a> {
             params: params.into_iter().collect(),
             returns: self.returns,
             body: ir::Body::Raw(text.clone()),
+            lines: lines_of(proc),
         })
     }
 
@@ -217,6 +219,14 @@ impl<'a> Checker<'a> {
         number
             .and_then(|(number, _)| number.parse::<usize>().ok())
             .is_some_and(|number| number < self.locals)
+    }
+}
+
+/// The lines that a proc is written on.
+fn lines_of(proc: &ast::Proc) -> ir::Lines {
+    ir::Lines {
+        first: proc.position.line,
+        last: proc.end_line,
     }
 }
 

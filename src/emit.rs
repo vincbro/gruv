@@ -7,18 +7,52 @@
 #[cfg(test)]
 mod fuzz;
 
-use std::{fmt::Write, mem};
+use std::{fmt::Write, iter, mem};
 
 use crate::{
     ast::{BinaryOp, RawText, UnaryOp, Visibility},
     check::ir::{
-        Body, Expr, ExprKind, Mode, Module, Place, Proc, Stmt, Struct, StructId, Type, is_c_keyword,
+        Body, Expr, ExprKind, Lines, Mode, Module, Place, Proc, Stmt, Struct, StructId, Type,
+        is_c_keyword,
     },
 };
 
 pub(crate) struct File {
     pub(crate) name: Box<str>,
     pub(crate) contents: Box<str>,
+}
+
+/// What kind of item a [`Part`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PartKind {
+    Struct,
+    Proc,
+    /// A `raw { .. }` item, which has no name.
+    Raw,
+}
+
+/// One item of a Gruv file, and where it landed in the C: the source map.
+///
+/// What is not mapped: the prototype of a proc, the `main` that calls the entry's `main`, the
+/// `#include` lines, the runtime, and single statements (the checked program keeps no
+/// position for them).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Part {
+    pub(crate) kind: PartKind,
+    /// The name of the proc or struct, empty for a `raw` item.
+    pub(crate) name: Box<str>,
+    /// The Gruv file, as given to the checker.
+    pub(crate) gruv_file: Box<str>,
+    pub(crate) gruv_lines: Lines,
+    /// The generated file, such as `main.c` or `gruv.h`.
+    pub(crate) c_file: Box<str>,
+    pub(crate) c_lines: Lines,
+}
+
+/// The C of a program, and which part of it came from which lines.
+pub(crate) struct Emitted {
+    pub(crate) files: Vec<File>,
+    pub(crate) parts: Vec<Part>,
 }
 
 const RUNTIME_SOURCE: &str = "\
@@ -34,31 +68,56 @@ const RUNTIME_SOURCE: &str = "\
 ";
 
 /// Returns every file of the program that starts in `entry` and also uses `imported`, with
-/// the `structs` of all of its files.
-pub(crate) fn emit(entry: &Module, imported: &[Module], structs: &[Struct]) -> Vec<File> {
+/// the `structs` of all of its files, and the source map of them.
+pub(crate) fn emit(entry: &Module, imported: &[Module], structs: &[Struct]) -> Emitted {
+    let (header, struct_lines) = runtime_header(structs);
+    let mut parts = Vec::new();
+    for (id, c_lines) in struct_lines {
+        let item = &structs[id.0];
+        let module = iter::once(entry)
+            .chain(imported)
+            .find(|module| module.name == item.module);
+        parts.push(Part {
+            kind: PartKind::Struct,
+            name: item.name.clone(),
+            gruv_file: module.map_or_else(|| item.module.clone(), |module| module.path.clone()),
+            gruv_lines: item.lines,
+            c_file: "gruv.h".into(),
+            c_lines,
+        });
+    }
     let mut files = vec![
         File {
             name: "gruv.h".into(),
-            contents: runtime_header(structs).into(),
+            contents: header.into(),
         },
         File {
             name: "gruv.c".into(),
             contents: RUNTIME_SOURCE.into(),
         },
     ];
-    files.extend(module_files(entry, &main_function(entry), structs));
-    for module in imported {
-        files.extend(module_files(module, "", structs));
+    for (module, main) in iter::once((entry, main_function(entry)))
+        .chain(imported.iter().map(|module| (module, String::new())))
+    {
+        let (module_files, module_parts) = module_files(module, &main, structs);
+        files.extend(module_files);
+        parts.extend(module_parts);
     }
-    files
+    Emitted { files, parts }
+}
+
+/// How many lines the text has, which is the number of the last one when it ends in a newline.
+fn line_count(text: &str) -> u32 {
+    u32::try_from(text.matches('\n').count()).expect("a generated file has fewer than 2^32 lines")
 }
 
 /// The runtime, then every struct of the program: all files share these, so the order of
-/// the structs never depends on which file includes which.
+/// the structs never depends on which file includes which. Also returns the lines of the
+/// header that each struct is on.
 ///
 /// The arithmetic helpers are `static inline` here and not functions in `gruv.c`,
 /// because a C compiler cannot inline across files without LTO.
-fn runtime_header(structs: &[Struct]) -> String {
+fn runtime_header(structs: &[Struct]) -> (String, Vec<(StructId, Lines)>) {
     let mut header = "\
 #pragma once
 #include <stdckdint.h>
@@ -78,38 +137,56 @@ fn runtime_header(structs: &[Struct]) -> String {
     for ty in Type::PRIMITIVES.into_iter().filter(|ty| ty.is_integer()) {
         header.extend(operators.map(|op| helper(op, ty)));
     }
-    header.push_str(&struct_definitions(structs));
-    header
+    let before = line_count(&header);
+    let (definitions, mut lines) = struct_definitions(structs);
+    header.push_str(&definitions);
+    for (_, struct_lines) in &mut lines {
+        struct_lines.first += before;
+        struct_lines.last += before;
+    }
+    (header, lines)
 }
 
 /// A struct is defined after the structs it holds, since it holds them by value.
-fn struct_definitions(structs: &[Struct]) -> String {
+fn struct_definitions(structs: &[Struct]) -> (String, Vec<(StructId, Lines)>) {
     let mut done = vec![false; structs.len()];
     let mut text = String::new();
+    let mut lines = Vec::with_capacity(structs.len());
     for index in 0..structs.len() {
-        define_struct(StructId(index), structs, &mut done, &mut text);
+        define_struct(StructId(index), structs, &mut done, &mut text, &mut lines);
     }
-    text
+    (text, lines)
 }
 
-fn define_struct(id: StructId, structs: &[Struct], done: &mut [bool], text: &mut String) {
+/// Writes the struct after the ones it holds, and records the lines that it is on.
+fn define_struct(
+    id: StructId,
+    structs: &[Struct],
+    done: &mut [bool],
+    text: &mut String,
+    lines: &mut Vec<(StructId, Lines)>,
+) {
     if mem::replace(&mut done[id.0], true) {
         return;
     }
     let definition = &structs[id.0];
     for field in &definition.fields {
         if let Type::Struct(inner) = field.ty {
-            define_struct(inner, structs, done, text);
+            define_struct(inner, structs, done, text, lines);
         }
     }
     let name = struct_name(definition);
-    write!(text, "\ntypedef struct {name} {{\n").expect("writing to a String cannot fail");
+    text.push('\n');
+    let first = line_count(text) + 1;
+    writeln!(text, "typedef struct {name} {{").expect("writing to a String cannot fail");
     for field in &definition.fields {
         let field_type = c_type(field.ty, structs);
         let field_name = field_name(&field.name);
         writeln!(text, "    {field_type} {field_name};").expect("writing to a String cannot fail");
     }
     writeln!(text, "}} {name};").expect("writing to a String cannot fail");
+    let last = line_count(text);
+    lines.push((id, Lines { first, last }));
 }
 
 /// Like the names of procs, these start with a prefix of their own and never collide with them.
@@ -127,11 +204,23 @@ fn field_name(name: &str) -> String {
     }
 }
 
-fn module_files(module: &Module, main: &str, structs: &[Struct]) -> [File; 2] {
+fn module_files(module: &Module, main: &str, structs: &[Struct]) -> ([File; 2], Vec<Part>) {
     let name = &module.name;
     let emitter = Emitter {
         file: &module.path,
         structs,
+    };
+    let c_file: Box<str> = format!("{name}.c").into();
+    let mut parts = Vec::new();
+    let mut part = |kind, name: &str, gruv_lines, c_lines| {
+        parts.push(Part {
+            kind,
+            name: name.into(),
+            gruv_file: module.path.clone(),
+            gruv_lines,
+            c_file: c_file.clone(),
+            c_lines,
+        });
     };
     let mut header = "#pragma once\n#include \"gruv.h\"\n\n".to_owned();
     let mut source = format!("#include \"{name}.h\"\n");
@@ -153,9 +242,18 @@ fn module_files(module: &Module, main: &str, structs: &[Struct]) -> [File; 2] {
     }
     for raw in &module.raws {
         source.push('\n');
+        let first = line_count(&source) + 1;
         push_raw(&mut source, raw, &module.path, name);
+        let last = line_count(&source);
+        let newlines = line_count(&raw.text);
+        let gruv_lines = Lines {
+            first: raw.position.line,
+            last: raw.position.line + newlines,
+        };
+        part(PartKind::Raw, "", gruv_lines, Lines { first, last });
     }
     let mut bodies = String::new();
+    let mut proc_lines = Vec::new();
     source.push('\n');
     for proc in &module.procs {
         let signature = signature(name, proc, structs);
@@ -173,11 +271,26 @@ fn module_files(module: &Module, main: &str, structs: &[Struct]) -> [File; 2] {
             }
         };
         write!(bodies, "\n{signature} {{\n{body}}}\n").expect("writing to a String cannot fail");
+        // the definition starts after its blank line, and ends on the last line so far
+        let first = line_count(&bodies) - line_count(&body) - 1;
+        let c_lines = Lines {
+            first,
+            last: line_count(&bodies),
+        };
+        proc_lines.push((proc, c_lines));
+    }
+    let offset = line_count(&source);
+    for (proc, relative) in proc_lines {
+        let c_lines = Lines {
+            first: relative.first + offset,
+            last: relative.last + offset,
+        };
+        part(PartKind::Proc, &proc.name, proc.lines, c_lines);
     }
     source.push_str(&bodies);
     source.push_str(main);
     let source = number_resets(&source);
-    [
+    let files = [
         File {
             name: format!("{name}.h").into(),
             contents: header.into(),
@@ -186,7 +299,8 @@ fn module_files(module: &Module, main: &str, structs: &[Struct]) -> [File; 2] {
             name: format!("{name}.c").into(),
             contents: source.into(),
         },
-    ]
+    ];
+    (files, parts)
 }
 
 /// The text of a `raw` item, between `#line` directives: the C compiler then reports errors
