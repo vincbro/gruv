@@ -1,0 +1,15 @@
+// sanitize: attempting double-free
+raw {
+    #include <stdlib.h>
+}
+
+raw proc free_twice() {
+    // volatile, so the C compiler can't see that both are the same pointer
+    void *volatile p = malloc(16);
+    free(p);
+    free(p);
+}
+
+proc main() {
+    free_twice();
+}

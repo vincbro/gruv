@@ -91,6 +91,7 @@ The current build run takes another order, in [`GOAL.md`](GOAL.md): enums, gener
 - [x] Basic `import` and `pub` for files in the same folder
 - [x] `gruv build` and `gruv run` for a single file
 - [x] Test runner: programs that must compile, programs that must fail with a given error
+- [x] Memory checks on every test program and book example: ASan, UBSan and leaks (`just check-memory`, macOS)
 - [ ] Hello world runs
 - [ ] CI
 

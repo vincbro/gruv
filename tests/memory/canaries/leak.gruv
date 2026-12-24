@@ -1,0 +1,13 @@
+// leaks: 1 leak for
+// The pointer is still in a local when `main` returns, which `leaks` alone does not report.
+raw {
+    #include <stdlib.h>
+}
+
+raw proc make() *c::void {
+    return malloc(32);
+}
+
+proc main() {
+    let p = make();
+}

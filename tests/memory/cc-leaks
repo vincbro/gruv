@@ -1,0 +1,16 @@
+#!/bin/sh
+# A C compiler for `gruv` (the `CC` variable) whose executables check themselves for leaks:
+# the program is built as NAME.bin, with the `main` of `leak-main.c` around its own, and NAME
+# is a copy of `under-leaks`. This can't be the same build as the one with the sanitizers,
+# since `leaks` can't read a binary built with ASan.
+set -eu
+memory=$(dirname "$0")
+previous=
+for arg in "$@"; do
+    if [ "$previous" = -o ]; then executable=$arg; fi
+    previous=$arg
+done
+cc -std=c23 -c "$memory/leak-main.c" -o "$executable.main.o"
+cc -g -Dmain=gruv_program_main "$@" "$executable.main.o"
+mv "$executable" "$executable.bin"
+cp "$memory/under-leaks" "$executable"
