@@ -1,6 +1,6 @@
 use std::result;
 
-use crate::ast::Position;
+use crate::{ast::Position, code::Code};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
@@ -19,3 +19,29 @@ pub(crate) enum Error {
 }
 
 pub(crate) type Result<T> = result::Result<T, Error>;
+
+impl Error {
+    /// The stable code of this kind of error.
+    pub(crate) const fn code(&self) -> Code {
+        match self {
+            Self::UnterminatedCBlock(_) => Code::UnterminatedCBlock,
+            Self::UnterminatedString(_) => Code::UnterminatedString,
+            Self::BadEscape(_) => Code::BadEscape,
+            Self::UnexpectedCharacter(..) => Code::UnexpectedCharacter,
+            Self::IntegerTooLarge(_) => Code::IntegerTooLarge,
+            Self::InvalidFloat(_) => Code::InvalidFloat,
+        }
+    }
+
+    /// Where the error is found: the line and column in its file.
+    pub(crate) const fn position(&self) -> Position {
+        match self {
+            Self::UnterminatedCBlock(position)
+            | Self::UnterminatedString(position)
+            | Self::BadEscape(position)
+            | Self::UnexpectedCharacter(position, _)
+            | Self::IntegerTooLarge(position)
+            | Self::InvalidFloat(position) => *position,
+        }
+    }
+}

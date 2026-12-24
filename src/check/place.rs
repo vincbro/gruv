@@ -49,8 +49,8 @@ impl Checker<'_> {
         match &expr.kind {
             ExprKind::Name(name) => {
                 let variable = self.lookup(name, position)?;
-                if self.moved.contains(&variable.local) {
-                    return Err(Error::UseAfterMove(position, name.clone()));
+                if let Some(moved) = self.moved.get(&variable.local) {
+                    return Err(Error::UseAfterMove(position, name.clone(), *moved));
                 }
                 Ok(PlaceInfo {
                     through_pointer: matches!(variable.access, Access::Ref | Access::RefMut),

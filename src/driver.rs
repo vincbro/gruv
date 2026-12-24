@@ -8,56 +8,61 @@ use std::{
 
 pub(crate) use error::{Error, Result};
 
-use crate::{ast, check, emit, lexer, parser};
+use crate::{ast, emit, lexer, parser, query};
 
-struct Loaded {
-    name: Box<str>,
-    path: Box<Path>,
-    module: ast::Module,
+/// A file that is read and parsed.
+#[derive(Debug)]
+pub(crate) struct Loaded {
+    pub(crate) name: Box<str>,
+    pub(crate) path: Box<Path>,
+    pub(crate) module: ast::Module,
 }
 
 /// Compiles the program that starts in the Gruv file at `path` to C files.
 pub(crate) fn to_c(path: &Path) -> Result<Vec<emit::File>> {
     let loaded = load(path)?;
-    let files: Vec<_> = loaded
-        .iter()
-        .map(|file| (&*file.name, &file.module))
-        .collect();
-    let declarations = check::declare(&files).map_err(|error| match error {
-        check::Error::InFile(index, error) => at(&loaded[index].path, (*error).into()),
-        other => at(&loaded[0].path, other.into()),
-    })?;
-    declarations
-        .check_entry(&loaded[0].name)
-        .map_err(|err| at(&loaded[0].path, err.into()))?;
-    let modules = loaded
-        .iter()
-        .map(|file| checked(file, &declarations))
-        .collect::<Result<Vec<_>>>()?;
-    let (entry, imported) = modules
+    let analysis = query::analyze(&loaded).map_err(Error::Diagnostics)?;
+    let (entry, imported) = analysis
+        .modules
         .split_first()
         .expect("loading always yields the entry module first");
-    Ok(emit::emit(entry, imported, declarations.structs()))
+    Ok(emit::emit(entry, imported, analysis.declarations.structs()))
 }
 
-fn checked(file: &Loaded, declarations: &check::Declarations) -> Result<check::ir::Module> {
-    let checked = check::procs(&file.name, &file.module, declarations)
-        .map_err(|err| at(&file.path, err.into()))?;
-    Ok(check::ir::Module {
-        name: file.name.clone(),
-        path: file.path.display().to_string().into(),
-        imports: file
-            .module
-            .imports
-            .iter()
-            .map(|import| import.name.clone())
-            .collect(),
-        raws: file.module.raws.clone(),
-        procs: checked,
-    })
+/// Checks the Gruv file at `path` and returns all of its errors, none for a program that is
+/// fine. The files that it imports are the `.gruv` files in its folder.
+pub(crate) fn check(path: &Path) -> Result<Vec<query::Diagnostic>> {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let folder = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    let read_error = |err| Error::Read(folder.to_owned(), err);
+    let mut texts = Vec::new();
+    for entry in fs::read_dir(folder).map_err(read_error)? {
+        let found = entry.map_err(read_error)?.path();
+        let sibling = found.extension().is_some_and(|ext| ext == "gruv");
+        let name = found
+            .file_stem()
+            .map(|name| name.to_string_lossy().into_owned());
+        if let (true, Some(name)) = (sibling && found != path, name) {
+            let text = fs::read_to_string(&found).map_err(|err| Error::Read(found, err))?;
+            texts.push((name, text));
+        }
+    }
+    let text = fs::read_to_string(path).map_err(|err| Error::Read(path.to_owned(), err))?;
+    let imports: Vec<_> = texts
+        .iter()
+        .map(|(name, text)| query::Source { name, text })
+        .collect();
+    let entry = query::Source {
+        name: &stem,
+        text: &text,
+    };
+    Ok(query::check_sources(entry, &imports))
 }
 
-fn at(path: &Path, error: Error) -> Error {
+pub(crate) fn at(path: &Path, error: Error) -> Error {
     Error::At {
         path: path.to_owned(),
         error: error.into(),
@@ -75,34 +80,47 @@ fn is_module_name(name: &str) -> bool {
         && name != "c"
 }
 
-fn parse_file(path: &Path, source: &str) -> Result<ast::Module> {
+/// Parses `source`, the text of the file at `path` that is the module `name`.
+pub(crate) fn parse_file(name: &str, path: &Path, source: &str) -> Result<Loaded> {
     let tokens = lexer::lex(source).map_err(|err| at(path, err.into()))?;
-    parser::parse(&tokens).map_err(|err| at(path, err.into()))
+    let module = parser::parse(&tokens).map_err(|err| at(path, err.into()))?;
+    Ok(Loaded {
+        name: name.into(),
+        path: path.into(),
+        module,
+    })
 }
 
 /// Reads the entry file and everything it imports, directly or not. The entry is first.
 fn load(path: &Path) -> Result<Vec<Loaded>> {
     let source = fs::read_to_string(path).map_err(|err| Error::Read(path.to_owned(), err))?;
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    if !is_module_name(&stem) {
-        return Err(Error::ModuleName(stem.into()));
-    }
-    let entry = parse_file(path, &source)?;
-    let mut loaded = vec![Loaded {
-        name: stem.into(),
-        path: path.into(),
-        module: entry,
-    }];
+    check_module_name(&stem)?;
+    let entry = parse_file(&stem, path, &source)?;
+    load_imports(entry, load_import)
+}
+
+/// The entry file and everything it imports, directly or not, with the entry first.
+/// `find` gets each import of a file that is not loaded yet.
+pub(crate) fn load_imports(
+    entry: Loaded,
+    mut find: impl FnMut(&Loaded, &ast::Import) -> Result<Loaded>,
+) -> Result<Vec<Loaded>> {
+    let mut loaded = vec![entry];
     let mut next = 0;
     while let Some(file) = loaded.get(next) {
-        let found = unloaded_imports(file, &loaded)?;
+        let found = unloaded_imports(file, &loaded, &mut find)?;
         loaded.extend(found);
         next += 1;
     }
     Ok(loaded)
 }
 
-fn unloaded_imports(file: &Loaded, loaded: &[Loaded]) -> Result<Vec<Loaded>> {
+fn unloaded_imports(
+    file: &Loaded,
+    loaded: &[Loaded],
+    find: &mut impl FnMut(&Loaded, &ast::Import) -> Result<Loaded>,
+) -> Result<Vec<Loaded>> {
     let mut found: Vec<Loaded> = Vec::new();
     for import in &file.module.imports {
         let known = loaded
@@ -110,29 +128,40 @@ fn unloaded_imports(file: &Loaded, loaded: &[Loaded]) -> Result<Vec<Loaded>> {
             .chain(&found)
             .any(|other| other.name == import.name);
         if !known {
-            found.push(load_import(file, import)?);
+            found.push(find(file, import)?);
         }
     }
     Ok(found)
 }
 
-fn load_import(importer: &Loaded, import: &ast::Import) -> Result<Loaded> {
-    let name = import.name.clone();
-    if !is_module_name(&name) {
-        return Err(at(&importer.path, Error::ImportName(import.position, name)));
+/// Fails if `import` does not name a module.
+pub(crate) fn check_import_name(importer: &Loaded, import: &ast::Import) -> Result<()> {
+    if is_module_name(&import.name) {
+        return Ok(());
     }
+    let error = Error::ImportName(import.position, import.name.clone());
+    Err(at(&importer.path, error))
+}
+
+/// Fails if `name`, from a file name, cannot be a module name.
+pub(crate) fn check_module_name(name: &str) -> Result<()> {
+    if is_module_name(name) {
+        Ok(())
+    } else {
+        Err(Error::ModuleName(name.into()))
+    }
+}
+
+fn load_import(importer: &Loaded, import: &ast::Import) -> Result<Loaded> {
+    check_import_name(importer, import)?;
+    let name = import.name.clone();
     let path = importer.path.with_file_name(format!("{name}.gruv"));
     if !exists_with_this_case(&path)? {
         let error = Error::ModuleNotFound(import.position, name);
         return Err(at(&importer.path, error));
     }
     let source = fs::read_to_string(&path).map_err(|err| Error::Read(path.clone(), err))?;
-    let module = parse_file(&path, &source)?;
-    Ok(Loaded {
-        name,
-        path: path.into(),
-        module,
-    })
+    parse_file(&name, &path, &source)
 }
 
 /// Unlike opening the file, this does not find `Player.gruv` when asked for `player.gruv`
