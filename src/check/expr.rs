@@ -1,0 +1,310 @@
+use super::{
+    Checker, Error, Result,
+    call::MethodCall,
+    ir::{self, Type},
+    place,
+};
+use crate::ast::{self, BinaryOp, ExprKind, Position, UnaryOp};
+
+/// Whether the type of `expr` is decided by its surroundings, as with `1` or `2 + 3`.
+fn is_untyped(expr: &ast::Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Integer(_) | ExprKind::Float(_) => true,
+        ExprKind::Unary(UnaryOp::Negate, operand) => is_untyped(operand),
+        ExprKind::Binary(_, left, right) => is_untyped(left) && is_untyped(right),
+        _ => false,
+    }
+}
+
+pub(super) fn operand_fits(op: BinaryOp, ty: Type) -> bool {
+    match op {
+        BinaryOp::And | BinaryOp::Or => ty == Type::Bool,
+        // what `==` means on a struct is undecided
+        BinaryOp::Equal | BinaryOp::NotEqual => !matches!(ty, Type::Struct(_)),
+        BinaryOp::WrappingAdd | BinaryOp::Remainder => ty.is_integer(),
+        _ => ty.is_integer() || ty.is_float(),
+    }
+}
+
+impl Checker<'_> {
+    fn integer(&self, value: i128, expected: Option<Type>, position: Position) -> Result<ir::Expr> {
+        let ty = expected.unwrap_or(Type::I32);
+        let Some((min, max)) = ty.range() else {
+            return Err(Error::Mismatch {
+                position,
+                expected: self.name_of(ty),
+                found: "integer".to_owned(),
+            });
+        };
+        if value < min || value > max {
+            return Err(Error::OutOfRange {
+                position,
+                value,
+                ty: self.name_of(ty),
+            });
+        }
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Integer(value),
+            ty: Some(ty),
+            position,
+        })
+    }
+
+    fn float(&self, value: f64, expected: Option<Type>, position: Position) -> Result<ir::Expr> {
+        let ty = expected.unwrap_or(Type::F64);
+        if !ty.is_float() {
+            return Err(Error::Mismatch {
+                position,
+                expected: self.name_of(ty),
+                found: "float".to_owned(),
+            });
+        }
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Float(value),
+            ty: Some(ty),
+            position,
+        })
+    }
+
+    /// Checks an expression that must produce a value, of type `expected` if given.
+    pub(super) fn expr(&mut self, expr: &ast::Expr, expected: Option<Type>) -> Result<ir::Expr> {
+        let position = expr.position;
+        match &expr.kind {
+            ExprKind::Integer(value) => self.integer((*value).into(), expected, position),
+            ExprKind::Float(value) => self.float(*value, expected, position),
+            ExprKind::Bool(value) => {
+                let ty = Some(self.expect(Type::Bool, expected, position)?);
+                Ok(ir::Expr {
+                    kind: ir::ExprKind::Bool(*value),
+                    ty,
+                    position,
+                })
+            }
+            ExprKind::Name(_) | ExprKind::Field(..) => {
+                let info = self.place(expr)?;
+                Err(Error::NeedsMode {
+                    position,
+                    text: place::text(expr),
+                    ty: self.name_of(info.ty),
+                })
+            }
+            ExprKind::Call(callee, args) => {
+                let call = self.call(callee, args, position)?;
+                self.call_value(call, &callee.name, expected, position)
+            }
+            ExprKind::Method {
+                receiver,
+                name,
+                args,
+            } => {
+                let method = MethodCall {
+                    receiver,
+                    name,
+                    args,
+                    position,
+                };
+                let call = self.method(&method, false)?;
+                self.call_value(call, name, expected, position)
+            }
+            ExprKind::Struct(literal) => self.struct_literal(literal, expected, position),
+            ExprKind::Borrow { .. } => Err(Error::BorrowPlacement(position)),
+            ExprKind::Move { inner, mutable } => {
+                if let Some(method) = MethodCall::of(inner) {
+                    let call = self.consuming_method(&method, *mutable)?;
+                    return self.call_value(call, method.name, expected, position);
+                }
+                let info = self.place(inner)?;
+                let moved = self.take(&info, inner, position)?;
+                self.expect(info.ty, expected, position)?;
+                Ok(moved)
+            }
+            ExprKind::Str(_) => Err(Error::StringNeedsBorrow(position)),
+            ExprKind::Unary(op, operand) => self.unary(*op, operand, expected, position),
+            ExprKind::Binary(op, left, right) => self.binary(*op, left, right, expected, position),
+        }
+    }
+
+    /// Checks an operand of an operator or a condition. A variable or a field is read in
+    /// place there, without moving or copying it.
+    pub(super) fn operand(&mut self, expr: &ast::Expr, expected: Option<Type>) -> Result<ir::Expr> {
+        if !matches!(expr.kind, ExprKind::Name(_) | ExprKind::Field(..)) {
+            return self.expr(expr, expected);
+        }
+        let info = self.place(expr)?;
+        if let Type::Struct(_) = info.ty {
+            return Err(Error::NeedsMode {
+                position: expr.position,
+                text: place::text(expr),
+                ty: self.name_of(info.ty),
+            });
+        }
+        self.expect(info.ty, expected, expr.position)?;
+        Ok(Self::read(&info, expr.position))
+    }
+
+    /// The value of a call, which has to exist and be of the type `expected`.
+    fn call_value(
+        &self,
+        call: ir::Expr,
+        name: &str,
+        expected: Option<Type>,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let ty = call
+            .ty
+            .ok_or_else(|| Error::NoValue(position, name.into()))?;
+        self.expect(ty, expected, position)?;
+        Ok(call)
+    }
+
+    fn struct_literal(
+        &mut self,
+        literal: &ast::StructLiteral,
+        expected: Option<Type>,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let module = self.module;
+        let written = ast::TypeName {
+            modifier: ast::Modifier::Bare,
+            pointer: false,
+            module: literal.module.clone(),
+            name: literal.name.clone(),
+            position,
+        };
+        let ty = module
+            .declarations
+            .resolve_type(module.name, module.imports, &written)?;
+        let Type::Struct(id) = ty else {
+            return Err(Error::UnknownType(position, literal.name.clone()));
+        };
+        self.expect(ty, expected, position)?;
+        let declarations = module.declarations;
+        let definition = declarations.struct_def(id);
+        if !definition.open && *definition.module != *module.name {
+            return Err(Error::PrivateConstruction {
+                position,
+                name: definition.name.clone(),
+                module: definition.module.clone(),
+            });
+        }
+        let mut values: Vec<(Box<str>, ir::Expr)> = Vec::with_capacity(literal.fields.len());
+        let mut moves = Vec::with_capacity(literal.fields.len());
+        for init in &literal.fields {
+            let field = definition
+                .field(&init.name)
+                .ok_or_else(|| Error::UnknownField {
+                    position: init.position,
+                    name: definition.name.clone(),
+                    field: init.name.clone(),
+                })?;
+            if values.iter().any(|(name, _)| *name == init.name) {
+                return Err(Error::FieldSetTwice(init.position, init.name.clone()));
+            }
+            let before = self.moved.clone();
+            let value = self.expr(&init.value, Some(field.ty))?;
+            moves.push(self.moves_since(&before));
+            values.push((init.name.clone(), value));
+        }
+        if let Some(missing) = definition
+            .fields
+            .iter()
+            .find(|field| !values.iter().any(|(name, _)| *name == field.name))
+        {
+            return Err(Error::MissingField(
+                position,
+                definition.name.clone(),
+                missing.name.clone(),
+            ));
+        }
+        let operands: Vec<&ir::Expr> = values.iter().map(|(_, value)| value).collect();
+        Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        Ok(ir::Expr {
+            kind: ir::ExprKind::Struct(id, values.into_iter().collect()),
+            ty: Some(ty),
+            position,
+        })
+    }
+
+    fn unary(
+        &mut self,
+        op: UnaryOp,
+        operand: &ast::Expr,
+        expected: Option<Type>,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        // `-128` is one literal: 128 on its own would not fit in an i8
+        if let (UnaryOp::Negate, ExprKind::Integer(value)) = (op, &operand.kind) {
+            return self.integer(-i128::from(*value), expected, position);
+        }
+        let operand = match op {
+            UnaryOp::Not => self.operand(operand, Some(Type::Bool))?,
+            UnaryOp::Negate => self.operand(operand, expected)?,
+        };
+        let ty = operand
+            .ty
+            .expect("`expr` only returns expressions that have a value");
+        self.expect(ty, expected, position)?;
+        if op == UnaryOp::Negate && !(ty.is_integer() || ty.is_float()) {
+            return Err(Error::InvalidOperand {
+                position,
+                op: "-",
+                ty: self.name_of(ty),
+            });
+        }
+        let kind = ir::ExprKind::Unary(op, Box::new(operand));
+        Ok(ir::Expr {
+            kind,
+            ty: Some(ty),
+            position,
+        })
+    }
+
+    fn binary(
+        &mut self,
+        op: BinaryOp,
+        left: &ast::Expr,
+        right: &ast::Expr,
+        expected: Option<Type>,
+        position: Position,
+    ) -> Result<ir::Expr> {
+        let (hint, result) = match op {
+            BinaryOp::And | BinaryOp::Or => (Some(Type::Bool), Some(Type::Bool)),
+            BinaryOp::Equal
+            | BinaryOp::NotEqual
+            | BinaryOp::Less
+            | BinaryOp::LessEqual
+            | BinaryOp::Greater
+            | BinaryOp::GreaterEqual => (None, Some(Type::Bool)),
+            _ => (expected, None),
+        };
+        let before = self.moved.clone();
+        // the side with a known type decides what a literal on the other side is
+        let (left, right, moves) = if is_untyped(left) && !is_untyped(right) {
+            let right = self.operand(right, hint)?;
+            let right_moves = self.moves_since(&before);
+            let left = self.operand(left, right.ty)?;
+            (left, right, [Vec::new(), right_moves])
+        } else {
+            let left = self.operand(left, hint)?;
+            let left_moves = self.moves_since(&before);
+            let mid = self.moved.clone();
+            let right = self.operand(right, left.ty)?;
+            let right_moves = self.moves_since(&mid);
+            (left, right, [left_moves, right_moves])
+        };
+        Self::reject_ambiguous_moves(&[&left, &right], &moves, position)?;
+        let operands = left
+            .ty
+            .expect("`expr` only returns expressions that have a value");
+        if !operand_fits(op, operands) {
+            return Err(Error::InvalidOperand {
+                position,
+                op: op.symbol(),
+                ty: self.name_of(operands),
+            });
+        }
+        let ty = Some(self.expect(result.unwrap_or(operands), expected, position)?);
+        let kind = ir::ExprKind::Binary(op, Box::new(left), Box::new(right));
+        Ok(ir::Expr { kind, ty, position })
+    }
+}

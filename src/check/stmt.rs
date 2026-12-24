@@ -1,0 +1,241 @@
+use std::collections::HashMap;
+
+use super::{
+    Checker, Error, Result,
+    call::MethodCall,
+    expr,
+    ir::{self, CType, Place, Type},
+    variable::Access,
+};
+use crate::ast::{self, BinaryOp, ExprKind, Position, StmtKind};
+
+/// What a `let` allows to be done with what it declares.
+#[derive(Clone, Copy)]
+struct Binding {
+    /// `let mut x`: `x` can be assigned a new value.
+    reassignable: bool,
+    /// `let x = mut value`: the value can be written to.
+    writable: bool,
+}
+
+impl Checker<'_> {
+    pub(super) fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
+        self.scopes.push(HashMap::new());
+        let checked = stmts.iter().map(|stmt| self.stmt(stmt)).collect();
+        self.scopes.pop();
+        self.check_invariants();
+        checked
+    }
+
+    pub(super) fn stmt(&mut self, stmt: &ast::Stmt) -> Result<ir::Stmt> {
+        let position = stmt.position;
+        Ok(match &stmt.kind {
+            StmtKind::Let {
+                name,
+                mutable,
+                writable,
+                annotation,
+                value,
+            } => {
+                let binding = Binding {
+                    reassignable: *mutable,
+                    writable: *writable,
+                };
+                self.let_stmt(name, binding, annotation.as_ref(), value, position)?
+            }
+            StmtKind::Assign { target, op, value } => self.assign(target, *op, value, position)?,
+            StmtKind::Expr(expr) => self.expr_stmt(expr)?,
+            StmtKind::If {
+                condition,
+                then,
+                otherwise,
+            } => self.if_stmt(condition, then, otherwise)?,
+            StmtKind::While {
+                condition,
+                step,
+                body,
+            } => self.while_stmt(condition, step.as_deref(), body, position)?,
+            StmtKind::Break | StmtKind::Continue if self.loops.is_empty() => {
+                return Err(Error::OutsideLoop(position));
+            }
+            StmtKind::Break => {
+                let moved = self.moved.clone();
+                self.innermost_loop().breaks.push(moved);
+                ir::Stmt::Break
+            }
+            StmtKind::Continue => {
+                let moved = self.moved.clone();
+                self.innermost_loop().continues.push(moved);
+                ir::Stmt::Continue
+            }
+            StmtKind::Return(value) => self.return_stmt(value.as_ref(), position)?,
+        })
+    }
+
+    fn let_stmt(
+        &mut self,
+        name: &str,
+        binding: Binding,
+        annotation: Option<&ast::TypeName>,
+        value: &ast::Expr,
+        position: Position,
+    ) -> Result<ir::Stmt> {
+        if let ExprKind::Str(text) = &value.kind {
+            return self.string_let(name, annotation, text, position);
+        }
+        let annotated = annotation
+            .map(|annotation| {
+                if annotation.modifier != ast::Modifier::Bare {
+                    return Err(Error::LocalModifier(annotation.position));
+                }
+                let module = self.module;
+                module
+                    .declarations
+                    .resolve_type(module.name, module.imports, annotation)
+            })
+            .transpose()?;
+        // checked before the name is declared, so `let x = x + 1` reads the outer `x`
+        let checked = self.expr(value, annotated)?;
+        let ty = checked
+            .ty
+            .expect("`expr` only returns expressions that have a value");
+        if self.scope_mut().contains_key(name) {
+            return Err(Error::DuplicateVariable(position, name.into()));
+        }
+        let moved_writable = matches!(value.kind, ExprKind::Move { mutable: true, .. });
+        let writable = binding.writable || moved_writable;
+        let local = self.declare(name, ty, Access::Owned { writable }, binding.reassignable);
+        Ok(ir::Stmt::Let {
+            local,
+            ty,
+            pointer: false,
+            value: checked,
+        })
+    }
+
+    /// `let a = "text";`, or `let a: &c::char = "text";`: a borrow of a string that lives for the
+    /// whole program, which is the one borrow that can be kept in a variable for now.
+    fn string_let(
+        &mut self,
+        name: &str,
+        annotation: Option<&ast::TypeName>,
+        text: &str,
+        position: Position,
+    ) -> Result<ir::Stmt> {
+        if let Some(annotation) = annotation {
+            let module = self.module;
+            let ty = module
+                .declarations
+                .resolve_type(module.name, module.imports, annotation)?;
+            let borrow = ast::Modifier::Borrow { mutable: false };
+            if ty != Type::CType(CType::Char) || annotation.modifier != borrow {
+                return Err(Error::StringType(position));
+            }
+        }
+        if self.scope_mut().contains_key(name) {
+            return Err(Error::DuplicateVariable(position, name.into()));
+        }
+        let ty = Type::CType(CType::Char);
+        let local = self.declare(name, ty, Access::Ref, false);
+        Ok(ir::Stmt::Let {
+            local,
+            ty,
+            pointer: true,
+            value: ir::Expr {
+                kind: ir::ExprKind::Str(text.into()),
+                ty: Some(ty),
+                position,
+            },
+        })
+    }
+
+    fn assign(
+        &mut self,
+        target: &ast::Expr,
+        op: Option<BinaryOp>,
+        value: &ast::Expr,
+        position: Position,
+    ) -> Result<ir::Stmt> {
+        let (place, ty, whole) = if let ExprKind::Name(name) = &target.kind {
+            let variable = self.lookup(name, position)?;
+            if !matches!(variable.access, Access::Owned { .. }) {
+                return Err(Error::AssignBorrow(position, name.clone()));
+            }
+            if !variable.reassignable {
+                return Err(Error::NotMutable(position, name.clone()));
+            }
+            if op.is_some() && self.moved.contains(&variable.local) {
+                return Err(Error::UseAfterMove(position, name.clone()));
+            }
+            let place = Place {
+                local: variable.local.clone(),
+                through_pointer: false,
+                fields: Box::default(),
+            };
+            (place, variable.ty, Some(variable.local))
+        } else {
+            let info = self.place(target)?;
+            Self::require_writable(&info, target.position)?;
+            (info.to_place(), info.ty, None)
+        };
+        let mut value = if op.is_some() {
+            self.operand(value, Some(ty))?
+        } else {
+            self.expr(value, Some(ty))?
+        };
+        if let Some(op) = op {
+            if !expr::operand_fits(op, ty) {
+                return Err(Error::InvalidOperand {
+                    position,
+                    op: op.symbol(),
+                    ty: self.name_of(ty),
+                });
+            }
+            let current = ir::Expr {
+                kind: ir::ExprKind::Place(place.clone()),
+                ty: Some(ty),
+                position,
+            };
+            let kind = ir::ExprKind::Binary(op, Box::new(current), Box::new(value));
+            value = ir::Expr {
+                kind,
+                ty: Some(ty),
+                position,
+            };
+        }
+        if let (Some(local), None) = (whole, op) {
+            // a new value takes the place of a moved one
+            self.moved.remove(&local);
+        }
+        Ok(ir::Stmt::Assign {
+            target: place,
+            value,
+        })
+    }
+
+    fn expr_stmt(&mut self, expr: &ast::Expr) -> Result<ir::Stmt> {
+        let call = if let ExprKind::Call(callee, args) = &expr.kind {
+            self.call(callee, args, expr.position)?
+        } else if let Some(method) = MethodCall::of(expr) {
+            self.method(&method, false)?
+        } else if let Some((method, mutable)) = MethodCall::consumed(expr) {
+            self.consuming_method(&method, mutable)?
+        } else {
+            return Err(Error::UnusedExpression(expr.position));
+        };
+        Ok(ir::Stmt::Expr(call))
+    }
+
+    fn return_stmt(&mut self, value: Option<&ast::Expr>, position: Position) -> Result<ir::Stmt> {
+        match (value, self.returns) {
+            (None, None) => Ok(ir::Stmt::Return(None)),
+            (Some(value), Some(ty)) => Ok(ir::Stmt::Return(Some(self.expr(value, Some(ty))?))),
+            (Some(_), None) => Err(Error::UnexpectedReturnValue(position)),
+            (None, Some(ty)) => Err(Error::Mismatch {
+                position,
+                expected: self.name_of(ty),
+                found: "nothing".to_owned(),
+            }),
+        }
+    }
+}
