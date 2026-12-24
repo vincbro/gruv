@@ -1,0 +1,19 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+proc main() {
+    let total = t(1) - t(2) * t(3);
+    end();
+}

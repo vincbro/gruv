@@ -1,0 +1,27 @@
+// prints: 1456
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+proc add(a: i32, b: i32) i32 {
+    return a + b;
+}
+
+proc main() {
+    if t(1) == 2 && add(t(2), t(3)) > 0 {
+        t(9);
+    }
+    if t(4) == 4 && add(t(5), t(6)) > 0 {
+        end();
+    }
+}

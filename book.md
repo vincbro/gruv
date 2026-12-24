@@ -516,7 +516,7 @@ proc main() i32 {
 }
 ```
 
-One more rule, because C doesn't say in which order the arguments of a call run: a variable that is moved by one argument can't be used by another.
+Arguments, operands and the fields of a struct literal run from left to right, always. C leaves that order to the compiler, so Gruv writes it into the C it generates, with temporaries where it matters (`tests/programs/order_*.gruv` show it). One more rule: a variable that is moved by one argument can't be used by another, even though the order is defined. That is stricter than it has to be (`HOLES.md`).
 
 ```gruv
 // error: `p` is moved and used in the same call
@@ -961,4 +961,4 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 
-Also open, and only in the spec and `HOLES.md` so far: the order C runs arguments and operands in and what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
+Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

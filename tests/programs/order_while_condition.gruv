@@ -1,0 +1,28 @@
+// prints: 012345
+raw {
+    #include <stdio.h>
+}
+
+raw proc t(n: i32) i32 {
+    printf("%d", n);
+    return n;
+}
+
+raw proc end() {
+    printf("\n");
+}
+
+
+proc both_below(a: i32, b: i32, n: i32) bool {
+    return a < n && b < n;
+}
+
+proc main() {
+    let mut i = 0;
+    while both_below(t(i.copy()), t(i.copy() + 1), 4) : (i += 2) {
+        if i == 2 {
+            continue;
+        }
+    }
+    end();
+}

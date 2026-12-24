@@ -1,0 +1,18 @@
+// panic: division
+raw {
+    #include <stdio.h>
+}
+
+raw proc loud(n: i32) i32 {
+    printf("loud\n");
+    return n;
+}
+
+proc pair(a: i32, b: i32) i32 {
+    return a + b;
+}
+
+proc main() {
+    let zero = 0;
+    let total = pair(5 / zero, loud(1));
+}
