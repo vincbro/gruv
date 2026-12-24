@@ -34,6 +34,37 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Leaning:** an operand of any operator that is not a place and owes memory is an error, or the operator takes a borrow of a temporary and the temporary must then be freed (which needs the temporary rule of "a field or a method on a call result"). The first is the simple, safe choice.
 - **Test:** none: the suite cannot hold a program that is accepted and leaks. `tests/programs/attack5_compare_a_pointer_after_it_was_freed` and `attack5_compare_two_named_owners_then_free_both` pin the cases around it.
 
+### `inspect` names one disposal when the paths disagree
+
+- **Status:** open (a tool says less than the checker knows)
+- **Found:** attacking the tools on ownership programs (slice P3e), 2026-12-24.
+- **Hole:** an owner that one branch frees and the other leaks is reported with a single `disposal`, the one of the first branch that was read. The checker accepts the program, since each path disposes of the owner once, but an agent that reads `"disposal": "freed"` believes that the memory is freed on every path. In:
+
+  ```gruv
+  raw {
+      #include <stdlib.h>
+  }
+
+  raw alloc(n: usize) @*c::void {
+      return calloc(n, 1);
+  }
+
+  proc main() {
+      let d = alloc(4);
+      let n = 1;
+      if n == 1 {
+          @d.free();
+      } else {
+          @d.leak();
+      }
+      let e = 2;
+  }
+  ```
+
+  `gruv inspect FILE 17` says `"disposal": "freed"` for `d` (and `"leaked"` when the two branches are swapped). `moved` says `every_path`, which is right.
+- **Leaning:** `disposal` is a list of the ways that paths end, or `mixed`, in the way that `moved` says `some_path`.
+- **Test:** none yet. `tests/attack5.rs` pins the single-path cases.
+
 ### a `while true` that leaves through `break` after freeing is rejected
 
 - **Status:** open (rejects a safe program)
