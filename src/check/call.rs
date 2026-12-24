@@ -439,7 +439,37 @@ impl Checker<'_> {
             Type::Enum(id) => declarations.enum_def(id).module.clone(),
             _ => return false,
         };
-        declarations.proc_signature(&owner, "free").is_some()
+        declarations
+            .proc_signature(&owner, "free")
+            .and_then(|signature| signature.params.first().map(|param| param.ty))
+            == Some(ty.thaw())
+    }
+
+    /// The name of a struct or an enum held somewhere inside `ty` that has a `free` of its own,
+    /// which the generated cleanup would walk past.
+    fn inner_own_free(&self, ty: Type) -> Option<String> {
+        let declarations = self.module.declarations;
+        let held: Vec<Type> = match ty.thaw() {
+            Type::Struct(id) => declarations
+                .struct_def(id)
+                .fields
+                .iter()
+                .map(|field| field.ty)
+                .collect(),
+            Type::Enum(id) => declarations
+                .enum_def(id)
+                .variants
+                .iter()
+                .flat_map(|variant| variant.data.iter().copied())
+                .collect(),
+            _ => return None,
+        };
+        held.into_iter().find_map(|inner| {
+            if self.has_own_free(inner) {
+                return Some(declarations.name_of(inner));
+            }
+            self.inner_own_free(inner)
+        })
     }
 
     /// `@x.free()` and `@x.leak()`: `x` gives up its duty to be freed, and `free` also
@@ -463,6 +493,9 @@ impl Checker<'_> {
             return Err(Error::DisposeArguments(position, name.into()));
         }
         let leak = name == "leak";
+        if !leak && let Some(inner) = self.inner_own_free(info.ty) {
+            return Err(Error::HiddenFree(position, inner.into()));
+        }
         let disposal = if leak {
             Disposal::Leaked
         } else {

@@ -1,0 +1,29 @@
+// error: has a `free` of its own
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+raw release(f: @File) {
+    free(f.handle);
+}
+
+struct File {
+    handle: @*c::void,
+}
+
+struct Pair {
+    file: @File,
+}
+
+proc free(f: @File) {
+    release(@f);
+}
+
+proc main() {
+    let p = Pair { file: File { handle: alloc(4) } };
+    @p.free();
+}

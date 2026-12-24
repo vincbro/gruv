@@ -350,6 +350,10 @@ pub(crate) enum Error {
     DeferJump(Position, &'static str),
     #[error("{0}: a `defer` cannot be written inside a deferred block")]
     DeferNested(Position),
+    #[error(
+        "{0}: `{1}` has a `free` of its own, which the generated cleanup of what holds it does not call: free `{1}` first, or leak it"
+    )]
+    HiddenFree(Position, Box<str>),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -475,6 +479,7 @@ impl Error {
             Self::DeferOutput(..) => Code::DeferOutput,
             Self::DeferJump(..) => Code::DeferJump,
             Self::DeferNested(..) => Code::DeferNested,
+            Self::HiddenFree(..) => Code::HiddenFree,
             _ => unreachable!("`code` lists the other errors"),
         }
     }
@@ -593,6 +598,7 @@ impl Error {
             | Self::DeferOutput(position, ..)
             | Self::DeferJump(position, ..)
             | Self::DeferNested(position, ..)
+            | Self::HiddenFree(position, ..)
             | Self::BorrowedByMatch(position, ..) => *position,
             _ => unreachable!("`position` lists the other errors"),
         }

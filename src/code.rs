@@ -162,6 +162,7 @@ codes! {
     DeferOutput = "E0406", "`defer (&output)` is not in the outermost scope of a function that returns a value.";
     DeferJump = "E0407", "A deferred block returns, or breaks or continues a loop that it is not inside.";
     DeferNested = "E0408", "A `defer` is written inside a deferred block.";
+    HiddenFree = "E0409", "The built-in `free` is called on a value that holds a type with a `free` of its own, which the generated cleanup does not call.";
 }
 
 #[cfg(test)]
