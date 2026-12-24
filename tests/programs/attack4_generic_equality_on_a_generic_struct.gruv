@@ -1,0 +1,13 @@
+// error: holds a `Box<i32>`
+struct Box<T> {
+    inner: T,
+}
+
+proc main() i32 {
+    let a = Box { inner: 1 };
+    let b = Box { inner: 1 };
+    if a == b {
+        return 1;
+    }
+    return 0;
+}

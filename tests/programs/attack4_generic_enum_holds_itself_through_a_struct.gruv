@@ -1,0 +1,13 @@
+// error: contains itself, so it would be infinitely large
+struct Box<T> {
+    inner: T,
+}
+
+enum Tree<T> {
+    Leaf(T),
+    Node(Box<Tree<T>>),
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,17 @@
+// exit: 3
+struct Box1 {
+    n: i32,
+}
+
+proc wrap<T>(a: T) Maybe<T> {
+    return Maybe::Some(a);
+}
+
+proc main() i32 {
+    let b = Box1 { n: 3 };
+    let m = wrap(@b);
+    match @m {
+        Maybe::Some(x) => { return x.n.copy(); }
+        Maybe::None => { return 0; }
+    }
+}

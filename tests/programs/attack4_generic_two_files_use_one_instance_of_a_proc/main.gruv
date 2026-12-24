@@ -1,0 +1,9 @@
+// exit: 7
+import lib;
+import other;
+
+proc main() i32 {
+    let a = lib::keep(3);
+    let b = other::three();
+    return a + b + other::flag();
+}

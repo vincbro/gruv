@@ -1,0 +1,13 @@
+// exit: 4
+enum E<Some> {
+    Some(Some),
+    None,
+}
+
+proc main() i32 {
+    let e = E::Some(4);
+    match @e {
+        E::Some(n) => { return n.copy(); }
+        E::None => { return 0; }
+    }
+}

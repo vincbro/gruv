@@ -1,0 +1,13 @@
+// exit: 5
+struct Point {
+    x: i32,
+}
+
+proc f<Point>(a: Point) Point {
+    return a;
+}
+
+proc main() i32 {
+    let p = f(5);
+    return p.copy();
+}

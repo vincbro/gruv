@@ -1,0 +1,9 @@
+// exit: 3
+struct Box<T> {
+    inner: T,
+}
+
+proc main() i32 {
+    let a = Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: Box { inner: 3 } } } } } } } } } } } } } } } } } } } } };
+    return a.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.inner.copy();
+}

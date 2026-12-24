@@ -1,0 +1,29 @@
+// exit: 12
+struct A_B {
+    x: i32,
+}
+struct A {
+    x: i32,
+    y: i32,
+    z: i32,
+}
+struct B_C {
+    x: i32,
+}
+struct C {
+    x: i32,
+}
+struct B {
+    x: i32,
+}
+
+struct Pair<X, Y> {
+    first: X,
+    second: Y,
+}
+
+proc main() i32 {
+    let p = Pair { first: A_B { x: 1 }, second: C { x: 2 } };
+    let q = Pair { first: A { x: 4, y: 5, z: 0 }, second: B_C { x: 6 } };
+    return p.first.x + q.first.y + q.second.x;
+}

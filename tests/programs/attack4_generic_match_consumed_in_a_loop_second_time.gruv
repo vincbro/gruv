@@ -1,0 +1,12 @@
+// error: `m` is moved in a loop
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::Some(1);
+    let mut i = 0;
+    while i < 3 {
+        match @m {
+            Maybe::Some(n) => { i += 1; }
+            Maybe::None => { i += 1; }
+        }
+    }
+    return 0;
+}

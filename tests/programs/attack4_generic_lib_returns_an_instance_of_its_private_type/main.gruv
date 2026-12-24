@@ -1,0 +1,7 @@
+// error: shows the private type `Box<Hidden>`
+import lib;
+
+proc main() i32 {
+    let b = lib::make();
+    return 0;
+}

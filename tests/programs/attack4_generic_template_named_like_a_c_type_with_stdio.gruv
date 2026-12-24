@@ -1,0 +1,18 @@
+// exit: 3
+raw {
+    #include <stdio.h>
+    #include <stdint.h>
+}
+struct FILE<T> {
+    inner: T,
+}
+enum NULL<T> {
+    EOF,
+    Some(T),
+}
+
+proc main() i32 {
+    let a = FILE { inner: 3 };
+    let b: NULL<i32> = NULL::EOF;
+    return a.inner.copy();
+}

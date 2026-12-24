@@ -1,0 +1,9 @@
+// error: contains itself, so it would be infinitely large
+struct Tree<T> {
+    kids: Result<Tree<T>, i32>,
+    v: T,
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,17 @@
+// error: builds a type from itself without end
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+struct Node<T> {
+    next: Pair<Node<Pair<T, T>>, i32>,
+}
+
+proc f(n: &Node<i32>) {
+    return;
+}
+
+proc main() i32 {
+    return 0;
+}

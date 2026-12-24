@@ -1,0 +1,13 @@
+// exit: 4
+func keep<T>(a: T) T {
+    return a;
+}
+
+func twice<T>(a: T) T {
+    return keep(keep(a));
+}
+
+proc main() i32 {
+    let x = twice(4);
+    return x.copy();
+}

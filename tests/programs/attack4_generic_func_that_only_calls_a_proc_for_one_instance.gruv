@@ -1,0 +1,20 @@
+// error: a `func` cannot call the proc `shout`
+raw {
+    #include <stdio.h>
+}
+proc shout() {
+}
+
+func f<T>(a: T) T {
+    return a;
+}
+
+func g() i32 {
+    shout();
+    return 0;
+}
+
+proc main() i32 {
+    let x = f(1);
+    return g();
+}

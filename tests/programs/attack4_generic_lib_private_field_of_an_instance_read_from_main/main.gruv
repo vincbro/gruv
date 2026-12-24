@@ -1,0 +1,7 @@
+// error: field `inner` of `Box` is private to `lib`
+import lib;
+
+proc main() i32 {
+    let b = lib::make();
+    return b.inner.copy();
+}

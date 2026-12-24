@@ -1,0 +1,14 @@
+// exit: 6
+proc main() i32 {
+    let mut i = 0;
+    let mut total = 0;
+    while i < 4 {
+        let m = Maybe::Some(i.copy());
+        match @m {
+            Maybe::Some(n) => { total += n; }
+            Maybe::None => { total += 100; }
+        }
+        i += 1;
+    }
+    return total.copy();
+}

@@ -1,0 +1,9 @@
+// error: cannot tell what `T` is in `make`
+proc make<T>() Maybe<T> {
+    return Maybe::None;
+}
+
+proc main() i32 {
+    let a = make();
+    return 0;
+}

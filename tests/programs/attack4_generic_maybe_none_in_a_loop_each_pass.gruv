@@ -1,0 +1,12 @@
+// exit: 3
+proc main() i32 {
+    let mut i = 0;
+    while i < 3 {
+        let m: Maybe<i32> = Maybe::None;
+        if &m is Maybe::Some(n) {
+            return 9;
+        }
+        i += 1;
+    }
+    return i.copy();
+}

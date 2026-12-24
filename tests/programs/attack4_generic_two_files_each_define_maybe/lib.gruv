@@ -1,0 +1,8 @@
+pub enum Maybe<T> {
+    Just(T),
+    Nothing,
+}
+
+pub proc nothing() Maybe<i32> {
+    return Maybe::Nothing;
+}

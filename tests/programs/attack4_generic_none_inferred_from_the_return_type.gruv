@@ -1,0 +1,12 @@
+// exit: 4
+proc make() Maybe<i32> {
+    return Maybe::None;
+}
+
+proc main() i32 {
+    let a = make();
+    if &a is Maybe::None {
+        return 4;
+    }
+    return 0;
+}

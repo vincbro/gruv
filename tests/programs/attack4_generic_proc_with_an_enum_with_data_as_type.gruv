@@ -1,0 +1,17 @@
+// exit: 5
+enum Shape {
+    Circle(i32),
+    Square(i32),
+}
+
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let s = keep(Shape::Circle(5));
+    match @s {
+        Shape::Circle(r) => { return r.copy(); }
+        Shape::Square(w) => { return 0; }
+    }
+}

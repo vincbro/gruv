@@ -1,0 +1,9 @@
+// exit: 1
+proc f<Self>(a: Self) Self {
+    return a;
+}
+
+proc main() i32 {
+    let x = f(1);
+    return x.copy();
+}

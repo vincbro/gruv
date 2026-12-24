@@ -1,0 +1,12 @@
+// exit: 5
+proc f() Result<bool, i32> {
+    return Result::Err(5);
+}
+
+proc main() i32 {
+    let r = f();
+    match @r {
+        Result::Ok(a) => { return 0; }
+        Result::Err(b) => { return b.copy(); }
+    }
+}

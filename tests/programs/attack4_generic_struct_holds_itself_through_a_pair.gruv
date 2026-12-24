@@ -1,0 +1,13 @@
+// error: contains itself, so it would be infinitely large
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+struct List<T> {
+    rest: Pair<List<T>, i32>,
+}
+
+proc main() i32 {
+    return 0;
+}

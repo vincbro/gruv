@@ -1,0 +1,5 @@
+// error: 256 does not fit in `u8`
+proc main() i32 {
+    let a: Maybe<u8> = Maybe::Some(256);
+    return 0;
+}
