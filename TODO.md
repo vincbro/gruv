@@ -206,6 +206,7 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [x] `gruv mcp` with `learn`, `search`, `check` and `explain`, each also a command, and a wrong and a right program for every code a program can give
 - [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
 - [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
+- [x] Fixes from a fresh agent's first programs: a hint on `shapes.item` (`E0307`), `run` and `build` print each error once with its code, `gruv check` says `ok`, and the primer teaches `::`, the number patterns and the mistakes to expect
 - [ ] `gruv diff`: what a change did to the guarantees
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
