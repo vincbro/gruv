@@ -200,9 +200,9 @@ impl Checker<'_> {
             if values.iter().any(|(name, _)| *name == init.name) {
                 return Err(Error::FieldSetTwice(init.position, init.name.clone()));
             }
-            let before = self.moved.clone();
+            let mark = self.graph.mark();
             let value = self.expr(&init.value, Some(field.ty))?;
-            moves.push(self.moves_since(&before));
+            moves.push(self.graph.moved_since(mark));
             values.push((init.name.clone(), value));
         }
         if let Some(missing) = definition
@@ -277,19 +277,29 @@ impl Checker<'_> {
             | BinaryOp::GreaterEqual => (None, Some(Type::Bool)),
             _ => (expected, None),
         };
-        let before = self.moved.clone();
+        let before = self.graph.mark();
         // the side with a known type decides what a literal on the other side is
         let (left, right, moves) = if is_untyped(left) && !is_untyped(right) {
             let right = self.operand(right, hint)?;
-            let right_moves = self.moves_since(&before);
+            let right_moves = self.graph.moved_since(before);
             let left = self.operand(left, right.ty)?;
             (left, right, [Vec::new(), right_moves])
         } else {
             let left = self.operand(left, hint)?;
-            let left_moves = self.moves_since(&before);
-            let mid = self.moved.clone();
+            let left_moves = self.graph.moved_since(before);
+            let after_left = self.graph.current();
+            let mid = self.graph.mark();
+            // the right side of `&&` and `||` only runs on one of the paths
+            let short_circuit = matches!(op, BinaryOp::And | BinaryOp::Or);
+            if short_circuit {
+                self.graph.branch(after_left);
+            }
             let right = self.operand(right, left.ty)?;
-            let right_moves = self.moves_since(&mid);
+            if short_circuit {
+                let after_right = self.graph.current();
+                self.graph.join(&[after_left, after_right]);
+            }
+            let right_moves = self.graph.moved_since(mid);
             (left, right, [left_moves, right_moves])
         };
         Self::reject_ambiguous_moves(&[&left, &right], &moves, position)?;

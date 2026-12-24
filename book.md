@@ -534,7 +534,7 @@ proc main() i32 {
 }
 ```
 
-> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
+> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. (The compiler finds this by following every path of a proc, with a join where paths meet. A path that ends in `return`, `break` or `continue` doesn't count at the join.) That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
 
 > **⚑ Flag 12: moving out of a field.** `@p.stats` is an error today. The spec allows moving a field out of a `&mut` if it is put back before the function ends, and for an owner it would leave a half-moved struct. I didn't want to invent the rules, so for plain data the answer is `.copy()`. See `HOLES.md`.
 

@@ -43,15 +43,13 @@ impl PlaceInfo {
 }
 
 impl Checker<'_> {
-    /// Finds the variable or field `expr` names. The variable must not have been moved.
-    pub(super) fn place(&self, expr: &ast::Expr) -> Result<PlaceInfo> {
+    /// Finds the variable or field `expr` names, which counts as a use of the variable.
+    pub(super) fn place(&mut self, expr: &ast::Expr) -> Result<PlaceInfo> {
         let position = expr.position;
         match &expr.kind {
             ExprKind::Name(name) => {
                 let variable = self.lookup(name, position)?;
-                if let Some(moved) = self.moved.get(&variable.local) {
-                    return Err(Error::UseAfterMove(position, name.clone(), *moved));
-                }
+                self.graph.use_of(&variable.local, name, position);
                 Ok(PlaceInfo {
                     through_pointer: matches!(variable.access, Access::Ref | Access::RefMut),
                     local: variable.local,

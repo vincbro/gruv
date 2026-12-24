@@ -11,6 +11,11 @@ pub(super) fn written_name(local: &str) -> Box<str> {
     local.split_once('_').map_or(local, |(_, name)| name).into()
 }
 
+/// The number in a local's name: `v3_total` is the fourth local the proc declared.
+pub(super) fn number(local: &str) -> Option<usize> {
+    local.strip_prefix('v')?.split_once('_')?.0.parse().ok()
+}
+
 /// How a variable holds its value.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Access {
