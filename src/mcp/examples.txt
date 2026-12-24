@@ -2062,3 +2062,197 @@ proc main() {
     let f = File { handle: alloc(4) };
     @f.free();
 }
+=== E0410
+--- wrong
+enum Outcome {
+    Fine(@i32),
+    Broken,
+}
+
+proc run() @Result<i32, i32> {
+    let n = Outcome::Fine(1)?;
+    return Result::Ok(1);
+}
+
+proc main() {}
+--- right
+enum Outcome {
+    Fine(@i32),
+    Broken,
+}
+
+proc run() @Result<i32, i32> {
+    let outcome = Outcome::Fine(1);
+    match @outcome {
+        Outcome::Fine(n) => {
+            return Result::Ok(n.copy());
+        }
+        Outcome::Broken => {
+            return Result::Err(0);
+        }
+    }
+}
+
+proc main() {}
+=== E0411
+--- wrong
+proc half(n: i32) @Result<i32, i32> {
+    return Result::Ok(n / 2);
+}
+
+proc run() i32 {
+    let n = half(4)?;
+    return n.copy();
+}
+
+proc main() {}
+--- right
+proc half(n: i32) @Result<i32, i32> {
+    return Result::Ok(n / 2);
+}
+
+proc run() @Result<i32, i32> {
+    let n = half(4)?;
+    return Result::Ok(n.copy());
+}
+
+proc main() {}
+=== E0412
+--- wrong
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+struct Buf {
+    data: @*c::void,
+}
+
+proc make() @Buf {
+    let data = alloc(8);
+    return Buf { data: @data };
+}
+
+proc take(b: @Buf, n: i32) i32 {
+    @b.free();
+    return n.copy();
+}
+
+proc count() @Result<i32, i32> {
+    return Result::Ok(1);
+}
+
+proc run() @Result<i32, i32> {
+    let n = take(make(), count()?);
+    return Result::Ok(n.copy());
+}
+
+proc main() {}
+--- right
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return malloc(n);
+}
+
+struct Buf {
+    data: @*c::void,
+}
+
+proc make() @Buf {
+    let data = alloc(8);
+    return Buf { data: @data };
+}
+
+proc take(b: @Buf, n: i32) i32 {
+    @b.free();
+    return n.copy();
+}
+
+proc count() @Result<i32, i32> {
+    return Result::Ok(1);
+}
+
+proc run() @Result<i32, i32> {
+    let n = count()?;
+    let m = take(make(), n.copy());
+    return Result::Ok(m.copy());
+}
+
+proc main() {}
+=== E0413
+--- wrong
+proc half(n: i32) @Result<i32, i32> {
+    return Result::Ok(n / 2);
+}
+
+proc main() {
+    let n = half(4)? {
+        let x = 1;
+    };
+}
+--- right
+proc half(n: i32) @Result<i32, i32> {
+    return Result::Ok(n / 2);
+}
+
+proc main() {
+    let n = half(4)? {
+        out 0;
+    };
+}
+=== E0414
+--- wrong
+proc main() {
+    out 1;
+}
+--- right
+proc half(n: i32) @Result<i32, i32> {
+    return Result::Ok(n / 2);
+}
+
+proc main() {
+    let n = half(4)? {
+        out 1;
+    };
+}
+=== E0415
+--- wrong
+proc more() @Result<bool, i32> {
+    return Result::Ok(false);
+}
+
+proc main() {
+    while (more()? { out false; }) {
+    }
+}
+--- right
+proc more() @Result<bool, i32> {
+    return Result::Ok(false);
+}
+
+proc run() @Result<i32, i32> {
+    while more()? {
+    }
+    return Result::Ok(0);
+}
+
+proc main() {}
+=== E0416
+--- wrong
+proc main() {
+    let n = Maybe<i32>::None? (reason) {
+        out 1;
+    };
+}
+--- right
+proc main() {
+    let n = Maybe<i32>::None? {
+        out 1;
+    };
+}

@@ -2,7 +2,7 @@
 
 A small systems language that compiles to C23. It keeps C's performance and adds a checked ownership model, with no hidden copies, no hidden frees and no null.
 
-> **Status: draft.** Gruv is being designed, and the syntax and semantics will change. There is an early V0 compiler for a small subset: procs, primitive types, `let`, `if`, `while`, structs of plain data with moves, borrows and `copy`, enums with data, `match` and `if ... is`, string literals, and `raw` functions with C bodies, which is how a program prints for now (`tests/programs/raw_hello.gruv`). Try it with `cargo run -- run examples/fib.gruv`, `examples/stats.gruv` for structs, `examples/shapes.gruv` for enums and `match`, or `examples/levels/main.gruv` for a program in two files. [The book](book.md) walks through what works today. Source files use the `.gruv` extension.
+> **Status: draft.** Gruv is being designed, and the syntax and semantics will change. There is an early V0 compiler for a small subset: procs, primitive types, `let`, `if`, `while`, structs of plain data with moves, borrows and `copy`, enums with data, `match` and `if ... is`, `Maybe` and `Result` with `?` and handler blocks, string literals, and `raw` functions with C bodies, which is how a program prints for now (`tests/programs/raw_hello.gruv`). Try it with `cargo run -- run examples/fib.gruv`, `examples/stats.gruv` for structs, `examples/shapes.gruv` for enums and `match`, or `examples/levels/main.gruv` for a program in two files. [The book](book.md) walks through what works today. Source files use the `.gruv` extension.
 
 ## Ideas
 

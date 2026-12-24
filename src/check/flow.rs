@@ -1,3 +1,5 @@
+use std::mem;
+
 use super::{
     Checker, Result,
     ir::{self, Type},
@@ -74,12 +76,17 @@ impl Checker<'_> {
         step: Option<&ast::Stmt>,
         body: &[ast::Stmt],
     ) -> Result<LoopParts> {
-        let condition = self.operand(condition, Some(Type::Bool))?;
+        let before = mem::replace(&mut self.loop_header, true);
+        let condition = self.operand(condition, Some(Type::Bool));
+        self.loop_header = before;
+        let condition = condition?;
         self.graph.begin_body();
         let body = self.block(body)?;
         self.graph.begin_step();
-        let step = step.map(|step| self.stmt(step).map(Box::new)).transpose()?;
-        Ok((condition, step, body))
+        let before = mem::replace(&mut self.loop_header, true);
+        let step = step.map(|step| self.stmt(step).map(Box::new)).transpose();
+        self.loop_header = before;
+        Ok((condition, step?, body))
     }
 }
 

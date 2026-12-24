@@ -538,7 +538,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Status:** open (rejects safe programs)
 - **Found:** while building `defer` (step C7), 2026-12-24.
 - **Hole:** the spec's cleanup that frees a resource on `Err` only reads `output` with `if &output is Result::Err(..)`. The checker knows the variant only when the `return` builds a literal one (`return Result::Err(e)`); for `return value;` where `value` was built earlier it has no proof, checks both arms at every exit and rejects the arm that does not free (`E0400`). The spec's own example is of that second kind.
-- **Leaning:** record the variant of a local at its construction and carry it through moves, or let `?` be the early exit that makes the variant known.
+- **Leaning:** record the variant of a local at its construction and carry it through moves. `?` is built and knows the variant at its exit (`c6b_question_defer_output_sees_the_failure`), which covers the cleanup of a function that fails with `?`, and not a value built earlier.
 - **Test:** `own_defer_output_frees_only_on_an_error` (a literal `return`) is accepted and `own_defer_output_error_path_is_freed` shows the form that works.
 
 ### an impossible arm of `defer (&output)` is skipped, not checked
@@ -551,11 +551,35 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### what `?` needs from `defer` and early returns
 
-- **Status:** open
+- **Status:** closed (decided in flags 50 to 55 and tested)
 - **Found:** while building `defer` (step C7), 2026-12-24.
-- **Hole:** `?` is not built (flag 43), and the spec leaves open what the deferred code of a `?` sees. A `?` is one more exit, so `defer` can run at it with the same replay, and `defer (&output)` would see the `Err` that `?` returns, so the variant is known there. The spec does not say what `?` does with owners already moved into the failing expression (they are the callee's), with the temporaries of that expression, or whether a `?` inside a deferred block is an error as `return` is (`E0407`).
-- **Leaning:** `?` lowers to `match` with a `return Result::Err(..)`, which the graph and `defer` already handle.
-- **Test:** none; `own_defer_return_inside` pins that `return` in a deferred block is an error today.
+- **Hole:** `?` was not built, and the spec leaves open what the deferred code of a `?` sees. A `?` is one more exit, so `defer` runs at it with the same replay, and `defer (&output)` sees the `Err` or the `None` that `?` returns, so the variant is known there. The spec does not say what `?` does with owners already moved into the failing expression (they are the callee's), with the temporaries of that expression, or whether a `?` inside a deferred block is an error as `return` is (`E0407`).
+- **Decided:** the failure path of a `?` is checked like a `return` (owners still held are `E0400`, naming the `?`; the deferred actions are replayed; `output` is the variant that `?` returns). The temporaries of the expression are the callee's, except an owner built earlier in the same expression, which would leak if the `?` returned: that is `E0412`. A `?` and a handler block in a deferred block are `E0407`.
+- **Test:** `c6b_question_defer_output_sees_the_failure`, `c6b_question_owner_freed_by_a_defer`, `c6b_question_defers_run_in_reverse_order_on_the_way_out`, `c6b_question_in_a_deferred_block_is_an_error` and `c6b_question_earlier_owner_argument_is_an_error`.
+
+### a held owner earlier in an expression rejects a `?` that could be handled
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building `?` (step C6b), 2026-12-24.
+- **Hole:** `take(make(), count()?)` is `E0412`, because the `Buf` that `make()` built is held in a temporary of the C expression while `count()` runs, and a `?` that returns would leak it. The program is safe if the temporary were freed on the way out, and the same for `take(first()?, second()?)` when the first payload owns memory. The checker has no name for such a temporary, so it cannot free it.
+- **Leaning:** keep the rule, which is easy to explain: bind the earlier value with `let`. The alternative is to store each owning operand in a hidden variable that the exit frees.
+- **Test:** `c6b_question_earlier_owner_argument_is_an_error`, `c6b_question_two_owning_payloads_in_one_call_is_an_error` and `c6b_question_owning_payload_then_a_number_is_fine`.
+
+### `?` and handler blocks are rejected in places where they would be safe
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building `?` (step C6b), 2026-12-24.
+- **Hole:** (1) a `?` or handler block in a deferred block is `E0407`, but a handler that gives a value with `out` and stays in the block leaves nothing, and the spec only says `?` cannot leave a deferred block. (2) A handler block in the header of a `while` is `E0415`: the header runs on every pass, and a `break` or `continue` there would have to name the loop that is being entered. (3) A `Result` error that is not the same type as the proc's (`Result<T, Small>` into `Result<U, Big>`) is `E0411`, where the spec says "compatible", which needs conversion. (4) `?` on an enum of your own, on `is` and on a borrow (`&user.manager?`) are `E0410` or parse errors.
+- **Leaning:** (1) allow a handler that stays in the block; (2) allow the handler with `out` only; (3) wait for an ability for conversion; (4) wait for borrows that last and for the narrowed enum.
+- **Test:** `c6b_handler_in_a_deferred_block_is_an_error`, `c6b_handler_in_a_while_header_is_an_error`, `c6b_question_error_type_differs_is_an_error` and `c6b_handler_on_a_custom_enum_is_not_built`.
+
+### the language server does not see inside a handler block
+
+- **Status:** open
+- **Found:** while building `?` (step C6b), 2026-12-24.
+- **Hole:** the language server finds the variables in scope from the statements of a proc, and a handler block is inside an expression. Hover and go to definition on a variable declared in a handler block, or on the name of `? (name)`, find nothing. Names of the proc that are used inside the block do work. It is a missing answer and not a wrong one.
+- **Leaning:** walk the statements of a handler when the cursor is inside the `?`.
+- **Test:** none.
 
 ### a `pub` generic proc cannot be called with a private type of the caller
 

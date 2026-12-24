@@ -53,8 +53,11 @@ impl Checker<'_> {
     }
 
     /// C does not say in which order the operands of a call or an operator run, so a
-    /// variable that one of them moves cannot be used by another.
+    /// variable that one of them moves cannot be used by another. A `?` in a later operand
+    /// cannot follow a value that an earlier one holds either (see
+    /// [`Self::reject_in_flight`]).
     pub(super) fn reject_ambiguous_moves(
+        &self,
         operands: &[&ir::Expr],
         moves: &[Vec<Box<str>>],
         position: Position,
@@ -67,10 +70,10 @@ impl Checker<'_> {
             let mut others = operands.iter().enumerate();
             others.any(|(other, operand)| other != *index && uses(operand, local))
         });
-        match ambiguous {
-            Some((_, local)) => Err(Error::MovedAndUsed(position, variable::written_name(local))),
-            None => Ok(()),
+        if let Some((_, local)) = ambiguous {
+            return Err(Error::MovedAndUsed(position, variable::written_name(local)));
         }
+        self.reject_in_flight(operands)
     }
 }
 
@@ -89,5 +92,8 @@ fn uses(expr: &ir::Expr, local: &str) -> bool {
         ir::ExprKind::Call(_, args) => args.iter().any(|arg| uses(arg, local)),
         ir::ExprKind::Unary(_, operand) => uses(operand, local),
         ir::ExprKind::Binary(_, left, right) => uses(left, local) || uses(right, local),
+        ir::ExprKind::Payload { local: held, .. } => &**held == local,
+        // what a handler block does with a variable is ordered by the walk, like any statement
+        ir::ExprKind::Try(node) => uses(&node.value, local),
     }
 }

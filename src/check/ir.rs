@@ -453,6 +453,46 @@ pub(crate) enum ExprKind {
     },
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
+    /// The data of a variant of a value that is held in a variable and known to be that
+    /// variant, which is read out of it.
+    Payload {
+        local: Box<str>,
+        enum_id: EnumId,
+        variant: usize,
+        index: usize,
+    },
+    /// `value?` or `value? { .. }`: the value of the success variant, after the failure was
+    /// passed up or handled. The statements that do that run where the expression is, before
+    /// what is around it goes on.
+    Try(Box<Try>),
+}
+
+/// `value?`, with what happens when `value` is a failure.
+#[derive(Debug)]
+pub(crate) struct Try {
+    pub(crate) value: Expr,
+    /// The variable that holds `value` while its variant is looked at.
+    pub(crate) local: Box<str>,
+    pub(crate) enum_id: EnumId,
+    /// The index of the variant that is a failure (`None` or `Err`), and of the one that holds
+    /// the value (`Some` or `Ok`), which is the first piece of its data.
+    pub(crate) failure: usize,
+    pub(crate) success: usize,
+    pub(crate) exit: Exit,
+}
+
+/// What a `?` does with a failure.
+#[derive(Debug)]
+pub(crate) enum Exit {
+    /// Returns from the proc: the deferred actions of the exit, then the `return`.
+    Return(Box<[Stmt]>),
+    /// Runs a handler block, which ends in `out` (the value goes to the variable `result`) or
+    /// in a jump. The failure is bound to `rest`, if the block names it.
+    Handle {
+        result: Box<str>,
+        rest: Option<Bound>,
+        body: Box<[Stmt]>,
+    },
 }
 
 #[derive(Debug)]
@@ -495,6 +535,8 @@ pub(crate) enum Stmt {
     Break,
     Continue,
     Return(Option<Expr>),
+    /// `out`: leaves the handler block of a `?`, whose value was just stored.
+    Out,
     /// Statements that run in a C block of their own: the deferred actions of an exit, in
     /// front of the `return`, `break` or `continue` they belong to.
     Block(Box<[Self]>),

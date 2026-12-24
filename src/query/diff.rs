@@ -28,6 +28,8 @@ pub(crate) enum ChangeKind {
     FreezeRemoved,
     LeakAdded,
     LeakRemoved,
+    TryAdded,
+    TryRemoved,
     ParamChanged,
     SignatureChanged,
     VisibilityChanged,
@@ -47,6 +49,8 @@ impl ChangeKind {
             Self::FreezeRemoved => "freeze_removed",
             Self::LeakAdded => "leak_added",
             Self::LeakRemoved => "leak_removed",
+            Self::TryAdded => "try_added",
+            Self::TryRemoved => "try_removed",
             Self::ParamChanged => "param_changed",
             Self::SignatureChanged => "signature_changed",
             Self::ItemAdded => "item_added",
@@ -101,6 +105,7 @@ struct ProcFacts {
     copies: usize,
     freezes: usize,
     leaks: usize,
+    tries: usize,
     file: Box<str>,
     line: u32,
 }
@@ -227,6 +232,7 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
                     copies: counts.copies,
                     freezes: counts.freezes,
                     leaks: counts.leaks,
+                    tries: counts.tries,
                     file: signature.file,
                     line: signature.lines.first,
                 },
@@ -267,13 +273,14 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
     facts
 }
 
-/// How many times a body calls `.copy()`, freezes with `#` and gives up a duty to free with
-/// `.leak()`.
+/// How many times a body calls `.copy()`, freezes with `#`, gives up a duty to free with
+/// `.leak()` and writes a `?`, which is a way out of the proc that is not a `return`.
 #[derive(Debug, Default)]
 struct Counts {
     copies: usize,
     freezes: usize,
     leaks: usize,
+    tries: usize,
 }
 
 fn count_body(body: &ast::ProcBody) -> Counts {
@@ -294,7 +301,10 @@ fn count_stmts(stmts: &[Stmt], counts: &mut Counts) {
 // a new form that holds other expressions has to be added to these two functions.
 fn count_stmt(stmt: &Stmt, counts: &mut Counts) {
     match &stmt.kind {
-        StmtKind::Let { value, .. } | StmtKind::Expr(value) | StmtKind::Return(Some(value)) => {
+        StmtKind::Let { value, .. }
+        | StmtKind::Expr(value)
+        | StmtKind::Return(Some(value))
+        | StmtKind::Out(value) => {
             count_expr(value, counts);
         }
         StmtKind::Assign { target, value, .. } => {
@@ -358,6 +368,13 @@ fn count_expr(expr: &Expr, counts: &mut Counts) {
         ExprKind::Freeze(inner) => {
             counts.freezes += 1;
             count_expr(inner, counts);
+        }
+        ExprKind::Try(node) => {
+            counts.tries += 1;
+            count_expr(&node.value, counts);
+            if let Some(handler) = &node.handler {
+                count_stmts(&handler.body, counts);
+            }
         }
         ExprKind::Field(inner, _)
         | ExprKind::Borrow { inner, .. }
@@ -499,6 +516,14 @@ fn note_counts(
         facts,
         count(old, |side| side.leaks),
         count(new, |side| side.leaks),
+    ));
+    changes.extend(count_change(
+        (ChangeKind::TryAdded, ChangeKind::TryRemoved),
+        "`?` operators",
+        item,
+        facts,
+        count(old, |side| side.tries),
+        count(new, |side| side.tries),
     ));
 }
 
@@ -1095,5 +1120,38 @@ mod tests {
     fn a_new_item_counts_its_copies_and_freezes_from_nothing() {
         let found = kinds(&with(""), &with("proc g(n: i32) i32 { return n.copy(); }"));
         assert_eq!(found, ["item_added", "copy_added"]);
+    }
+
+    const HALF: &str = "proc half(n: i32) @Result<i32, i32> { return Result::Ok(n / 2); }\n";
+
+    #[test]
+    fn a_question_mark_in_a_body_is_a_new_way_out() {
+        let plain = format!("{HALF}proc run() @Result<i32, i32> {{ return half(4); }}");
+        let tried = format!(
+            "{HALF}proc run() @Result<i32, i32> {{ let n = half(4)?; return Result::Ok(n.copy()); }}"
+        );
+        let found = kinds(&with(&plain), &with(&tried));
+        assert_eq!(found, ["copy_added", "try_added"]);
+        let back = kinds(&with(&tried), &with(&plain));
+        assert_eq!(back, ["copy_removed", "try_removed"]);
+    }
+
+    #[test]
+    fn a_handler_block_counts_the_question_marks_inside_it_too() {
+        let source = format!(
+            "{HALF}proc run() i32 {{ let n = half(4)? {{ let m = half(2)? {{ out 1; }}; out m.copy(); }}; return n.copy(); }}"
+        );
+        let report = run(
+            &with(&format!("{HALF}proc run() i32 {{ return 1; }}")),
+            &with(&source),
+        );
+        assert_eq!(
+            report,
+            [
+                ("copy_added", "main::run".to_owned()),
+                ("try_added", "main::run".to_owned())
+            ],
+            "the `?` in the handler counts as well as the one outside it"
+        );
     }
 }

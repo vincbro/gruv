@@ -633,6 +633,7 @@ fn infer(
             }
             item.returns.as_ref().map(type_text)
         }
+        ExprKind::Try(node) => success_type(&infer(&node.value.kind, file, scope, index, depth)?),
         ExprKind::Name(name) => match scope
             .iter()
             .rev()
@@ -650,6 +651,29 @@ fn infer(
         },
         _ => None,
     }
+}
+
+/// What a `?` gives for a value of type `shown`: the first type argument of a `Maybe` or a
+/// `Result`, as written.
+fn success_type(shown: &str) -> Option<String> {
+    let inner = shown.trim_start_matches('@');
+    let arguments = inner
+        .strip_prefix("Maybe<")
+        .or_else(|| inner.strip_prefix("Result<"))?
+        .strip_suffix('>')?;
+    let mut depth = 0_usize;
+    let end = arguments
+        .char_indices()
+        .find(|(_, found)| {
+            match found {
+                '<' => depth += 1,
+                '>' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            *found == ',' && depth == 0
+        })
+        .map_or(arguments.len(), |(at, _)| at);
+    Some(arguments[..end].trim().to_owned())
 }
 
 #[cfg(test)]
@@ -769,6 +793,54 @@ proc main() {
         assert!(shown.contains("let p: Pair<i32, i32>"), "{shown}");
         let shown = hover("q = first").unwrap();
         assert!(shown.contains("inferred, and not shown"), "{shown}");
+    }
+
+    #[test]
+    fn a_question_mark_shows_the_type_of_what_it_gives() {
+        let source = "\
+proc half(n: i32) @Result<i32, bool> { return Result::Ok(n / 2); }
+proc run() @Result<i32, bool> {
+    let n = half(4)?;
+    let m = half(n.copy())? {
+        out 0;
+    };
+    return Result::Ok(m.copy());
+}
+proc main() {}
+";
+        let parsed = driver::parse_file("main", Path::new("main.gruv"), source).unwrap();
+        let texts = HashMap::from([("main".to_owned(), source.to_owned())]);
+        let index = Index::new(vec![parsed], &texts);
+        let hover = |needle: &str| {
+            let (row, text) = source
+                .lines()
+                .enumerate()
+                .find(|(_, line)| line.contains(needle))
+                .unwrap();
+            let position = Position {
+                line: u32::try_from(row).unwrap() + 1,
+                col: u32::try_from(text.find(needle).unwrap()).unwrap() + 1,
+            };
+            index.hover("main", position, text).map(|found| found.0)
+        };
+        let shown = hover("n = half").unwrap();
+        assert!(shown.contains("let n: i32"), "{shown}");
+        let shown = hover("m = half").unwrap();
+        assert!(shown.contains("let m: i32"), "{shown}");
+    }
+
+    #[test]
+    fn the_success_type_of_a_maybe_or_a_result_is_its_first_argument() {
+        assert_eq!(success_type("@Result<i32, bool>").as_deref(), Some("i32"));
+        assert_eq!(
+            success_type("Maybe<Pair<i32, i32>>").as_deref(),
+            Some("Pair<i32, i32>")
+        );
+        assert_eq!(
+            success_type("Result<Maybe<i32>, bool>").as_deref(),
+            Some("Maybe<i32>")
+        );
+        assert_eq!(success_type("Point"), None, "not a `Maybe` or a `Result`");
     }
 
     #[test]

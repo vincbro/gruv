@@ -354,6 +354,30 @@ pub(crate) enum Error {
         "{0}: `{1}` has a `free` of its own, which the generated cleanup of what holds it does not call: free `{1}` first, or leak it"
     )]
     HiddenFree(Position, Box<str>),
+    #[error(
+        "{0}: `?` is built for a `Maybe` and a `Result`, and this is {1}: match on it, or write it as a `match`"
+    )]
+    TryOperand(Position, String),
+    #[error("{0}: `?` returns the failure from this proc, and {1}")]
+    TryReturn(Position, String),
+    #[error(
+        "{0}: this `?` can return while a value built earlier in the same expression is still held, and it would never be freed: bind that value to a variable with `let` first"
+    )]
+    TryInFlight(Position),
+    #[error(
+        "{0}: the handler block can reach its end: end it with `out value;`, or leave with `return`, `break` or `continue`"
+    )]
+    HandlerFallsThrough(Position),
+    #[error("{0}: `out` is only written in the handler block of a `?`")]
+    OutOutside(Position),
+    #[error(
+        "{0}: a handler block in the header of a `while` is not built: use `?` alone, or handle the failure before the loop"
+    )]
+    HandlerInHeader(Position),
+    #[error(
+        "{0}: `{1}` has nothing to bind: the failure of a `Maybe` holds no data, so write `? {{ .. }}`"
+    )]
+    NoRest(Position, Box<str>),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -480,6 +504,13 @@ impl Error {
             Self::DeferJump(..) => Code::DeferJump,
             Self::DeferNested(..) => Code::DeferNested,
             Self::HiddenFree(..) => Code::HiddenFree,
+            Self::TryOperand(..) => Code::TryOperand,
+            Self::TryReturn(..) => Code::TryReturn,
+            Self::TryInFlight(..) => Code::TryInFlight,
+            Self::HandlerFallsThrough(..) => Code::HandlerFallsThrough,
+            Self::OutOutside(..) => Code::OutOutside,
+            Self::HandlerInHeader(..) => Code::HandlerInHeader,
+            Self::NoRest(..) => Code::NoRest,
             _ => unreachable!("`code` lists the other errors"),
         }
     }
@@ -599,6 +630,13 @@ impl Error {
             | Self::DeferJump(position, ..)
             | Self::DeferNested(position, ..)
             | Self::HiddenFree(position, ..)
+            | Self::TryOperand(position, ..)
+            | Self::TryReturn(position, ..)
+            | Self::TryInFlight(position, ..)
+            | Self::HandlerFallsThrough(position, ..)
+            | Self::OutOutside(position, ..)
+            | Self::HandlerInHeader(position, ..)
+            | Self::NoRest(position, ..)
             | Self::BorrowedByMatch(position, ..) => *position,
             _ => unreachable!("`position` lists the other errors"),
         }

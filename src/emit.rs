@@ -13,8 +13,8 @@ use std::{fmt::Write, iter, mem};
 use crate::{
     ast::{BinaryOp, RawText, UnaryOp, Visibility},
     check::ir::{
-        Arm, Body, Bound, Enum, EnumId, EnumVariant, Expr, ExprKind, Lines, Mode, Module, Place,
-        Proc, Scrutinee, Stmt, Struct, StructId, Type, Types, is_c_keyword,
+        Arm, Body, Bound, Enum, EnumId, EnumVariant, Exit, Expr, ExprKind, Lines, Mode, Module,
+        Place, Proc, Scrutinee, Stmt, Struct, StructId, Try, Type, Types, is_c_keyword,
     },
 };
 
@@ -430,6 +430,7 @@ fn module_files(module: &Module, main: &str, types: Types<'_>) -> ([File; 2], Ve
         types,
         temps: 0,
         continues: Vec::new(),
+        outs: Vec::new(),
     };
     let c_file: Box<str> = format!("{name}.c").into();
     let mut parts = Vec::new();
@@ -752,14 +753,16 @@ mod effects {
 
     /// Whether the expression contains a call, which can write any memory it can reach.
     pub(super) fn calls(expr: &Expr) -> bool {
-        any(expr, &|kind| matches!(kind, ExprKind::Call(..)))
+        any(expr, &|kind| {
+            matches!(kind, ExprKind::Call(..) | ExprKind::Try(_))
+        })
     }
 
     /// Whether the expression can stop the program or print: a call, or an operator that
     /// panics on overflow or on a zero divisor.
     pub(super) fn panics(expr: &Expr) -> bool {
         any(expr, &|kind| match kind {
-            ExprKind::Call(..) => true,
+            ExprKind::Call(..) | ExprKind::Try(_) => true,
             ExprKind::Unary(UnaryOp::Negate, operand) => !type_of(operand).is_float(),
             ExprKind::Binary(op, left, _) => {
                 helper_name(*op).is_some()
@@ -797,6 +800,7 @@ mod effects {
             ExprKind::Call(_, args) => args.iter().any(|arg| any(arg, test)),
             ExprKind::Unary(_, operand) => any(operand, test),
             ExprKind::Binary(_, left, right) => any(left, test) || any(right, test),
+            ExprKind::Try(node) => any(&node.value, test),
             _ => false,
         }
     }
@@ -822,6 +826,9 @@ struct Emitter<'a> {
     /// For each loop being emitted, the label a `continue` jumps to if its step needs
     /// statements before it, and `None` if C's own `continue` does.
     continues: Vec<Option<String>>,
+    /// For each handler block being emitted, the label its `out` jumps to, and whether an `out`
+    /// has used it.
+    outs: Vec<(String, bool)>,
 }
 
 /// The statements of `pre`, which may span several lines, each line at `pad`.
@@ -1026,7 +1033,18 @@ impl Emitter<'_> {
                 let value = self.expr(value, pre);
                 format!("{} = {value}", Self::place(target))
             }
+            Stmt::Expr(expr) if matches!(expr.kind, ExprKind::Try(_)) => {
+                format!("(void){}", self.expr(expr, pre))
+            }
             Stmt::Expr(expr) => self.expr(expr, pre),
+            Stmt::Out => {
+                let (label, used) = self
+                    .outs
+                    .last_mut()
+                    .expect("`out` is inside a handler block");
+                *used = true;
+                format!("goto {label}")
+            }
             Stmt::Break => "break".to_owned(),
             Stmt::Continue => match self.continues.last() {
                 Some(Some(label)) => format!("goto {label}"),
@@ -1097,9 +1115,66 @@ impl Emitter<'_> {
                     .unwrap_or_else(|| "((void)0)".to_owned())
             }
             ExprKind::Str(text) => format!("\"{}\"", c_string(text)),
+            ExprKind::Payload {
+                local,
+                enum_id,
+                variant,
+                index,
+            } => {
+                let definition = &self.types.enums[enum_id.0];
+                format!("{local}.as.{}._{index}", definition.variants[*variant].name)
+            }
+            ExprKind::Try(node) => self.try_expr(node, type_of(expr), pre),
             ExprKind::Unary(UnaryOp::Not, operand) => format!("(!{})", self.expr(operand, pre)),
             ExprKind::Unary(UnaryOp::Negate, operand) => self.negate(expr, operand, pre),
             ExprKind::Binary(op, left, right) => self.binary(expr, *op, left, right, pre),
+        }
+    }
+
+    /// `value?`: the value is kept in a variable, and the statements that look at it run in
+    /// front of the expression that holds the `?`. What it gives is the data of the success
+    /// variant.
+    fn try_expr(&mut self, node: &Try, success_ty: Type, pre: &mut Vec<String>) -> String {
+        let value = self.expr(&node.value, pre);
+        let definition = &self.types.enums[node.enum_id.0];
+        let local = &node.local;
+        let name = enum_name(definition, self.types);
+        pre.push(format!("{name} {local} = {value};"));
+        let failure = tag_name(
+            definition,
+            &definition.variants[node.failure].name,
+            self.types,
+        );
+        let success = format!("{local}.as.{}._0", definition.variants[node.success].name);
+        let test = format!("{local}.tag == {failure}");
+        match &node.exit {
+            Exit::Return(stmts) => {
+                let body = self.block(stmts, 1);
+                pre.push(format!("if ({test}) {{\n{body}}}"));
+                success
+            }
+            Exit::Handle { result, rest, body } => {
+                let label = self.fresh("out");
+                self.outs.push((label.clone(), false));
+                let mut inside = String::new();
+                if let Some(bound) = rest {
+                    let ty = c_type(bound.ty, self.types);
+                    let data = format!("{local}.as.{}._0", definition.variants[node.failure].name);
+                    writeln!(inside, "    {ty} {} = {data};", bound.local)
+                        .expect("writing to a String cannot fail");
+                }
+                inside.push_str(&self.block(body, 1));
+                let (_, used) = self.outs.pop().expect("the label was just pushed");
+                let ty = c_type(success_ty, self.types);
+                let mut handled = format!(
+                    "{ty} {result};\nif ({test}) {{\n{inside}}} else {{\n    {result} = {success};\n}}"
+                );
+                if used {
+                    write!(handled, "\n{label}:;").expect("writing to a String cannot fail");
+                }
+                pre.push(handled);
+                result.to_string()
+            }
         }
     }
 

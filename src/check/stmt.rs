@@ -87,6 +87,7 @@ impl Checker<'_> {
             StmtKind::Continue => self.jump_stmt(false, position)?,
             StmtKind::Defer { output, body } => self.defer_stmt(*output, body, position)?,
             StmtKind::Return(value) => self.return_stmt(value.as_ref(), position)?,
+            StmtKind::Out(value) => self.out_stmt(value, position)?,
         })
     }
 
@@ -283,7 +284,9 @@ impl Checker<'_> {
     }
 
     fn expr_stmt(&mut self, expr: &ast::Expr) -> Result<ir::Stmt> {
-        let call = if let ExprKind::Call(callee, args) = &expr.kind {
+        let call = if is_try(expr) {
+            self.expr(expr, None)?
+        } else if let ExprKind::Call(callee, args) = &expr.kind {
             self.call(callee, args, None, expr.position)?
         } else if let Some(method) = MethodCall::of(expr) {
             self.method(&method, false, None)?
@@ -331,5 +334,14 @@ impl Checker<'_> {
             Ok([only]) => only,
             Err(stmts) => ir::Stmt::Block(stmts.into_iter().collect()),
         })
+    }
+}
+
+/// Whether `expr` is `value?`, or `@value?`.
+fn is_try(expr: &ast::Expr) -> bool {
+    match &expr.kind {
+        ExprKind::Try(_) => true,
+        ExprKind::Move { inner, .. } => matches!(inner.kind, ExprKind::Try(_)),
+        _ => false,
     }
 }

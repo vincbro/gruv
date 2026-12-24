@@ -1,0 +1,121 @@
+// exit: 0
+// `?` passes a failure up, and `? { .. }` handles it in a block of your own. Here: a chain of
+// `Result`s, a lookup with a default, and a proc that allocates and returns early through `?`,
+// where a `defer` frees the buffer on the way out. Exits with 0 if everything adds up.
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw put(p: &*c::void, at: usize, value: u8) {
+    ((uint8_t *)*p)[at] = value;
+}
+
+raw get(p: &*c::void, at: usize) i32 {
+    return ((uint8_t *)*p)[at];
+}
+
+struct Buffer {
+    data: @*c::void,
+    len: @usize,
+}
+
+// the value of a digit, or the character that is not one
+proc digit(c: i32) @Result<i32, i32> {
+    if c < 48 || c > 57 {
+        return Result::Err(c.copy());
+    }
+    return Result::Ok(c - 48);
+}
+
+// each `?` returns the same `Err` from this proc
+proc two_digits(a: i32, b: i32) @Result<i32, i32> {
+    let tens = digit(a.copy())?;
+    let ones = digit(b.copy())?;
+    return Result::Ok(tens * 10 + ones);
+}
+
+proc find_port(key: i32) @Maybe<i32> {
+    if key == 1 {
+        return Maybe::Some(8080);
+    }
+    return Maybe<i32>::None;
+}
+
+// the handler block gives the value of the `?` when there is no port
+proc port_or_default(key: i32) i32 {
+    let port = find_port(key.copy())? {
+        out 80;
+    };
+    return port.copy();
+}
+
+proc make(len: usize) @Result<Buffer, i32> {
+    if len == 0 {
+        return Result::Err(1);
+    }
+    let data = alloc(len.copy());
+    return Result::Ok(Buffer { data: @data, len: @len });
+}
+
+// `buf` is freed by its `defer` on every way out, including the `?` that returns early
+proc checksum(len: usize, a: i32, b: i32) @Result<i32, i32> {
+    let buf = make(len.copy())?;
+    defer @buf.free();
+    let n = two_digits(a.copy(), b.copy())?;
+    put(&buf.data, 0, 7);
+    let first = get(&buf.data, 0);
+    return Result::Ok(n + first);
+}
+
+// the failure is handled here, and bound to a name that the block owns
+proc checksum_or_minus_one(len: usize, a: i32, b: i32) i32 {
+    let sum = checksum(len.copy(), a.copy(), b.copy())? (error) {
+        out 0 - error;
+    };
+    return sum.copy();
+}
+
+proc main() i32 {
+    let ok = two_digits(52, 50);
+    match @ok {
+        Result::Ok(n) => {
+            if n != 42 {
+                return 1;
+            }
+        }
+        Result::Err(c) => {
+            return 2;
+        }
+    }
+    let bad = two_digits(52, 120);
+    match @bad {
+        Result::Ok(n) => {
+            return 3;
+        }
+        Result::Err(c) => {
+            if c != 120 {
+                return 4;
+            }
+        }
+    }
+    if port_or_default(1) != 8080 {
+        return 5;
+    }
+    if port_or_default(2) != 80 {
+        return 6;
+    }
+    if checksum_or_minus_one(16, 52, 50) != 49 {
+        return 7;
+    }
+    if checksum_or_minus_one(16, 52, 120) != -120 {
+        return 8;
+    }
+    if checksum_or_minus_one(0, 52, 50) != -1 {
+        return 9;
+    }
+    return 0;
+}
