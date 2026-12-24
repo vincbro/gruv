@@ -375,3 +375,182 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Observed:** exit 1, "the C compiler rejected the generated code" with `expected a field designator`, and a note that `EOF` was expanded from a macro of `_stdio.h`. **Expected:** it compiles, since the name is a valid variant name (uppercase, not a Gruv keyword), or it is an error in Gruv that names the variant.
 - **Leaning:** prefix the union members (`.as.v_EOF._0`), as the tags and the types are prefixed already, so that no name of the program can meet a macro. The same holds for a struct or an enum whose short name (`typedef`ed for raw code) is a macro or a type of the C library, such as `struct NULL` or `enum FILE` with `#include <stdio.h>`: that is the entry about a raw text that defines a name the generated code uses.
 - **Test:** none, since the suite cannot hold a program that should compile and does not. `tests/programs/attack3_enum_variants_named_like_c_keywords.gruv` pins the names that work.
+
+### a `pub` generic proc cannot be called with a private type of the caller
+
+- **Status:** open (a safe program is rejected)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** an instance of a `pub` generic proc is checked as a `pub` item, so its signature may not show a type that is private to the file that asks for the instance. Two files:
+
+  ```c
+  // lib.gruv
+  pub proc wrap<T>(a: T) Maybe<T> {
+      return Maybe::Some(a);
+  }
+
+  // main.gruv
+  import lib;
+
+  struct Mine {
+      n: i32,
+  }
+
+  proc main() i32 {
+      let m = lib::wrap(Mine { n: 9 });
+      match @m {
+          Maybe::Some(x) => { return x.n.copy(); }
+          Maybe::None => { return 0; }
+      }
+  }
+  ```
+
+  The same holds for `pub proc two<T>(a: &T) i32` called with `&Mine`.
+- **Observed:** `E0330`, "`pub` `wrap` shows the private type `Mine`, mark it `pub` too", at a position in `main.gruv` (line 5, or `1:1` for the borrowing case) that is not where the call is. **Expected:** it runs and exits with 9: the instance is made for `main` and shows `Mine` to nobody else. With `pub struct Mine` it works (`attack4_generic_lib_generic_proc_with_a_pub_type_of_main`).
+- **Leaning:** check the privacy rule on the template, where the signature is written, and not on each instance.
+- **Test:** none, since the suite cannot hold a program that should compile and does not.
+
+### `Box<i32> has Copy;` gives `Copy` to every instance of `Box`
+
+- **Status:** open (accepted, and not what it says; nothing unsafe, since each instance is checked)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** `has Copy` on a generic type takes names of parameters (`Pair<A, B> has Copy;`), and `Box<i32> has Copy;` is accepted without an error, as if `i32` were a parameter name. A reader takes it as "`Box<i32>` is `Copy`", and `Box<bool>` and every other pure instance get `Copy` too (`Box<*c::void>` is `E0370` where it is used).
+
+  ```c
+  struct Box<T> {
+      inner: T,
+  }
+  Box<i32> has Copy;
+
+  proc main() i32 {
+      let b = Box { inner: true };
+      let c = b.copy();
+      return 0;
+  }
+  ```
+
+- **Observed:** it compiles. **Expected:** an error that says the clause names parameters (`E0392`, as for `Pair has Copy;`), or `Copy` for `Box<i32>` only, once the spec says how a per-instance clause is written (see *Open questions*, "Generics, `has Copy`").
+- **Leaning:** `E0392` for an argument that is not a parameter of the template.
+- **Test:** none yet.
+
+### type arguments are worked out from left to right and not from a later argument
+
+- **Status:** open (a safe program is rejected)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** `unwrap_or(Maybe::None, 5)` for `proc unwrap_or<T>(m: @Maybe<T>, d: T) T` is `E0387`: the `T` of `Maybe::None` is looked for in the first argument alone, and the `5` that fixes it comes after. `unwrap_or(5, Maybe::None)` works (`attack4_generic_default_argument_before_the_maybe`), and so does `let a: Maybe<i32> = Maybe::None; unwrap_or(@a, 5)`. The same goes for `let a = Maybe::None; take(@a);` (`attack4_generic_none_inferred_from_a_later_use`, which pins the default of flag 44).
+- **Observed:** `E0387`, "cannot tell what `T` is in `Maybe`". **Expected by the spec:** nothing is said beyond "worked out from what is built, from the type that is expected and from the arguments of a call".
+- **Leaning:** check the arguments that fix a parameter first, then the ones that leave it open.
+- **Test:** `tests/programs/attack4_generic_none_inferred_from_a_later_use.gruv` (the error, as it is today).
+
+### a method on `Maybe` or `Result` cannot be written, and the error asks for an impossible import
+
+- **Status:** open (a safe program is rejected, and the message misleads)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** a proc whose first parameter is a `Maybe` is a method only in the file that defines the enum, and `Maybe` is defined in the prelude, which no file can import.
+
+  ```c
+  proc is_some<T>(m: &Maybe<T>) i32 {
+      return 1;
+  }
+
+  proc main() i32 {
+      let m: Maybe<i32> = Maybe::Some(3);
+      return m.is_some();
+  }
+  ```
+
+  The same program with `is_some(&m)` works (`attack4_generic_proc_taking_a_prelude_maybe_by_borrow`).
+- **Observed:** `E0309`, "`gruv` is not imported, add `import gruv;`", and `gruv` can be imported by nobody (flag 41). **Expected:** a method call, or an error that says a method of a prelude type needs the call written as `is_some(&m)`.
+- **Leaning:** the second, until the standard library holds `Maybe` and `Result`.
+- **Test:** none yet.
+
+### `raw` code cannot name the type of an instance
+
+- **Status:** open (a safe program is rejected; the work-around is to take a borrow)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** a struct of the file is `typedef`ed to its short name for raw code (`Point`), and an instance is not: `gs_<file>__Pair_Li32_i32_R` is the only name, and it holds the name of the file. A `raw` function can take an instance (`&Pair<i32, i32>` is `const gs_..*` and `p->first` works), but it cannot declare or return one.
+
+  ```c
+  struct Pair<A, B> {
+      first: A,
+      second: B,
+  }
+
+  raw make() Pair<i32, i32> {
+      Pair_Li32_i32_R p;
+      p.first = 4;
+      p.second = 5;
+      return p;
+  }
+
+  proc main() i32 {
+      let p = make();
+      return p.first + p.second;
+  }
+  ```
+
+- **Observed:** the C compiler rejects it ("use of undeclared identifier"), and the name that works depends on the file name. **Expected:** it exits with 9, or an error in Gruv that says a `raw` function cannot return an instance.
+- **Leaning:** a `typedef` of the short form of the name (`Pair_Li32_i32_R`) for raw code, as for structs.
+- **Test:** none, since the suite cannot hold a program that should compile and does not.
+
+### a generic proc can drop a bare `T`, and `T` has no methods but gives an empty message
+
+- **Status:** open (a leak is possible, nothing unsafe; it waits for the ownership step)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** the spec says the body of a generic proc must pass a plain `T` on exactly once on every path, and cannot drop it. The checker accepts a body that never uses it:
+
+  ```c
+  proc dropit<T>(a: T) {
+      return;
+  }
+
+  raw mk() Holder { .. }   // a struct that holds a pointer
+
+  proc main() i32 {
+      dropit(mk());
+      return 0;
+  }
+  ```
+
+  The pointer is lost. A non-generic proc that drops an `@Holder` is accepted the same way until `free`, `leak` and "freed, moved or leaked on every path" are built (C7). Also, `@value.free()` on a `T` (the spec's `consume<T>`) gives `E0309` "`` is not imported, add `import ;`", with an empty name, where `@x.free()` on an `i32` says "`i32` has no method `free`".
+- **Observed:** it compiles, and the empty-named import error. **Expected:** the first is an error once ownership is checked; the second says "`T` has no method `free`".
+- **Leaning:** both with C7.
+- **Test:** none yet.
+
+### a generic proc cannot ask for pure data, so `#Box<T>` is rejected for numbers too
+
+- **Status:** open (a safe program is rejected; already in *Open questions*)
+- **Found:** attacking generics (slice P3d), 2026-12-24.
+- **Hole:** in the generic body `T` is not pure data, so a parameter `#Box<T>` is `E0370` at the definition, and `peek(f)` with a frozen `Box<i32>` is never reached:
+
+  ```c
+  struct Box<T> {
+      inner: T,
+  }
+
+  func peek<T>(b: #Box<T>) i32 {
+      return 1;
+  }
+
+  proc main() i32 {
+      let b = Box { inner: 3 };
+      let f = #b;
+      return peek(f);
+  }
+  ```
+
+- **Observed:** `E0370`, "`Box<T>` is not pure data, its field `inner` is a pointer" (it is not a pointer, it is unknown). **Expected by the spec:** nothing; the bound that asks for pure data is open (*Frozen data*).
+- **Leaning:** the message says "a type parameter is not known to be pure data".
+- **Test:** none yet. `attack4_generic_proc_takes_a_frozen_instance_of_a_parameter` pins the pointer case.
+
+### spec examples of the generics section that the compiler does not accept
+
+- **Status:** decided late (spec and compiler differ; none of them is unsafe)
+- **Found:** running the examples of *Generics* in `language-spec.md` (slice P3d), 2026-12-24.
+- **Accepted:** `proc some<T>(a: T) Maybe<T>` with `some(@name)`, the `Shape::Circle` `if &shape is` example, `Maybe`/`Result` with `match &result`.
+- **Not accepted:**
+  - `let x = some(&name);` (`Maybe<&String>`): `E0343` "a borrow can only be passed straight to a call for now", a message for a call that is a call. A borrowed type argument is flag 35 and the entry "`T` as a type argument cannot be a borrow".
+  - `struct Pair<T> { first: mut T, second: mut T }`: `E0201` "expected a type, found `mut`". The V0 compiler writes a field as `@mut T`.
+  - `proc unwrap<T>(value: @Maybe<@T>) @T` with no body: `E0201` "expected `{`", since a signature alone is not a proc yet (abilities have them).
+  - `proc duplicate<T has Clone>(..) @Result<@T, @AllocError>`: `E0390`, bounds are not built (flag 37), and `AllocError` and `.clone()` do not exist yet.
+  - `proc consume<T>(value: @T) { @value.free(); }`: the empty-name import error of the entry above, and `free` waits for C7.
+- **Test:** none: each is a different error today, and `attack4_generic_proc_gets_a_borrow_for_a_bare_parameter` and `attack4_generic_bound_is_not_built` pin two of them.
