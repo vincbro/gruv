@@ -911,7 +911,7 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | Arithmetic on a `*c::void` | `ptr_has_no_arithmetic` | Only raw code looks at what it points to. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
-Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says in a line what it means. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
+Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
 
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
 

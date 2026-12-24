@@ -6,6 +6,7 @@ mod code;
 mod driver;
 mod emit;
 mod lexer;
+mod mcp;
 mod parser;
 mod query;
 
@@ -37,12 +38,28 @@ enum Command {
     Check {
         /// The .gruv file the program starts in.
         file: PathBuf,
+        /// Print the errors as JSON on stdout, as the `check` tool of `gruv mcp` does.
+        #[arg(long)]
+        json: bool,
     },
-    /// Say what an error code means.
+    /// Say what an error code means, with a program that gives it and the same program fixed.
     Explain {
         /// The code, such as E0344.
         code: String,
     },
+    /// Teach how to write Gruv: a short primer, or one topic of the book.
+    Learn {
+        /// A topic name or number. Leave it out for the primer and the list of topics.
+        topic: Option<String>,
+    },
+    /// Search the book and the error codes.
+    Search {
+        /// The words to look for.
+        #[arg(required = true)]
+        query: Vec<String>,
+    },
+    /// Serve the tools to a coding agent over the Model Context Protocol, on stdin and stdout.
+    Mcp,
     /// Compile a program into build/NAME/, with the generated C next to the executable.
     Build {
         /// The .gruv file the program starts in.
@@ -56,8 +73,11 @@ enum Command {
 fn main() -> anyhow::Result<ExitCode> {
     match Cli::parse().command {
         Command::Run { file } => run(&file),
-        Command::Check { file } => check(&file),
+        Command::Check { file, json } => check(&file, json),
         Command::Explain { code } => explain(&code),
+        Command::Learn { topic } => learn(topic.as_deref()),
+        Command::Search { query } => Ok(search(&query.join(" "))),
+        Command::Mcp => serve(),
         Command::Build { file, emit_c: true } => emit_c(&file),
         Command::Build {
             file,
@@ -74,22 +94,44 @@ fn run(file: &Path) -> anyhow::Result<ExitCode> {
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
-fn check(file: &Path) -> anyhow::Result<ExitCode> {
+fn check(file: &Path, json: bool) -> anyhow::Result<ExitCode> {
     let diagnostics = driver::check(file)?;
+    if json {
+        println!("{}", mcp::diagnostics_json(&diagnostics));
+        return Ok(exit_code(diagnostics.is_empty()));
+    }
     let mut stderr = io::stderr().lock();
     for diagnostic in &diagnostics {
         writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
     }
-    Ok(if diagnostics.is_empty() {
+    Ok(exit_code(diagnostics.is_empty()))
+}
+
+const fn exit_code(success: bool) -> ExitCode {
+    if success {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    })
+    }
 }
 
 fn explain(text: &str) -> anyhow::Result<ExitCode> {
-    let code = query::find_code(text).with_context(|| format!("there is no code `{text}`"))?;
-    println!("{}: {}", code.as_str(), code.meaning());
+    print!("{}", mcp::explain(text)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+fn learn(topic: Option<&str>) -> anyhow::Result<ExitCode> {
+    println!("{}", mcp::learn(topic)?);
+    Ok(ExitCode::SUCCESS)
+}
+
+fn search(query: &str) -> ExitCode {
+    println!("{}", mcp::search_text(query));
+    ExitCode::SUCCESS
+}
+
+fn serve() -> anyhow::Result<ExitCode> {
+    mcp::serve().context("the connection to the client failed")?;
     Ok(ExitCode::SUCCESS)
 }
 
