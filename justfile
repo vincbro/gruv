@@ -130,3 +130,19 @@ c file:
     folder="build/$(basename "$1" .gruv)"
     echo "wrote:"
     printf '  %s\n' "$folder"/*.[ch]
+
+# Check the tree-sitter grammar: its tests, and that every Gruv program in the repo parses.
+# Needs the tree-sitter CLI.
+grammar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    awk -v dir="$scratch" '/^```gruv$/ { file = dir "/book_" ++n ".gruv"; inside = 1; next } /^```$/ { inside = 0 } inside { print > file }' book.md
+    # the syntax error in these is the point of the test
+    broken='raw_block_cannot_be_pub|raw_inside_a_proc_is_not_allowed|raw_unterminated_c_text|string_unterminated|/syntax\.gruv'
+    { find "$PWD/tests/programs" "$PWD/examples" -name '*.gruv' | grep -vE "$broken"; find "$scratch" -name '*.gruv'; } > "$scratch/paths"
+    cd editors/tree-sitter-gruv
+    tree-sitter generate
+    tree-sitter test
+    tree-sitter parse --quiet --paths "$scratch/paths"

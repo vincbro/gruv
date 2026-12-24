@@ -1,0 +1,18 @@
+{
+  "grammars": [
+    {
+      "name": "gruv",
+      "scope": "source.gruv",
+      "file-types": ["gruv"],
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.0.0",
+    "description": "Gruv grammar for tree-sitter",
+    "links": {
+      "repository": "https://github.com/vincbro/gruv"
+    }
+  }
+}

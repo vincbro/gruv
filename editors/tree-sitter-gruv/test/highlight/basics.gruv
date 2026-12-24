@@ -1,0 +1,47 @@
+import player;
+// <- keyword
+//     ^ variable
+
+pub open struct Point { x: @mut i32 }
+// <- keyword
+//  ^ keyword
+//       ^ keyword
+//              ^ type
+//                      ^ property
+//                         ^ keyword.operator
+//                          ^ keyword
+//                              ^ type
+
+Point has Copy;
+//    ^ keyword
+
+raw greet(text: &c::char) { puts(text); }
+// <- keyword
+//  ^ function
+//              ^ keyword.operator
+
+proc main() i32 {
+// <- keyword
+//   ^ function
+    let p = mut Point { x: 1 };
+//          ^ keyword
+//              ^ constructor
+//                      ^ property
+//                         ^ constant.numeric
+    move_point(@p, &mut p, true, "a\n");
+//  ^ function
+//             ^ keyword.operator
+//                 ^ keyword.operator
+//                                ^ string
+//                                 ^ escape
+    player::show(p.x);
+//  ^ type
+//          ^ function
+//                 ^ property
+    if p {
+//     ^ variable
+    }
+    return p.total() +% 2;
+//           ^ function
+//                   ^ operator
+}
