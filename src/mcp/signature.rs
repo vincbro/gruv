@@ -68,6 +68,7 @@ fn param(param: &ParamSignature) -> Value {
         Mode::OwnMut => ("own_mut", "@mut"),
         Mode::Ref => ("borrow", "&"),
         Mode::RefMut => ("borrow_mut", "&mut"),
+        Mode::Frozen => ("frozen", "#"),
     };
     json!({"name": &*param.name, "type": param.ty, "how": how, "mark": mark})
 }

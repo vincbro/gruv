@@ -310,6 +310,7 @@ fn modifier_prefix(modifier: Modifier) -> &'static str {
         Modifier::Own { mutable: true } => "@mut ",
         Modifier::Borrow { mutable: false } => "&",
         Modifier::Borrow { mutable: true } => "&mut ",
+        Modifier::Frozen => "#",
     }
 }
 
@@ -334,6 +335,7 @@ fn held(modifier: Modifier) -> &'static str {
         Modifier::Own { mutable: true } => "owned and changeable, moved in (`@mut`)",
         Modifier::Borrow { mutable: false } => "borrowed, read only (`&`)",
         Modifier::Borrow { mutable: true } => "borrowed, can be written to (`&mut`)",
+        Modifier::Frozen => "frozen, owned and never written (`#`)",
     }
 }
 
