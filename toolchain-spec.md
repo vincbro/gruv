@@ -46,6 +46,26 @@ gruv tree     # show the dependency tree
 
 The language server (the lamp) understands Gruv, and hands what is inside `raw { .. }` and the body of a named `raw` to a C language server, so that completion, hover and diagnostics there are C's own. The compiler writes `#line` directives before each `raw` text, so the generated C file maps back to the `.gruv` one, and clangd can be pointed at the generated file. This is a goal. Nothing of it is built.
 
+## Tools for coding agents
+
+Gruv is new, so no model has learned it, and much of what matters in a Gruv program is inferred and not written: what has been moved, what a borrow points at, what still has to be freed. The compiler knows all of it, and `gruv mcp` serves it to coding agents over the [Model Context Protocol](https://modelcontextprotocol.io). Every tool is also a command, for agents and people that only have a shell. This is a draft, and nothing of it is built.
+
+| Tool | Answers |
+| --- | --- |
+| `learn` | How to write Gruv: a short primer for someone who knows Rust and C, the mistakes to expect, and topics with examples |
+| `search` | Where the guide, the examples and the standard library cover something |
+| `check` | The errors of a file, or of source not yet on disk, as data: a code, and a source location for each link in the chain |
+| `explain` | What an error code means, with an example that is wrong and one that is right |
+| `inspect` | What the compiler knows at a line or about a name: type, how it is held, whether it was moved, what it points at, what must still be freed |
+| `signature` | How a function takes its values and what it returns, and later what it changes and whether it reaches `raw` |
+| `c` | The C generated for a file, a range of lines, a function or source not yet on disk (whole items, not a loose line), with the Gruv line each part came from |
+
+- **The server tells an agent to call `learn` first.** The primer is short, and the rest is read by topic when needed.
+- **What `learn` serves is what the compiler does today**, not what the specs plan. It is built into `gruv`, so it always matches the version, and its examples are compiled by the tests.
+- **C exists only for a program that passes `check`.**
+
+`gruv diff` is the other half: it lists what a change did to the guarantees, such as a new `raw`, `leak` or `.copy()`, or a `func` that became a `proc`, so that an error can't be made to go away unnoticed. Its command-line form is not designed.
+
 ## Ore layout
 
 ```text
