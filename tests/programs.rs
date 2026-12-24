@@ -30,8 +30,16 @@ mod tests {
 
     /// Returns what went wrong, or `None` if the program did what its first line says.
     fn failure(path: &Path) -> Option<String> {
+        failure_with(path, None)
+    }
+
+    /// Like [`failure`], with the C compiler `compiler` in place of the default.
+    fn failure_with(path: &Path, compiler: Option<&str>) -> Option<String> {
         let (kind, expected) = expectation(path);
         let mut command = Command::new(env!("CARGO_BIN_EXE_gruv"));
+        if let Some(compiler) = compiler {
+            command.env("CC", compiler);
+        }
         let output = command.arg("run").arg(path).output();
         let output = match output {
             Ok(output) => output,
@@ -49,6 +57,11 @@ mod tests {
         };
         let name = path.display();
         (!passed).then(|| format!("{name}: wanted {kind} {expected}, got {code:?}\n{stderr}"))
+    }
+
+    /// Like [`failure`], with `compiler` and named in the message.
+    fn failure_under(path: &Path, compiler: &str) -> Option<String> {
+        failure_with(path, Some(compiler)).map(|why| format!("{compiler}: {why}"))
     }
 
     fn programs() -> Vec<PathBuf> {
@@ -75,6 +88,57 @@ mod tests {
             let running: Vec<_> = programs
                 .iter()
                 .map(|path| scope.spawn(|| failure(path)))
+                .collect();
+            running
+                .into_iter()
+                .filter_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// The C compilers on this machine, one for each kind: `cc`, `clang` and `gcc` can be
+    /// the same program, and a `gcc` may be only a name for clang.
+    fn c_compilers() -> Vec<String> {
+        let names = ["cc", "clang", "gcc"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain((9..=20).map(|version| format!("gcc-{version}")));
+        let mut seen = Vec::new();
+        let mut found = Vec::new();
+        for name in names {
+            let Ok(output) = Command::new(&name).arg("--version").output() else {
+                continue;
+            };
+            let version = String::from_utf8_lossy(&output.stdout).into_owned();
+            if output.status.success() && !seen.contains(&version) {
+                seen.push(version);
+                found.push(name);
+            }
+        }
+        found
+    }
+
+    // C does not say in which order the operands of a call, an operator or a struct literal
+    // run, and which order a compiler picks is up to it: so the programs that print from their
+    // operands run with every compiler that is here
+    #[test]
+    fn order_programs_hold_with_every_c_compiler() {
+        let compilers = c_compilers();
+        assert!(!compilers.is_empty(), "a C compiler is needed for any test");
+        let ordered: Vec<PathBuf> = programs()
+            .into_iter()
+            .filter(|path| {
+                let name = path.file_name().and_then(|name| name.to_str());
+                name.is_some_and(|name| name.starts_with("order_"))
+            })
+            .collect();
+        assert!(!ordered.is_empty(), "the order programs were found");
+        let failures: Vec<String> = thread::scope(|scope| {
+            let running: Vec<_> = compilers
+                .iter()
+                .flat_map(|compiler| ordered.iter().map(move |path| (compiler, path)))
+                .map(|(compiler, path)| scope.spawn(move || failure_under(path, compiler)))
                 .collect();
             running
                 .into_iter()

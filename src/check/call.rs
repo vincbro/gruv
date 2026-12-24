@@ -84,9 +84,9 @@ impl Checker<'_> {
         let mut args = Vec::with_capacity(found);
         let mut moves = Vec::with_capacity(found);
         for (param, source) in signature.params.iter().zip(sources) {
-            let before = self.moved.clone();
+            let mark = self.graph.mark();
             args.push(self.argument(param, source)?);
-            moves.push(self.moves_since(&before));
+            moves.push(self.graph.moved_since(mark));
         }
         let operands: Vec<&ir::Expr> = args.iter().collect();
         Self::reject_ambiguous_moves(&operands, &moves, position)?;

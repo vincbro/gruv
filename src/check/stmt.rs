@@ -55,17 +55,15 @@ impl Checker<'_> {
                 step,
                 body,
             } => self.while_stmt(condition, step.as_deref(), body, position)?,
-            StmtKind::Break | StmtKind::Continue if self.loops.is_empty() => {
+            StmtKind::Break | StmtKind::Continue if !self.graph.in_loop() => {
                 return Err(Error::OutsideLoop(position));
             }
             StmtKind::Break => {
-                let moved = self.moved.clone();
-                self.innermost_loop().breaks.push(moved);
+                self.graph.break_loop();
                 ir::Stmt::Break
             }
             StmtKind::Continue => {
-                let moved = self.moved.clone();
-                self.innermost_loop().continues.push(moved);
+                self.graph.continue_loop();
                 ir::Stmt::Continue
             }
             StmtKind::Return(value) => self.return_stmt(value.as_ref(), position)?,
@@ -164,8 +162,9 @@ impl Checker<'_> {
             if !variable.reassignable {
                 return Err(Error::NotMutable(position, name.clone()));
             }
-            if let (Some(_), Some(moved)) = (op, self.moved.get(&variable.local)) {
-                return Err(Error::UseAfterMove(position, name.clone(), *moved));
+            if op.is_some() {
+                // `x += 1` reads `x` first
+                self.graph.use_of(&variable.local, name, position);
             }
             let place = Place {
                 local: variable.local.clone(),
@@ -205,7 +204,7 @@ impl Checker<'_> {
         }
         if let (Some(local), None) = (whole, op) {
             // a new value takes the place of a moved one
-            self.moved.remove(&local);
+            self.graph.assign(&local, position);
         }
         Ok(ir::Stmt::Assign {
             target: place,
@@ -227,15 +226,19 @@ impl Checker<'_> {
     }
 
     fn return_stmt(&mut self, value: Option<&ast::Expr>, position: Position) -> Result<ir::Stmt> {
-        match (value, self.returns) {
-            (None, None) => Ok(ir::Stmt::Return(None)),
-            (Some(value), Some(ty)) => Ok(ir::Stmt::Return(Some(self.expr(value, Some(ty))?))),
-            (Some(_), None) => Err(Error::UnexpectedReturnValue(position)),
-            (None, Some(ty)) => Err(Error::Mismatch {
-                position,
-                expected: self.name_of(ty),
-                found: "nothing".to_owned(),
-            }),
-        }
+        let returned = match (value, self.returns) {
+            (None, None) => ir::Stmt::Return(None),
+            (Some(value), Some(ty)) => ir::Stmt::Return(Some(self.expr(value, Some(ty))?)),
+            (Some(_), None) => return Err(Error::UnexpectedReturnValue(position)),
+            (None, Some(ty)) => {
+                return Err(Error::Mismatch {
+                    position,
+                    expected: self.name_of(ty),
+                    found: "nothing".to_owned(),
+                });
+            }
+        };
+        self.graph.jump();
+        Ok(returned)
     }
 }

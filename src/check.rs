@@ -5,6 +5,7 @@ mod expr;
 mod flow;
 #[cfg(test)]
 mod fuzz;
+mod graph;
 pub(crate) mod ir;
 mod moves;
 mod place;
@@ -16,7 +17,7 @@ use std::{collections::HashMap, result};
 use declare::Signature;
 pub(crate) use declare::{Declarations, declare};
 pub(crate) use error::{Error, Result};
-use flow::LoopFrame;
+use graph::Graph;
 use ir::Type;
 use variable::{Access, Variable};
 
@@ -52,9 +53,6 @@ pub(crate) fn procs(
         Err(errors)
     }
 }
-
-/// The locals that have been moved, and where.
-type Moved = HashMap<Box<str>, Position>;
 
 /// What code in one module can call and name.
 #[derive(Clone, Copy)]
@@ -92,15 +90,14 @@ impl<'a> ModuleScope<'a> {
 /// Invariants: there is always at least one scope, and every `local` name is unique
 /// within the proc and starts with `v`, so shadowing in Gruv never becomes shadowing
 /// in C and a local can never have the C name of a proc, which starts with `g_`.
-/// `moved` only holds locals that were declared, and `loops` is empty outside a loop.
+/// `graph` only holds moves of locals that were declared, and has no open loop outside a loop.
 struct Checker<'a> {
     module: ModuleScope<'a>,
     scopes: Vec<HashMap<Box<str>, Variable>>,
     locals: usize,
-    loops: Vec<LoopFrame>,
-    /// The locals that have been moved on some path that reaches the current statement, and
-    /// where each was moved. A local moved on two paths keeps one of the places.
-    moved: Moved,
+    /// What happens to each variable, and where the paths split and meet. The moves are
+    /// worked out from it once the body is walked.
+    graph: Graph,
     returns: Option<Type>,
 }
 
@@ -110,8 +107,7 @@ impl<'a> Checker<'a> {
             module,
             scopes: vec![HashMap::new()],
             locals: 0,
-            loops: Vec::new(),
-            moved: HashMap::new(),
+            graph: Graph::new(),
             returns: None,
         }
     }
@@ -139,11 +135,17 @@ impl<'a> Checker<'a> {
             ast::ProcBody::Gruv(statements) => statements,
             ast::ProcBody::Raw(text) => return self.raw_proc(proc, params, text),
         };
-        let body = self.block(statements)?;
+        let body = match self.block(statements) {
+            Ok(body) => body,
+            Err(error) => return Err(self.earliest(error)),
+        };
         assert!(
-            self.loops.is_empty(),
-            "every loop frame is popped when its loop ends"
+            !self.graph.in_loop(),
+            "every loop is ended when its walk ends"
         );
+        if let Some((_, error)) = self.graph.analyze() {
+            return Err(error);
+        }
         if self.returns.is_some() && !flow::always_returns(&body) {
             return Err(Error::MissingReturn(proc.position, proc.name.clone()));
         }
@@ -182,6 +184,15 @@ impl<'a> Checker<'a> {
         })
     }
 
+    /// The error of a failed walk, unless the moves before where it failed hold an earlier one,
+    /// which is what the checker met first when it still tracked moves as it went.
+    fn earliest(&self, walk: Error) -> Error {
+        match self.graph.analyze() {
+            Some((number, error)) if number <= self.graph.events() => error,
+            _ => walk,
+        }
+    }
+
     fn name_of(&self, ty: Type) -> String {
         self.module.declarations.name_of(ty)
     }
@@ -206,19 +217,18 @@ impl<'a> Checker<'a> {
             "a proc's outermost scope is never popped"
         );
         assert!(
-            self.moved.keys().all(|local| self.is_declared(local)),
+            self.graph
+                .moved_locals()
+                .iter()
+                .all(|local| self.is_declared(local)),
             "only a declared local can be moved"
         );
+        self.graph.check_invariants();
     }
 
     /// Whether `local` is a name that [`Self::fresh_local`] has handed out.
     fn is_declared(&self, local: &str) -> bool {
-        let number = local
-            .strip_prefix('v')
-            .and_then(|rest| rest.split_once('_'));
-        number
-            .and_then(|(number, _)| number.parse::<usize>().ok())
-            .is_some_and(|number| number < self.locals)
+        variable::number(local).is_some_and(|number| number < self.locals)
     }
 }
 

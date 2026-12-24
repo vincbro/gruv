@@ -516,7 +516,7 @@ proc main() i32 {
 }
 ```
 
-One more rule, because C doesn't say in which order the arguments of a call run: a variable that is moved by one argument can't be used by another.
+Arguments, operands and the fields of a struct literal run from left to right, always. C leaves that order to the compiler, so Gruv writes it into the C it generates, with temporaries where it matters (`tests/programs/order_*.gruv` show it). One more rule: a variable that is moved by one argument can't be used by another, even though the order is defined. That is stricter than it has to be (`HOLES.md`).
 
 ```gruv
 // error: `p` is moved and used in the same call
@@ -534,7 +534,7 @@ proc main() i32 {
 }
 ```
 
-> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
+> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. (The compiler finds this by following every path of a proc, with a join where paths meet. A path that ends in `return`, `break` or `continue` doesn't count at the join.) That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
 
 > **⚑ Flag 12: moving out of a field.** `@p.stats` is an error today. The spec allows moving a field out of a `&mut` if it is put back before the function ends, and for an owner it would leave a half-moved struct. I didn't want to invent the rules, so for plain data the answer is `.copy()`. See `HOLES.md`.
 
@@ -917,7 +917,11 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
 
+`gruv signature file.gruv [name]` prints, as JSON, how each proc of the file takes its parameters (`@`, `@mut`, `&`, `&mut`) with their types, what it returns, whether it is `pub` or a `raw proc`, and where it is, and for each struct its fields, whether each is `@mut`, whether it is `open`, and whether it `has Copy`. With a `name`, or `module::name`, it gives the procs and structs of that name in any file. `gruv c file.gruv --json` prints the C with the line ranges of each part as data. A program with errors prints them instead, on stderr.
+
 > **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct comes out of `gruv.h`, where all the structs are.
+
+> **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet.
 
 ## 15. Not yet
 
@@ -960,5 +964,6 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
+| 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
 
-Also open, and only in the spec and `HOLES.md` so far: the order C runs arguments and operands in and what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
+Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
