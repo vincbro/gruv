@@ -31,21 +31,33 @@ pub(crate) fn to_c(path: &Path) -> Result<Vec<emit::File>> {
 }
 
 /// A program as text: the entry file and the `.gruv` files in its folder.
-struct Program {
+pub(crate) struct Program {
     name: String,
     text: String,
     siblings: Vec<(String, String)>,
 }
 
 impl Program {
-    fn entry(&self) -> query::Source<'_> {
+    /// A program given as text, with the other files it imports.
+    pub(crate) fn from_sources(entry: query::Source<'_>, imports: &[query::Source<'_>]) -> Self {
+        Self {
+            name: entry.name.to_owned(),
+            text: entry.text.to_owned(),
+            siblings: imports
+                .iter()
+                .map(|source| (source.name.to_owned(), source.text.to_owned()))
+                .collect(),
+        }
+    }
+
+    pub(crate) fn entry(&self) -> query::Source<'_> {
         query::Source {
             name: &self.name,
             text: &self.text,
         }
     }
 
-    fn imports(&self) -> Vec<query::Source<'_>> {
+    pub(crate) fn imports(&self) -> Vec<query::Source<'_>> {
         self.siblings
             .iter()
             .map(|(name, text)| query::Source { name, text })
@@ -91,7 +103,21 @@ pub(crate) fn inspect(
     Ok(query::inspect(program.entry(), &program.imports(), target))
 }
 
-fn read_program(path: &Path) -> Result<Program> {
+/// What a change from the program in the Gruv file at `old` to the one in `new` did to the
+/// guarantees, or the errors of the program that does not check. The files that each imports
+/// are the `.gruv` files in its folder.
+pub(crate) fn diff(
+    old: &Path,
+    new: &Path,
+) -> Result<result::Result<Vec<query::Change>, Vec<query::Diagnostic>>> {
+    let (old, new) = (read_program(old)?, read_program(new)?);
+    Ok(query::diff(
+        (old.entry(), &old.imports()),
+        (new.entry(), &new.imports()),
+    ))
+}
+
+pub(crate) fn read_program(path: &Path) -> Result<Program> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let folder = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,

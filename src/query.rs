@@ -5,6 +5,7 @@
 //! places that led to it. The command line goes through the same code, so what a tool is
 //! told is what a person reads.
 
+mod diff;
 mod inspect;
 
 use std::{
@@ -12,6 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub(crate) use diff::{Change, diff};
 pub(crate) use inspect::{Inspection, Moved, ProcFact, Target, VariableFact, inspect};
 
 use crate::{

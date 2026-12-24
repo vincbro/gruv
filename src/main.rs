@@ -102,6 +102,18 @@ enum Command {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Say what a change did to the guarantees of a program: new `raw` and `.copy()`, a `func`
+    /// that became a `proc`, a freeze that is gone, a parameter that now moves or borrows
+    /// mutably. Prints nothing but "no changes" for code that only changed in layout.
+    Diff {
+        /// The .gruv file the old program starts in.
+        old: PathBuf,
+        /// The .gruv file the new program starts in.
+        new: PathBuf,
+        /// Print the changes as JSON on stdout, as the `diff` tool of `gruv mcp` does.
+        #[arg(long)]
+        json: bool,
+    },
     /// Compile a program into build/NAME/, with the generated C next to the executable.
     Build {
         /// The .gruv file the program starts in.
@@ -147,6 +159,7 @@ fn main() -> anyhow::Result<ExitCode> {
             };
             inspect(&file, target)
         }
+        Command::Diff { old, new, json } => diff(&old, &new, json),
         Command::Build { file, emit_c: true } => emit_c(&file),
         Command::Build {
             file,
@@ -211,6 +224,16 @@ fn signature(file: &Path, name: Option<&str>) -> anyhow::Result<ExitCode> {
     match driver::signatures(file, name)? {
         Ok(found) => finish(Some(mcp::signature_json(&Ok(found)) + "\n"), &[], true),
         Err(errors) => finish(None, &errors, false),
+    }
+}
+
+fn diff(old: &Path, new: &Path, json: bool) -> anyhow::Result<ExitCode> {
+    let answer = driver::diff(old, new)?;
+    let ok = answer.is_ok();
+    match (answer, json) {
+        (answer, true) => finish(Some(mcp::diff_json(&answer) + "\n"), &[], ok),
+        (Ok(changes), false) => finish(Some(mcp::diff_text(&changes)), &[], ok),
+        (Err(errors), false) => finish(None, &errors, ok),
     }
 }
 

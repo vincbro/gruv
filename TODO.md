@@ -206,7 +206,8 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
 - [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
 - [x] Fixes from a fresh agent's first programs: a hint on `shapes.item` (`E0307`), `run` and `build` print each error once with its code, `gruv check` says `ok`, and the primer teaches `::`, the number patterns and the mistakes to expect
-- [ ] `gruv diff`: what a change did to the guarantees
+- [x] `gruv diff OLD NEW` and the `diff` tool: new or removed `raw`, `.copy()` counts and `has Copy`, `func` and `proc` swaps, freezes, parameters that move or borrow differently, signatures, items and `pub`
+- [ ] `gruv diff`: `leak` (waits for C7), what a proc now reaches through `raw`, and the diff of a folder or an ore
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
 - [x] Language server (lamp), `gruv lsp`: diagnostics, hover and go to definition; setup for wend in `editors/lsp.md`
