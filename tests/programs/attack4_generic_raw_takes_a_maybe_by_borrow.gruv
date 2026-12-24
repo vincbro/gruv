@@ -1,0 +1,9 @@
+// exit: 4
+raw size_of_it(m: &Maybe<i32>) i32 {
+    return sizeof(*m) > 0 ? 4 : 0;
+}
+
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::None;
+    return size_of_it(&m);
+}

@@ -1,0 +1,10 @@
+// error: a borrow can only be passed straight to a call
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let x = 3;
+    let y = keep(&x);
+    return 0;
+}

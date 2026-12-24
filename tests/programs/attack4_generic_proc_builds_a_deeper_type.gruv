@@ -1,0 +1,17 @@
+// exit: 4
+proc outer<T>(a: T) Maybe<Maybe<T>> {
+    return Maybe::Some(Maybe::Some(a));
+}
+
+proc main() i32 {
+    let m = outer(4);
+    match @m {
+        Maybe::Some(inner) => {
+            match @inner {
+                Maybe::Some(n) => { return n.copy(); }
+                Maybe::None => { return 0; }
+            }
+        }
+        Maybe::None => { return 1; }
+    }
+}

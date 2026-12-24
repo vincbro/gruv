@@ -1,0 +1,15 @@
+// exit: 8
+import lib;
+
+proc main() i32 {
+    let a: Result<lib::Maybe<i32>, i32> = Result::Ok(lib::Maybe::Just(8));
+    match @a {
+        Result::Ok(m) => {
+            match @m {
+                lib::Maybe::Just(n) => { return n.copy(); }
+                lib::Maybe::Nothing => { return 0; }
+            }
+        }
+        Result::Err(e) => { return 1; }
+    }
+}

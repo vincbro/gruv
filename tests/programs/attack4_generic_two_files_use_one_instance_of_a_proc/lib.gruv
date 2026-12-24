@@ -1,0 +1,3 @@
+pub proc keep<T>(a: T) T {
+    return a;
+}

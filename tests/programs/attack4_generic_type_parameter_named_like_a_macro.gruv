@@ -1,0 +1,23 @@
+// exit: 4
+raw {
+    #include <stdio.h>
+    #include <limits.h>
+}
+struct Box<NULL> {
+    inner: NULL,
+}
+struct Pair<EOF, INT_MAX> {
+    a: EOF,
+    b: INT_MAX,
+}
+
+proc keep<BUFSIZ>(x: BUFSIZ) BUFSIZ {
+    return x;
+}
+
+proc main() i32 {
+    let a = Box { inner: 1 };
+    let p = Pair { a: 1, b: 2 };
+    let k = keep(1);
+    return a.inner + p.b + k.copy();
+}

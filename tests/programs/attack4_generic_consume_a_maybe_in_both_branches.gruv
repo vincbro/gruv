@@ -1,0 +1,16 @@
+// exit: 1
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::Some(1);
+    let flag = true;
+    if flag {
+        match @m {
+            Maybe::Some(n) => { return n.copy(); }
+            Maybe::None => { return 2; }
+        }
+    } else {
+        match @m {
+            Maybe::Some(n) => { return n.copy() + 10; }
+            Maybe::None => { return 3; }
+        }
+    }
+}

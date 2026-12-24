@@ -1,0 +1,17 @@
+// error: a type argument is a plain type
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: 2 };
+    let f = #p;
+    let a = keep(f);
+    let b = keep(f);
+    return 0;
+}

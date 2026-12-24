@@ -1,0 +1,17 @@
+// exit: 3
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+func sum(p: #Pair<i32, i32>) i32 {
+    return p.first + p.second;
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: 2 };
+    let f = #p;
+    let a = sum(f);
+    let b = sum(f);
+    return a.copy();
+}

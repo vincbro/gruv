@@ -1,0 +1,16 @@
+// error: `Pair` cannot have `Copy`, its field `first` does not
+struct Plain {
+    n: i32,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair<A, B> has Copy;
+
+proc main() i32 {
+    let p = Pair { first: Plain { n: 1 }, second: 2 };
+    let q = p.copy();
+    return 0;
+}

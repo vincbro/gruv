@@ -1,0 +1,14 @@
+// error: `a` was moved and cannot be used
+proc eat<T>(a: @T) {
+    return;
+}
+
+proc both<T>(a: @T) @T {
+    eat(@a);
+    return @a;
+}
+
+proc main() i32 {
+    let x = both(1);
+    return 0;
+}

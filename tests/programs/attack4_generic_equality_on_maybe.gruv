@@ -1,0 +1,9 @@
+// error: holds a `Maybe<i32>`
+proc main() i32 {
+    let a: Maybe<i32> = Maybe::Some(1);
+    let b: Maybe<i32> = Maybe::Some(1);
+    if a == b {
+        return 1;
+    }
+    return 0;
+}

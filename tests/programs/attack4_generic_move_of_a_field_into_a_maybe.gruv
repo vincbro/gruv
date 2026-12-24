@@ -1,0 +1,15 @@
+// error: moving a field out of a struct is not supported yet
+struct Item {
+    n: i32,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: Item { n: 1 }, second: 2 };
+    let m = Maybe::Some(@p.first);
+    return 0;
+}

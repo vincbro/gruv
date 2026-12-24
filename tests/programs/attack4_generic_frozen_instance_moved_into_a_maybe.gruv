@@ -1,0 +1,13 @@
+// error: a type argument is a plain type
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: 2 };
+    let f = #p;
+    let m = Maybe::Some(f);
+    let n = Maybe::Some(f);
+    return 0;
+}

@@ -1,0 +1,13 @@
+// exit: 7
+proc main() i32 {
+    let a: Maybe<u8> = Maybe::Some(255);
+    match @a {
+        Maybe::Some(n) => {
+            if n.copy() == 255 {
+                return 7;
+            }
+            return 1;
+        }
+        Maybe::None => { return 0; }
+    }
+}

@@ -1,0 +1,12 @@
+// error: expected `Maybe<i32>`, found `Maybe<bool>`
+proc f(flag: bool) Maybe<i32> {
+    if flag {
+        let m: Maybe<bool> = Maybe::None;
+        return @m;
+    }
+    return Maybe::None;
+}
+
+proc main() i32 {
+    return 0;
+}

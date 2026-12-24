@@ -1,0 +1,19 @@
+// exit: 1
+proc even<T>(n: i32, a: T) T {
+    if n == 0 {
+        return a;
+    }
+    return odd(n - 1, a);
+}
+
+proc odd<T>(n: i32, a: T) T {
+    if n == 0 {
+        return a;
+    }
+    return even(n - 1, a);
+}
+
+proc main() i32 {
+    let x = even(10, 1);
+    return x.copy();
+}

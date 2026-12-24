@@ -1,0 +1,18 @@
+// error: is not pure data
+struct Box<T> {
+    inner: T,
+}
+
+raw null_ptr() *c::void {
+    return 0;
+}
+
+func peek<T>(b: #Box<T>) i32 {
+    return 1;
+}
+
+proc main() i32 {
+    let b = Box { inner: null_ptr() };
+    let f = #b;
+    return peek(f);
+}

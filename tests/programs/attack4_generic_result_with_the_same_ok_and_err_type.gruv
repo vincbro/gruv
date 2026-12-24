@@ -1,0 +1,15 @@
+// exit: 2
+proc f(n: i32) Result<i32, i32> {
+    if n == 0 {
+        return Result::Ok(1);
+    }
+    return Result::Err(2);
+}
+
+proc main() i32 {
+    let r = f(1);
+    match @r {
+        Result::Ok(a) => { return 0; }
+        Result::Err(b) => { return b.copy(); }
+    }
+}

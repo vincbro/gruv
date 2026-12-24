@@ -1,0 +1,6 @@
+// error: `Copy`
+proc main() i32 {
+    let a: Maybe<i32> = Maybe::Some(1);
+    let b = a.copy();
+    return 0;
+}

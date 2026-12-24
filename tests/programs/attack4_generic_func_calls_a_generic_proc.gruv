@@ -1,0 +1,12 @@
+// error: a `func` cannot call the proc `shout`
+proc shout<T>(a: T) T {
+    return a;
+}
+
+func pure<T>(a: T) T {
+    return shout(a);
+}
+
+proc main() i32 {
+    return 0;
+}

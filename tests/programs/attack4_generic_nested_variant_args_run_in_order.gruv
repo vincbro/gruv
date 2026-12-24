@@ -1,0 +1,17 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() {
+    let r: Result<Pair<i32, i32>, i32> = Result::Ok(Pair { first: t(1), second: t(2) });
+    let m = Maybe::Some(t(3));
+    end();
+}

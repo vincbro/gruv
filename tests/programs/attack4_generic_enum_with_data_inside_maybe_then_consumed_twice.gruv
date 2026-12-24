@@ -1,0 +1,17 @@
+// error: `m` was moved and cannot be used
+enum Shape {
+    Circle(i32),
+    Square(i32),
+}
+
+proc main() i32 {
+    let m = Maybe::Some(Shape::Circle(5));
+    match @m {
+        Maybe::Some(s) => { return 1; }
+        Maybe::None => { return 2; }
+    }
+    match @m {
+        Maybe::Some(s) => { return 1; }
+        Maybe::None => { return 2; }
+    }
+}

@@ -1,0 +1,15 @@
+// exit: 3
+struct Box<T> {
+    inner: T,
+}
+Box<T> has Copy;
+
+proc dup<T>(b: &Box<T>) Box<T> {
+    return b.copy();
+}
+
+proc main() i32 {
+    let b = Box { inner: 3 };
+    let c = dup(&b);
+    return c.inner.copy();
+}

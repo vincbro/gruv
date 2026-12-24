@@ -1,0 +1,12 @@
+// error: `Point` has no field `x`
+struct Point {
+    x: i32,
+}
+
+proc f<Point>(a: Point) i32 {
+    return a.x.copy();
+}
+
+proc main() i32 {
+    return 0;
+}

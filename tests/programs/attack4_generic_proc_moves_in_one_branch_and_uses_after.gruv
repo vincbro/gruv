@@ -1,0 +1,16 @@
+// error: `a` was moved and cannot be used
+proc eat<T>(a: T) {
+    return;
+}
+
+proc pick<T>(a: T, flag: bool) T {
+    if flag {
+        eat(a);
+    }
+    return a;
+}
+
+proc main() i32 {
+    let x = pick(3, true);
+    return 0;
+}

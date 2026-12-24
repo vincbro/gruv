@@ -1,0 +1,9 @@
+// error: contains itself, so it would be infinitely large
+struct Node<T> {
+    next: Node<T>,
+    v: T,
+}
+
+proc main() i32 {
+    return 0;
+}

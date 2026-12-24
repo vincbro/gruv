@@ -1,0 +1,15 @@
+// exit: 5
+proc build<T>(n: i32, a: @T) Maybe<T> {
+    if n == 0 {
+        return Maybe::Some(@a);
+    }
+    return build(n - 1, @a);
+}
+
+proc main() i32 {
+    let m = build(10, 5);
+    match @m {
+        Maybe::Some(x) => { return x.copy(); }
+        Maybe::None => { return 0; }
+    }
+}

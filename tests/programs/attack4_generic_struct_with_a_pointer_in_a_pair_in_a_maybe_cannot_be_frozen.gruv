@@ -1,0 +1,17 @@
+// error: `Maybe<Pair<i32, Holder>>` is not pure data
+struct Holder {
+    p: *c::void,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc f(x: #Maybe<Pair<i32, Holder>>) {
+    return;
+}
+
+proc main() i32 {
+    return 0;
+}

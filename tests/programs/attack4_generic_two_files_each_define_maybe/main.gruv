@@ -1,0 +1,11 @@
+// exit: 5
+import lib;
+
+proc main() i32 {
+    let a = lib::nothing();
+    let b: Maybe<i32> = Maybe::Some(5);
+    match @b {
+        Maybe::Some(n) => { return n.copy(); }
+        Maybe::None => { return 0; }
+    }
+}

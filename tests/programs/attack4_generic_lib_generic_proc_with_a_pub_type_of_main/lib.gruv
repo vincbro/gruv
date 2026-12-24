@@ -1,0 +1,3 @@
+pub proc wrap<T>(a: T) Maybe<T> {
+    return Maybe::Some(a);
+}

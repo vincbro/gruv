@@ -1,0 +1,10 @@
+// error: cannot tell what `T` is in `Maybe`
+proc take(m: Maybe<i32>) {
+    return;
+}
+
+proc main() i32 {
+    let a = Maybe::None;
+    take(@a);
+    return 0;
+}
