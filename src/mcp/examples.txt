@@ -47,6 +47,12 @@ The generated C was rejected by the C compiler. For a program that passes `check
 === E0008
 --- none
 The built program could not be started. It depends on the machine, not on the program.
+=== E0009
+--- none
+Source text cannot give this code: it is the answer to asking `gruv c --item NAME` for a function or struct that is not in the program. Check the name, and that it is spelled as in the file.
+=== E0010
+--- none
+Source text cannot give this code: it is the answer to asking `gruv c --lines A-B` for lines with no function, struct or `raw` item on them. Pick lines that touch one.
 === E0101
 --- wrong
 raw proc f() {
