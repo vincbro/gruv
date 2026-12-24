@@ -49,3 +49,97 @@ A proc after raw is a syntax error
 raw proc f() { }
 
 ---
+
+==================
+An enum, a match and an `is` with variants of data
+==================
+
+pub enum Shape {
+    Circle(f32),
+    Rect(f32, @f32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Circle(1.5);
+    if &a is Shape::Circle(r) {
+        return;
+    } else {
+        return;
+    }
+    match &a {
+        Shape::Circle(r) => { return; }
+        Shape::Rect(w, _) => return,
+        shapes::Shape::Empty => draw(),
+    }
+}
+
+---
+
+(source_file
+  (enum_definition
+    name: (type_identifier)
+    (variant_declaration
+      name: (type_identifier)
+      (type
+        name: (type_identifier)))
+    (variant_declaration
+      name: (type_identifier)
+      (type
+        name: (type_identifier))
+      (type
+        name: (type_identifier)))
+    (variant_declaration
+      name: (type_identifier)))
+  (function_definition
+    name: (identifier)
+    (parameters)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (call_expression
+          function: (scoped_identifier
+            module: (identifier)
+            name: (identifier))
+          (arguments
+            (number))))
+      (if_statement
+        condition: (unary_expression
+          operand: (identifier))
+        pattern: (pattern
+          variant: (scoped_identifier
+            module: (identifier)
+            name: (identifier))
+          (identifier))
+        consequence: (block
+          (return_statement))
+        alternative: (block
+          (return_statement)))
+      (match_statement
+        value: (unary_expression
+          operand: (identifier))
+        (match_arm
+          pattern: (pattern
+            variant: (scoped_identifier
+              module: (identifier)
+              name: (identifier))
+            (identifier))
+          body: (block
+            (return_statement)))
+        (match_arm
+          pattern: (pattern
+            variant: (scoped_identifier
+              module: (identifier)
+              name: (identifier))
+            (identifier)
+            (identifier))
+          body: (return_statement))
+        (match_arm
+          pattern: (pattern
+            variant: (scoped_identifier
+              module: (identifier)
+              name: (identifier)
+              variant: (identifier)))
+          body: (call_expression
+            function: (identifier)
+            (arguments)))))))
