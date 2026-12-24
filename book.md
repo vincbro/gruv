@@ -45,7 +45,7 @@ A program starts at `proc main`. It takes no parameters and returns an `i32`, wh
 
 Everything the compiler writes is plain C23, one `.c` and one `.h` per `.gruv` file, plus a small runtime in `gruv.h`.
 
-> **⚑ Flag 1 (decided): `raw` first, then the library.** Strings and printing wait. The way to print today is a `c` block in a `raw` block (chapter 14), which is also how the standard library will be built. When `String`, `List`, the heap and `io` arrive they take their API from Rust's `std` where the ownership model allows it, so a Rust programmer finds what they expect. The open part is only the order: which of those comes first once `raw` works.
+> **⚑ Flag 1 (decided): `raw` first, then the library.** Strings and printing wait. The way to print today is a `c` block in a `raw` block (chapter 15), which is also how the standard library will be built. When `String`, `List`, the heap and `io` arrive they take their API from Rust's `std` where the ownership model allows it, so a Rust programmer finds what they expect. The open part is only the order: which of those comes first once `raw` works.
 
 ## 2. Numbers and `let`
 
@@ -839,7 +839,122 @@ An enum whose variants hold only pure data is pure data: it can `has Copy` (the 
 
 > **⚑ Flag 33 (default taken): a `pub enum` is open, and `==` is not allowed.** Whoever can see the enum can make and match its variants, as with Rust's enums, because the data of a variant has no privacy of its own. `==` on an enum is an error (a bare variable is `E0341`, a borrow is `E0313`), like on a struct, until `has Eq` exists. A proc whose first parameter is an enum of its own file is called with a dot, like a struct's method.
 
-## 13. More than one file
+## 13. Generics
+
+A struct, an enum or a proc can take type parameters, written in `<..>` after its name. The compiler makes one copy of it for each list of types that the program uses (monomorphization), so there is no cost at run time and the C has no generic code.
+
+```gruv
+// exit: 7
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() i32 {
+    let p = Pair { first: 3, second: true };
+    let q: Opt<i32> = Opt::None;
+    let r = Opt::Some(4);
+    if &q is Opt::None {
+        match &r {
+            Opt::Some(n) => { return p.first + n.copy(); }
+            Opt::None => { return 0; }
+        }
+    }
+    return 1;
+}
+```
+
+The arguments are worked out from what is built (`Pair { first: 3, second: true }` is a `Pair<i32, bool>`), from the type that is expected (`let q: Opt<i32> = Opt::None;`, a return type, a parameter) and from the arguments of a call. A parameter that nothing fixes is `E0387`, and it is written out: `Opt<i32>::None`, `Pair<u8, bool> { .. }`, `nothing<bool>()`. The wrong number of arguments is `E0385`. A bare `<` is still a comparison: `a < b && c > d` is not read as type arguments, because `<types>` only counts when a `(`, a `::` or a struct literal follows the `>`.
+
+A generic proc takes its type from its arguments:
+
+```gruv
+// exit: 5
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc size<T>(p: &Pair<T, T>) i32 {
+    return 2;
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: 2 };
+    let x = keep(3);
+    return size(&p) + x;
+}
+```
+
+The body of a generic proc is checked once, as it is written, with `T` standing for a type nothing is known about: it has no fields, no operators and no `.copy()`, it is not pure data, and a bare `a: T` is passed on by its name and moves. That is why `keep` can return `a` without an `@`. It is then checked again for each type it is called with, which gives the C. Another file calls a `pub` generic proc, and its instances are built in the file that defines it.
+
+An instance is pure data when its fields are, so `Pair<i32, i32>` can be frozen with `#` and `Pair<i32, *c::void>` cannot (`E0370`). `Pair<A, B> has Copy;` gives `Copy` to every instance, and an instance that is not pure data (`Pair<i32, *c::void>`) is `E0370` where it is used.
+
+`Maybe<T>` and `Result<T, E>` are generic enums that need no import:
+
+```gruv
+// exit: 3
+proc find(key: i32) Maybe<i32> {
+    if key == 1 {
+        return Maybe::Some(3);
+    }
+    return Maybe::None;
+}
+
+proc halve(n: i32) Result<i32, i32> {
+    if n % 2 == 0 {
+        return Result::Ok(n / 2);
+    }
+    return Result::Err(n.copy());
+}
+
+proc main() i32 {
+    let a = find(1);
+    let b = halve(5);
+    match &b {
+        Result::Ok(n) => { return 0; }
+        Result::Err(e) => {
+            if &a is Maybe::Some(n) {
+                return n.copy();
+            }
+        }
+    }
+    return 1;
+}
+```
+
+A bigger program with a lookup and a chain of two steps is `examples/generics.gruv`.
+
+> **⚑ Flag 35 (default taken): a type argument is a plain type.** `T` or `@T`. A borrow (`&T`, `&mut T`), `@mut` or a frozen `#T` as an argument (`List<&String>`) is `E0386`. The spec leaves how a borrow can be an argument to the keys, which are not built.
+
+> **⚑ Flag 36 (default taken): `has Copy` on a generic type is for every instance.** `Pair<A, B> has Copy;` names the parameters (`E0392` if it does not), and each instance that is used has to be pure data (`E0370`). The spec's `Maybe<i32>` is `Copy` while `Maybe<String>` is not, which needs the clause to be asked per instance. Not built.
+
+> **⚑ Flag 37 (default taken): no bounds.** `<T has Clone>` is read and gives `E0390`. The abilities are the next step, so generic code cannot compare, copy, print or add two `T`.
+
+> **⚑ Flag 38 (default taken): a bare type parameter is owned and passed by name.** `a: T` is not `@T`: it moves when it is passed on by its name, as the spec says of a plain `T`, and a borrow of a `T` is written `&T`. At a call, `keep(&x)` for `a: T` is `E0343` as it is for any bare parameter.
+
+> **⚑ Flag 39 (default taken): a generic is built from its use, and capped.** An instance made of itself without end (`struct Grow<T> { deeper: Grow<Pair<T, T>> }`) is `E0391`, after 48 levels or 4096 instances. A `raw` proc cannot be generic (`E0393`): its C text is the same for every type.
+
+> **⚑ Flag 40 (default taken): C names of instances.** `Pair<i32, bool>` is `gs_mod__Pair_Li32_bool_R`, and the proc `keep<i32>` is `g_mod__keep_Li32_R`. The `gruv c` tool finds them by the name `Pair` or `keep`. A user type whose name looks like one of these is a C name clash that the C compiler reports.
+
+> **⚑ Flag 41 (default taken): `Maybe` and `Result` are written in Gruv, inside the compiler.** They are `pub enum Maybe<T> { Some(T), None }` and `pub enum Result<T, E> { Ok(T), Err(E) }` in `src/check/declare/prelude.gruv`, read as a module called `gruv` (no file can have that name), and a name that is not found is looked up there last, so a type of your own called `Maybe` wins. The spec says `Maybe` and `Result` are in the language: it does not say where they are written. Open: whether they move to a standard library file.
+
+> **⚑ Flag 42 (default taken): `Maybe` and `Result` have no methods.** `.is_some()`, `.is_none()`, `.is_ok()`, `.is_err()` and `.map` are not built: they need a closure (`map`), and the rest are written with `match` or `if ... is`.
+
+> **⚑ Flag 43 (left open): `?`, handler blocks, `out`, `? (rest)` and narrowed enums are not built.** The spec describes the forms but not what they need to be built safely: how a `?` in the middle of an expression gives up the values that are still owned, which type of error `?` accepts on a `Result` (the same one, or one that converts), what a handler block gives (`out` as a value in the middle of an expression) and what the type of what is left of an enum is when more than one variant remains. `match` on `Maybe` and `Result` does all of it today, and the examples use that. `?` is still left for a step of its own.
+
+> **⚑ Flag 44 (default taken): type arguments are worked out, and `Maybe::None` alone is `E0387`.** The spec's `let a = Maybe::None;` has nothing to work `T` out from. It is written `let a: Maybe<i32> = Maybe::None;` or `Maybe<i32>::None`.
+
+## 14. More than one file
 
 Each file is a module. A file brings in another with `import`, and everything in the other file is private unless it is `pub`.
 
@@ -906,7 +1021,7 @@ proc main() i32 {
 
 Imports are not passed on: if `a` imports `b`, a file that imports `a` still has to import `b` to use it. Two files can import each other.
 
-## 14. Raw: dropping down to C
+## 15. Raw: dropping down to C
 
 `raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw functions, so `raw` should be rare, and easy to find when it is there.
 
@@ -1058,7 +1173,7 @@ proc main() i32 {
 
 > **⚑ Flag 21 (decided and built, apart from what is open): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, `bool`, structs made of them), and `b` is passed by its bare name as often as you like, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Defaults I took, to change if wrong: a frozen field is never `mut`, so it cannot be replaced either; a number read out of a frozen value is a plain number; a frozen value has no methods that take `&self`, only ones that take `#Self`; and `let mut x = #1; x = #2;` is allowed, since that gives `x` a new value and writes nothing. Open: what generic code writes to ask for pure data, and how the spec's "passed by its bare name" sits next to "nothing is passed as a bare named value".
 
-## 15. What the compiler says no to
+## 16. What the compiler says no to
 
 A short catalogue. Each of these is a test in `tests/programs/`, and the name of the test is the name of the problem.
 
@@ -1115,15 +1230,15 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 34 (default taken): what `gruv diff` compares.** Items are matched by `module::name`, and the entry file of each program is one module whatever it is called, so `old.gruv` and `new.gruv` are compared by their items. Parameters are matched by position, an unnamed `raw { }` block by its text (and shown as `module::raw#N`, its place in the file), and `.copy()` and `#x` are counted per body, so moving one inside a body is no change. If a program has errors, the answer is its errors (the old program's if both) and no diff. The command exits with 0 whenever it could compare. Open: whether a changed `raw` function body should be a change, whether an argument can be a folder or an ore, and whether the old and the new program should be told apart when both have errors.
 
-## 16. Not yet
+## 17. Not yet
 
 Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 
 - **Strings, `List`, the heap, `io`**, shaped after Rust's `std`. See flag 15.
 - **Borrows that live longer than a call** (`let view = &p`, returned borrows, borrowed fields) and the keys that make them safe. See flag 10 and `trust-spec.md`.
 - **Anything on the heap.** `@*T`, `List`, `free`, `leak`, the "freed, moved or leaked on every path" check and `defer`.
-- **`Maybe`, `Result` and `?`**, and the parts of enums that need generics: a catch-all arm, `? (rest)`, narrowed enums.
-- **Generics, abilities beyond `Copy`, closures.**
+- **`?`**, handler blocks, `out`, and the parts of enums that need them: a catch-all arm, `? (rest)`, narrowed enums. `Maybe` and `Result` exist, see flags 41 to 44.
+- **Bounds (`<T has Clone>`) and abilities beyond `Copy`, closures.** Generic structs, enums and procs are built, see flags 35 to 40.
 - **`for` loops, arrays and slices.**
 - **`raw` and C interop.**
 - **Threads**, which freezing is for.
@@ -1166,5 +1281,15 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 32 | The value after `if @x is ..`. | **Default taken:** moved on both branches. Open. |
 | 33 | Who can build an enum, and `==` on one. | **Default taken:** a `pub enum` is open, `==` is an error. Open. |
 | 34 | What `gruv diff` compares and how it is asked. | **Default taken:** items by `module::name` with the entry file as one module, parameters by position, `raw` blocks by text, counts per body, errors and no diff if a program does not check. Open. |
+| 35 | What a type argument can be. | **Default taken:** a plain type, `T` or `@T`. Open. |
+| 36 | `has Copy` on a generic type. | **Default taken:** for every instance, each one checked. Open. |
+| 37 | Bounds on type parameters. | **Default taken:** not built, `E0390`. |
+| 38 | What a bare `T` means. | **Default taken:** owned, passed on by name. Open. |
+| 39 | How far a generic can grow. | **Default taken:** 48 levels, 4096 instances, `E0391`; no generic `raw`. Open. |
+| 40 | C names of instances. | **Default taken:** `gs_mod__Pair_Li32_bool_R`. Open. |
+| 41 | Where `Maybe` and `Result` are written. | **Default taken:** Gruv source inside the compiler, module `gruv`. Open. |
+| 42 | Methods of `Maybe` and `Result`. | **Default taken:** none, `match` instead. |
+| 43 | `?`, handler blocks, `out`, `? (rest)`, narrowed enums. | **Open:** not built. |
+| 44 | `Maybe::None` with nothing to give `T`. | **Default taken:** `E0387`. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

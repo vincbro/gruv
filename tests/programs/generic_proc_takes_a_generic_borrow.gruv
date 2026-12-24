@@ -1,0 +1,19 @@
+// exit: 2
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc size<T>(p: &Pair<T, T>) i32 {
+    return 2;
+}
+
+proc main() i32 {
+    let p = Pair { first: true, second: false };
+    return size(&p);
+}

@@ -59,13 +59,13 @@ impl BinaryOp {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Expr {
     pub(crate) kind: ExprKind,
     pub(crate) position: Position,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum ExprKind {
     Integer(u64),
     Float(f64),
@@ -102,31 +102,35 @@ pub(crate) enum ExprKind {
 }
 
 /// `Point { x: 1, y: 2 }`, or `player::Player { .. }` from another file.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct StructLiteral {
     pub(crate) module: Option<Box<str>>,
     pub(crate) name: Box<str>,
+    /// The type arguments, if they are written: `Pair<i32, i32> { .. }`.
+    pub(crate) args: Box<[TypeName]>,
     pub(crate) fields: Box<[FieldInit]>,
 }
 
 /// A variant named with its enum, as in `Shape::Circle`, or `shapes::Shape::Circle` from another
 /// file.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct VariantPath {
     pub(crate) module: Option<Box<str>>,
     pub(crate) enum_name: Box<str>,
+    /// The type arguments of the enum, if they are written: `Maybe<i32>::None`.
+    pub(crate) args: Box<[TypeName]>,
     pub(crate) name: Box<str>,
 }
 
 /// `Shape::Circle(1.5)`. A variant without data is written without parentheses.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct VariantLiteral {
     pub(crate) path: VariantPath,
     /// The values of the variant's data, or `None` if the variant is written without `(..)`.
     pub(crate) args: Option<Box<[Expr]>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct FieldInit {
     pub(crate) name: Box<str>,
     pub(crate) value: Expr,
@@ -134,19 +138,21 @@ pub(crate) struct FieldInit {
 }
 
 /// The proc a call names: `level_up`, or `player::level_up` with a module.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Callee {
     pub(crate) module: Option<Box<str>>,
     pub(crate) name: Box<str>,
+    /// The type arguments, if they are written: `first<i32>(..)`.
+    pub(crate) args: Box<[TypeName]>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Stmt {
     pub(crate) kind: StmtKind,
     pub(crate) position: Position,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum StmtKind {
     Let {
         name: Box<str>,
@@ -192,7 +198,7 @@ pub(crate) enum StmtKind {
 }
 
 /// A variant and the names its data is bound to: `Shape::Rect(width, _)`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Pattern {
     pub(crate) path: VariantPath,
     pub(crate) bindings: Box<[Binding]>,
@@ -200,14 +206,14 @@ pub(crate) struct Pattern {
 }
 
 /// One name of a pattern. `_` takes the data and does not name it.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Binding {
     pub(crate) name: Box<str>,
     pub(crate) position: Position,
 }
 
 /// `Shape::Circle(radius) => body`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Arm {
     pub(crate) pattern: Pattern,
     pub(crate) body: Box<[Stmt]>,
@@ -226,7 +232,7 @@ pub(crate) enum Modifier {
     Frozen,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct TypeName {
     pub(crate) modifier: Modifier,
     /// `*T`: a raw pointer to the type.
@@ -234,16 +240,27 @@ pub(crate) struct TypeName {
     /// The file the type is in, as in `player::Player`.
     pub(crate) module: Option<Box<str>>,
     pub(crate) name: Box<str>,
+    /// The type arguments of a generic type: `Pair<i32, i32>`. Empty for any other type.
+    pub(crate) args: Box<[Self]>,
     pub(crate) position: Position,
 }
 
-#[derive(Debug)]
+/// A type parameter of a generic item: the `T` of `proc some<T>(a: T)`, and the bounds
+/// written after `has`.
+#[derive(Debug, Clone)]
+pub(crate) struct TypeParam {
+    pub(crate) name: Box<str>,
+    pub(crate) bounds: Box<[Box<str>]>,
+    pub(crate) position: Position,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct Param {
     pub(crate) name: Box<str>,
     pub(crate) ty: TypeName,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Module {
     pub(crate) imports: Box<[Import]>,
     /// The `raw { .. }` items: C text that is copied into the file as it is.
@@ -254,22 +271,24 @@ pub(crate) struct Module {
     pub(crate) procs: Box<[Proc]>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Struct {
     pub(crate) visibility: Visibility,
     /// `open struct`: every field is visible wherever the type is.
     pub(crate) open: bool,
     pub(crate) name: Box<str>,
+    pub(crate) generics: Box<[TypeParam]>,
     pub(crate) fields: Box<[Field]>,
     pub(crate) position: Position,
     /// The line of the closing `}`.
     pub(crate) end_line: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Enum {
     pub(crate) visibility: Visibility,
     pub(crate) name: Box<str>,
+    pub(crate) generics: Box<[TypeParam]>,
     pub(crate) variants: Box<[Variant]>,
     pub(crate) position: Position,
     /// The line of the closing `}`.
@@ -277,7 +296,7 @@ pub(crate) struct Enum {
 }
 
 /// `Circle(@f32)` or `Empty`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Variant {
     pub(crate) name: Box<str>,
     /// The types of its data, in order. Empty for a variant that holds nothing.
@@ -285,7 +304,7 @@ pub(crate) struct Variant {
     pub(crate) position: Position,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Field {
     pub(crate) name: Box<str>,
     pub(crate) ty: TypeName,
@@ -293,14 +312,16 @@ pub(crate) struct Field {
 }
 
 /// `Stats has Copy;`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Ability {
     pub(crate) ty: Box<str>,
+    /// The names given to the type's parameters: `Pair<A, B> has Copy;`.
+    pub(crate) params: Box<[Box<str>]>,
     pub(crate) name: Box<str>,
     pub(crate) position: Position,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Import {
     pub(crate) name: Box<str>,
     pub(crate) position: Position,
@@ -323,11 +344,12 @@ pub(crate) enum Kind {
     Raw,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Proc {
     pub(crate) kind: Kind,
     pub(crate) visibility: Visibility,
     pub(crate) name: Box<str>,
+    pub(crate) generics: Box<[TypeParam]>,
     pub(crate) params: Box<[Param]>,
     pub(crate) returns: Option<TypeName>,
     pub(crate) body: ProcBody,
@@ -336,7 +358,7 @@ pub(crate) struct Proc {
     pub(crate) end_line: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum ProcBody {
     Gruv(Box<[Stmt]>),
     /// A raw function: C text, which the checker does not read.

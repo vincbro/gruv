@@ -1,0 +1,10 @@
+// error: expected `i32`, found `bool`
+struct Twin<A> {
+    first: A,
+    second: A,
+}
+
+proc main() i32 {
+    let p = Twin { first: 1, second: true };
+    return 0;
+}

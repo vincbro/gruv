@@ -7,7 +7,7 @@ use super::text::{self, Word};
 use crate::{
     ast::{
         Enum, ExprKind, Modifier, Module, Param, Position, Proc, ProcBody, Stmt, StmtKind, Struct,
-        TypeName, Visibility,
+        TypeName, TypeParam, Visibility,
     },
     driver::Loaded,
 };
@@ -344,10 +344,38 @@ fn type_text(ty: &TypeName) -> String {
         .as_ref()
         .map_or_else(String::new, |module| format!("{module}::"));
     format!(
-        "{}{pointer}{module}{}",
+        "{}{pointer}{module}{}{}",
         modifier_prefix(ty.modifier),
-        ty.name
+        ty.name,
+        args_text(&ty.args)
     )
+}
+
+/// `<i32, @String>` for written type arguments, and nothing when there are none.
+fn args_text(args: &[TypeName]) -> String {
+    if args.is_empty() {
+        return String::new();
+    }
+    let args: Vec<_> = args.iter().map(type_text).collect();
+    format!("<{}>", args.join(", "))
+}
+
+/// `<T, U has Clone>` for the type parameters of an item, and nothing when there are none.
+fn generics_text(generics: &[TypeParam]) -> String {
+    if generics.is_empty() {
+        return String::new();
+    }
+    let shown: Vec<_> = generics
+        .iter()
+        .map(|generic| {
+            if generic.bounds.is_empty() {
+                generic.name.to_string()
+            } else {
+                format!("{} has {}", generic.name, generic.bounds.join(" + "))
+            }
+        })
+        .collect();
+    format!("<{}>", shown.join(", "))
 }
 
 /// How something of this type is held, in words.
@@ -409,9 +437,10 @@ fn describe_proc(file: &File, item: &Proc) -> String {
         ""
     };
     let mut out = code_block(&format!(
-        "{}{raw}proc {}({}){returns}",
+        "{}{raw}proc {}{}({}){returns}",
         visibility(item.visibility),
         item.name,
+        generics_text(&item.generics),
         params.join(", ")
     ));
     for param in &item.params {
@@ -435,9 +464,10 @@ fn describe_struct(file: &File, item: &Struct) -> String {
         .collect();
     let open = if item.open { "open " } else { "" };
     let mut out = code_block(&format!(
-        "{}{open}struct {} {{\n{}\n}}",
+        "{}{open}struct {}{} {{\n{}\n}}",
         visibility(item.visibility),
         item.name,
+        generics_text(&item.generics),
         fields.join("\n")
     ));
     let abilities: Vec<_> = file
@@ -470,9 +500,10 @@ fn describe_enum(file: &File, item: &Enum) -> String {
         })
         .collect();
     let mut out = code_block(&format!(
-        "{}enum {} {{\n{}\n}}",
+        "{}enum {}{} {{\n{}\n}}",
         visibility(item.visibility),
         item.name,
+        generics_text(&item.generics),
         variants.join("\n")
     ));
     let abilities: Vec<_> = file
@@ -534,14 +565,56 @@ fn infer(
     match kind {
         ExprKind::Bool(_) => Some("bool".to_owned()),
         ExprKind::Str(_) => Some("&c::char".to_owned()),
-        ExprKind::Struct(literal) => Some(match &literal.module {
-            Some(module) => format!("{module}::{}", literal.name),
-            None => literal.name.to_string(),
-        }),
-        ExprKind::Variant(literal) => Some(match &literal.path.module {
-            Some(module) => format!("{module}::{}", literal.path.enum_name),
-            None => literal.path.enum_name.to_string(),
-        }),
+        ExprKind::Struct(literal) => {
+            // a generic type needs its arguments, which are worked out and not shown here
+            let owner = literal
+                .module
+                .as_deref()
+                .map_or(Some(file), |module| index.file(module))?;
+            let generic = owner
+                .module
+                .structs
+                .iter()
+                .any(|item| item.name == literal.name && !item.generics.is_empty());
+            if generic && literal.args.is_empty() {
+                return None;
+            }
+            Some(match &literal.module {
+                Some(module) => {
+                    format!("{module}::{}{}", literal.name, args_text(&literal.args))
+                }
+                None => format!("{}{}", literal.name, args_text(&literal.args)),
+            })
+        }
+        ExprKind::Variant(literal) => {
+            let owner = literal
+                .path
+                .module
+                .as_deref()
+                .map_or(Some(file), |module| index.file(module))?;
+            // an enum that is not in the file is one of the prelude, which is generic
+            let found = owner
+                .module
+                .enums
+                .iter()
+                .find(|item| item.name == literal.path.enum_name);
+            let generic = found.is_none_or(|item| !item.generics.is_empty());
+            if generic && literal.path.args.is_empty() {
+                return None;
+            }
+            Some(match &literal.path.module {
+                Some(module) => format!(
+                    "{module}::{}{}",
+                    literal.path.enum_name,
+                    args_text(&literal.path.args)
+                ),
+                None => format!(
+                    "{}{}",
+                    literal.path.enum_name,
+                    args_text(&literal.path.args)
+                ),
+            })
+        }
         ExprKind::Call(callee, _) => {
             let owner = match &callee.module {
                 Some(module) => index.file(module)?,
@@ -552,6 +625,10 @@ fn infer(
                 .procs
                 .iter()
                 .find(|item| item.name == callee.name)?;
+            // the type of a call to a generic proc depends on its arguments
+            if !item.generics.is_empty() {
+                return None;
+            }
             item.returns.as_ref().map(type_text)
         }
         ExprKind::Name(name) => match scope
@@ -651,6 +728,45 @@ mod tests {
             "{shown}"
         );
         assert!(shown.contains("returns `i32`"), "{shown}");
+    }
+
+    #[test]
+    fn a_generic_item_shows_its_type_parameters() {
+        let source = "\
+struct Pair<A, B> { first: A, second: B, }
+enum Opt<T> { Some(T), None, }
+proc first<T>(p: &Pair<T, T>) Opt<T> { return Opt::None; }
+proc main() {
+    let p = Pair<i32, i32> { first: 1, second: 2 };
+    let q = first(&p);
+}
+";
+        let parsed = driver::parse_file("main", Path::new("main.gruv"), source).unwrap();
+        let texts = HashMap::from([("main".to_owned(), source.to_owned())]);
+        let index = Index::new(vec![parsed], &texts);
+        let hover = |needle: &str| {
+            let (row, text) = source
+                .lines()
+                .enumerate()
+                .find(|(_, line)| line.contains(needle))
+                .unwrap();
+            let position = Position {
+                line: u32::try_from(row).unwrap() + 1,
+                col: u32::try_from(text.find(needle).unwrap()).unwrap() + 1,
+            };
+            index.hover("main", position, text).map(|found| found.0)
+        };
+        let shown = hover("first(&p)").unwrap();
+        assert!(
+            shown.contains("proc first<T>(p: &Pair<T, T>) Opt<T>"),
+            "{shown}"
+        );
+        let shown = hover("Pair<i32").unwrap();
+        assert!(shown.contains("struct Pair<A, B> {"), "{shown}");
+        let shown = hover("p = Pair").unwrap();
+        assert!(shown.contains("let p: Pair<i32, i32>"), "{shown}");
+        let shown = hover("q = first").unwrap();
+        assert!(shown.contains("inferred, and not shown"), "{shown}");
     }
 
     #[test]

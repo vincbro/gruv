@@ -1,0 +1,25 @@
+// exit: 6
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc nothing<T>() Opt<T> {
+    return Opt::None;
+}
+
+proc main() i32 {
+    let a: Opt<i32> = nothing();
+    let b = nothing<bool>();
+    if &a is Opt::None {
+        if &b is Opt::None {
+            return 6;
+        }
+    }
+    return 0;
+}

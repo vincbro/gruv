@@ -2,24 +2,36 @@
 
 #[cfg(test)]
 mod fuzz;
+mod generic;
 
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet},
     mem,
+    rc::Rc,
 };
+
+pub(super) use generic::{Bindings, EnumRef, InstanceKey};
 
 use super::{
     Error, Result,
     ir::{
-        CType, Enum, EnumId, EnumVariant, Lines, Mode, Struct, StructField, StructId, Type, Types,
+        CType, Enum, EnumId, EnumVariant, Generic, Lines, Mode, Struct, StructField, StructId,
+        Type, Types,
     },
 };
-use crate::ast::{self, Kind, Modifier, Position, Visibility};
+use crate::{
+    ast::{self, Kind, Modifier, Position, Visibility},
+    lexer, parser,
+};
 
 #[derive(Debug)]
 pub(super) struct ParamSig {
     pub(super) ty: Type,
     pub(super) mode: Mode,
+    /// Whether the parameter is written as a bare type parameter, `a: T`, which takes the
+    /// argument as it comes and only passes it on.
+    pub(super) forward: bool,
 }
 
 #[derive(Debug)]
@@ -29,26 +41,90 @@ pub(super) struct Signature {
     pub(super) params: Box<[ParamSig]>,
     pub(super) returns: Option<Type>,
     pub(super) position: Position,
+    /// For a generic proc, the placeholder of each type parameter in `params` and `returns`.
+    /// Empty for any other proc, and for an instance of a generic one.
+    pub(super) placeholders: Box<[Type]>,
+}
+
+/// What names can mean in a piece of code: the file it is in, the files that file imports, and
+/// the type parameters in scope with what they stand for.
+#[derive(Clone, Copy)]
+pub(super) struct Scope<'a> {
+    pub(super) module: &'a str,
+    pub(super) imports: &'a [ast::Import],
+    pub(super) generics: &'a [(Box<str>, Type)],
+}
+
+/// A generic struct, which becomes a struct for each list of type arguments it is used with.
+#[derive(Debug)]
+struct StructTemplate {
+    module: Box<str>,
+    imports: Box<[ast::Import]>,
+    item: ast::Struct,
+    copy: bool,
+    /// The struct with a placeholder for each type parameter, and the placeholders. Set when
+    /// the templates are validated.
+    own: Option<(Vec<Type>, Type)>,
+}
+
+#[derive(Debug)]
+struct EnumTemplate {
+    module: Box<str>,
+    imports: Box<[ast::Import]>,
+    item: ast::Enum,
+    copy: bool,
+    own: Option<(Vec<Type>, Type)>,
+}
+
+/// A generic proc, as written, which is checked again for each list of type arguments.
+#[derive(Debug)]
+pub(super) struct ProcTemplate {
+    pub(super) module: Box<str>,
+    pub(super) imports: Box<[ast::Import]>,
+    pub(super) item: ast::Proc,
 }
 
 #[derive(Debug, Default)]
 struct ModuleDecls {
-    procs: HashMap<Box<str>, Signature>,
+    procs: HashMap<Box<str>, Rc<Signature>>,
     structs: HashMap<Box<str>, StructId>,
     enums: HashMap<Box<str>, EnumId>,
+    struct_templates: HashMap<Box<str>, usize>,
+    enum_templates: HashMap<Box<str>, usize>,
+}
+
+/// A struct a literal names: one that is made as it is, or one that is generic.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum StructRef {
+    Plain(StructId),
+    Template(usize),
+}
+
+/// What a type name in a file can name.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Named {
+    Plain(Type),
+    StructTemplate(usize),
+    EnumTemplate(usize),
 }
 
 /// The declarations of every file of the program.
 ///
-/// Invariants, after [`declare`] succeeds: a [`StructId`] is an index into `structs` and an
-/// [`EnumId`] one into `enums`, every id in `modules` names a type of that module and of that
-/// name, every field and variant datum of struct or enum type holds a valid id, and a struct or
-/// enum that has `Copy` is pure data: it holds only numbers and types that have `Copy`, and no
-/// pointer.
+/// Instances of generic types and procs are made while the bodies are checked, so the structs
+/// and enums live in an arena that grows behind a `RefCell`. Nothing holds a borrow of it
+/// across a call that can grow it: a definition is handed out as an `Rc`.
+///
+/// Invariants, after [`declare`] succeeds: a [`StructId`] is an index into the arena's structs
+/// and an [`EnumId`] one into its enums, every id in `modules` names a type of that module and
+/// of that name, every field and variant datum of struct or enum type holds a valid id, and a
+/// concrete struct or enum that has `Copy` is pure data: it holds only numbers and types that
+/// have `Copy`, and no pointer.
 #[derive(Debug, Default)]
 pub(crate) struct Declarations {
-    structs: Vec<Struct>,
-    enums: Vec<Enum>,
+    arena: RefCell<generic::Arena>,
+    struct_templates: Vec<StructTemplate>,
+    enum_templates: Vec<EnumTemplate>,
+    proc_templates: HashMap<(Box<str>, Box<str>), ProcTemplate>,
     modules: HashMap<Box<str>, ModuleDecls>,
 }
 
@@ -59,8 +135,25 @@ fn at(module: usize) -> impl FnOnce(Error) -> Error {
 /// Every file of the program, in the order the driver loaded them, with its name.
 pub(crate) type Files<'a> = [(&'a str, &'a ast::Module)];
 
+/// The source of the types every file can use without importing anything: `Maybe` and `Result`.
+const PRELUDE: &str = include_str!("declare/prelude.gruv");
+
+/// The name of the file that [`PRELUDE`] is. Files cannot be called this, so it cannot clash.
+pub(crate) const PRELUDE_MODULE: &str = "gruv";
+
+fn prelude() -> ast::Module {
+    let tokens = lexer::lex(PRELUDE).expect("the prelude is valid Gruv text");
+    parser::parse(&tokens).expect("the prelude is valid Gruv")
+}
+
 pub(crate) fn declare(files: &Files<'_>) -> Result<Declarations> {
     let mut declarations = Declarations::default();
+    let prelude = prelude();
+    let mut files: Vec<(&str, &ast::Module)> = files.to_vec();
+    // the prelude is declared first and is not a file of the program, so an error in a file
+    // is still reported against its own index
+    files.insert(0, (PRELUDE_MODULE, &prelude));
+    let at = |index: usize| at(index.saturating_sub(1));
     for (index, (name, module)) in files.iter().enumerate() {
         declarations
             .register_structs(name, module)
@@ -82,6 +175,11 @@ pub(crate) fn declare(files: &Files<'_>) -> Result<Declarations> {
             .map_err(at(index))?;
     }
     for (index, (name, module)) in files.iter().enumerate() {
+        declarations
+            .validate_templates(name, module)
+            .map_err(at(index))?;
+    }
+    for (index, (name, module)) in files.iter().enumerate() {
         declarations.check_cycles(name, module).map_err(at(index))?;
     }
     for (index, (name, module)) in files.iter().enumerate() {
@@ -99,6 +197,10 @@ pub(crate) fn declare(files: &Files<'_>) -> Result<Declarations> {
             .verify_abilities(name, module)
             .map_err(at(index))?;
     }
+    declarations.finish_instances().map_err(|(site, error)| {
+        let index = files.iter().position(|(name, _)| **name == *site);
+        at(index.unwrap_or(1))(error)
+    })?;
     for (index, (name, module)) in files.iter().enumerate() {
         declarations
             .declare_procs(name, module)
@@ -113,28 +215,43 @@ impl Declarations {
         if !cfg!(debug_assertions) {
             return;
         }
+        let arena = self.arena.borrow();
         for (module, found) in &self.modules {
             for (name, id) in &found.structs {
-                let definition = &self.structs[id.0];
+                let definition = &arena.structs()[id.0];
                 assert!(
                     definition.module == *module && definition.name == *name,
                     "a module maps a struct name to the struct of that name in that module"
                 );
             }
         }
-        for (index, definition) in self.structs.iter().enumerate() {
+        let (structs, enums) = (arena.structs().len(), arena.enums().len());
+        drop(arena);
+        for index in 0..structs {
+            let id = StructId(index);
+            let definition = self.struct_def(id);
             assert!(
-                !definition.copy || self.pointer_in(Type::Struct(StructId(index))).is_none(),
+                !(definition.copy && definition.generic.is_concrete())
+                    || self.pointer_in(Type::Struct(id)).is_none(),
                 "a struct that has Copy is pure data, so it holds no pointer"
             );
-            self.check_all_held(Type::Struct(StructId(index)), definition.copy);
+            self.check_all_held(
+                Type::Struct(id),
+                definition.copy && definition.generic.is_concrete(),
+            );
         }
-        for (index, definition) in self.enums.iter().enumerate() {
+        for index in 0..enums {
+            let id = EnumId(index);
+            let definition = self.enum_def(id);
             assert!(
-                !definition.copy || self.pointer_in(Type::Enum(EnumId(index))).is_none(),
+                !(definition.copy && definition.generic.is_concrete())
+                    || self.pointer_in(Type::Enum(id)).is_none(),
                 "an enum that has Copy is pure data, so it holds no pointer"
             );
-            self.check_all_held(Type::Enum(EnumId(index)), definition.copy);
+            self.check_all_held(
+                Type::Enum(id),
+                definition.copy && definition.generic.is_concrete(),
+            );
         }
     }
 
@@ -146,11 +263,13 @@ impl Declarations {
 
     /// A held type names a declared type, and one that has `Copy` for what has `Copy`.
     fn check_held(&self, ty: Type, holder_copies: bool) {
+        let arena = self.arena.borrow();
         let declared = match ty.thaw() {
-            Type::Struct(inner) => inner.0 < self.structs.len(),
-            Type::Enum(inner) => inner.0 < self.enums.len(),
+            Type::Struct(inner) => inner.0 < arena.structs().len(),
+            Type::Enum(inner) => inner.0 < arena.enums().len(),
             _ => true,
         };
+        drop(arena);
         assert!(declared, "a held struct or enum is a declared one");
         assert!(
             !holder_copies || self.has_copy(ty.thaw()).unwrap_or(true),
@@ -158,23 +277,55 @@ impl Declarations {
         );
     }
 
-    pub(crate) fn structs(&self) -> &[Struct] {
-        &self.structs
+    /// Every struct of the program, instances of generic structs included.
+    pub(crate) fn structs(&self) -> Vec<Rc<Struct>> {
+        self.arena.borrow().structs().to_vec()
     }
 
-    pub(crate) fn types(&self) -> Types<'_> {
-        Types {
-            structs: &self.structs,
-            enums: &self.enums,
+    pub(crate) fn enums(&self) -> Vec<Rc<Enum>> {
+        self.arena.borrow().enums().to_vec()
+    }
+
+    /// The structs the program writes: the ones that are not generic, and each generic one as
+    /// itself, with its type parameters in the place of arguments.
+    pub(crate) fn written_structs(&self) -> Vec<Rc<Struct>> {
+        let plain = self
+            .structs()
+            .into_iter()
+            .filter(|item| item.origin.is_none() && item.generic.is_concrete());
+        let generic = self.struct_templates.iter().filter_map(|template| {
+            let (_, Type::Struct(id)) = template.own.as_ref()? else {
+                return None;
+            };
+            Some(self.struct_def(*id))
+        });
+        plain.chain(generic).collect()
+    }
+
+    /// The enums the program writes, as [`Self::written_structs`] says for structs.
+    pub(crate) fn written_enums(&self) -> Vec<Rc<Enum>> {
+        let plain = self
+            .enums()
+            .into_iter()
+            .filter(|item| item.origin.is_none() && item.generic.is_concrete());
+        let generic = self.enum_templates.iter().filter_map(|template| {
+            let (_, Type::Enum(id)) = template.own.as_ref()? else {
+                return None;
+            };
+            Some(self.enum_def(*id))
+        });
+        plain.chain(generic).collect()
+    }
+
+    pub(crate) fn types(&self) -> TypeTable {
+        TypeTable {
+            structs: self.structs(),
+            enums: self.enums(),
         }
     }
 
-    pub(crate) fn enums(&self) -> &[Enum] {
-        &self.enums
-    }
-
-    pub(super) fn enum_def(&self, id: EnumId) -> &Enum {
-        &self.enums[id.0]
+    pub(crate) fn enum_def(&self, id: EnumId) -> Rc<Enum> {
+        Rc::clone(&self.arena.borrow().enums()[id.0])
     }
 
     /// Whether a struct or an enum has `Copy`, and `None` for any other type.
@@ -186,15 +337,21 @@ impl Declarations {
         }
     }
 
-    pub(super) fn struct_def(&self, id: StructId) -> &Struct {
-        &self.structs[id.0]
+    pub(crate) fn struct_def(&self, id: StructId) -> Rc<Struct> {
+        Rc::clone(&self.arena.borrow().structs()[id.0])
     }
 
     /// How a type is written in an error message.
     pub(crate) fn name_of(&self, ty: Type) -> String {
         match ty {
-            Type::Struct(id) => self.struct_def(id).name.to_string(),
-            Type::Enum(id) => self.enum_def(id).name.to_string(),
+            Type::Struct(id) => {
+                let definition = self.struct_def(id);
+                self.instance_name(&definition.name, &definition.args)
+            }
+            Type::Enum(id) => {
+                let definition = self.enum_def(id);
+                self.instance_name(&definition.name, &definition.args)
+            }
             Type::CType(ty) => format!("c::{}", ty.name()),
             Type::Ptr(None) => "*c::void".to_owned(),
             Type::Ptr(Some(ty)) => format!("*c::{}", ty.name()),
@@ -203,8 +360,17 @@ impl Declarations {
         }
     }
 
-    pub(super) fn proc_signature(&self, module: &str, name: &str) -> Option<&Signature> {
-        self.modules.get(module)?.procs.get(name)
+    /// `Pair<i32, i32>`, or `Point` for a type that is not generic.
+    fn instance_name(&self, name: &str, args: &[Type]) -> String {
+        if args.is_empty() {
+            return name.to_owned();
+        }
+        let args: Vec<String> = args.iter().map(|arg| self.name_of(*arg)).collect();
+        format!("{name}<{}>", args.join(", "))
+    }
+
+    pub(super) fn proc_signature(&self, module: &str, name: &str) -> Option<Rc<Signature>> {
+        self.modules.get(module)?.procs.get(name).cloned()
     }
 
     /// Checks that `module` can be the file a program starts in.
@@ -213,7 +379,10 @@ impl Declarations {
         if main.kind == Kind::Func {
             return Err(Error::MainNotProc(main.position));
         }
-        if !main.params.is_empty() || !matches!(main.returns, None | Some(Type::I32)) {
+        if !main.params.is_empty()
+            || !matches!(main.returns, None | Some(Type::I32))
+            || !main.placeholders.is_empty()
+        {
             return Err(Error::MainSignature(main.position));
         }
         Ok(())
@@ -225,19 +394,32 @@ impl Declarations {
             if !item.name.starts_with(|c: char| c.is_ascii_uppercase()) {
                 return Err(Error::StructName(item.position, item.name.clone()));
             }
-            let id = StructId(self.structs.len());
-            let known = self
-                .modules
-                .get_mut(module)
-                .expect("the module was added above")
-                .structs
-                .insert(item.name.clone(), id);
-            if known.is_some() {
+            if self.type_exists(module, &item.name) {
                 return Err(Error::DuplicateStruct(item.position, item.name.clone()));
             }
-            self.structs.push(Struct {
+            let found = self
+                .modules
+                .get_mut(module)
+                .expect("the module was added above");
+            if !item.generics.is_empty() {
+                found
+                    .struct_templates
+                    .insert(item.name.clone(), self.struct_templates.len());
+                self.struct_templates.push(StructTemplate {
+                    module: module.into(),
+                    imports: ast.imports.clone(),
+                    item: item.clone(),
+                    copy: false,
+                    own: None,
+                });
+                continue;
+            }
+            let id = self.arena.get_mut().add_struct(Struct {
                 module: module.into(),
                 name: item.name.clone(),
+                args: Box::default(),
+                origin: None,
+                generic: Generic::Concrete,
                 visibility: item.visibility,
                 open: item.open,
                 fields: Box::default(),
@@ -247,8 +429,19 @@ impl Declarations {
                     last: item.end_line,
                 },
             });
+            found.structs.insert(item.name.clone(), id);
         }
         Ok(())
+    }
+
+    /// Whether the file already has a struct or an enum of this name.
+    fn type_exists(&self, module: &str, name: &str) -> bool {
+        self.modules.get(module).is_some_and(|found| {
+            found.structs.contains_key(name)
+                || found.enums.contains_key(name)
+                || found.struct_templates.contains_key(name)
+                || found.enum_templates.contains_key(name)
+        })
     }
 
     fn register_enums(&mut self, module: &str, ast: &ast::Module) -> Result<()> {
@@ -256,19 +449,32 @@ impl Declarations {
             if !item.name.starts_with(|c: char| c.is_ascii_uppercase()) {
                 return Err(Error::EnumName(item.position, item.name.clone()));
             }
-            let id = EnumId(self.enums.len());
+            if self.type_exists(module, &item.name) {
+                return Err(Error::DuplicateEnum(item.position, item.name.clone()));
+            }
             let found = self
                 .modules
                 .get_mut(module)
                 .expect("the module was added when its structs were registered");
-            if found.structs.contains_key(&item.name)
-                || found.enums.insert(item.name.clone(), id).is_some()
-            {
-                return Err(Error::DuplicateEnum(item.position, item.name.clone()));
+            if !item.generics.is_empty() {
+                found
+                    .enum_templates
+                    .insert(item.name.clone(), self.enum_templates.len());
+                self.enum_templates.push(EnumTemplate {
+                    module: module.into(),
+                    imports: ast.imports.clone(),
+                    item: item.clone(),
+                    copy: false,
+                    own: None,
+                });
+                continue;
             }
-            self.enums.push(Enum {
+            let id = self.arena.get_mut().add_enum(Enum {
                 module: module.into(),
                 name: item.name.clone(),
+                args: Box::default(),
+                origin: None,
+                generic: Generic::Concrete,
                 visibility: item.visibility,
                 variants: Box::default(),
                 copy: false,
@@ -277,6 +483,7 @@ impl Declarations {
                     last: item.end_line,
                 },
             });
+            found.enums.insert(item.name.clone(), id);
         }
         Ok(())
     }
@@ -289,66 +496,196 @@ impl Declarations {
         self.modules.get(module)?.enums.get(name).copied()
     }
 
-    /// The struct or enum called `name` in the file `module`.
-    fn user_type(&self, module: &str, name: &str) -> Option<Type> {
-        self.struct_id(module, name)
-            .map(Type::Struct)
-            .or_else(|| self.enum_id(module, name).map(Type::Enum))
+    /// The struct or enum called `name` in the file `module`, which may be generic.
+    fn named(&self, module: &str, name: &str) -> Option<Named> {
+        let found = self.modules.get(module)?;
+        if let Some(id) = found.structs.get(name) {
+            return Some(Named::Plain(Type::Struct(*id)));
+        }
+        if let Some(id) = found.enums.get(name) {
+            return Some(Named::Plain(Type::Enum(*id)));
+        }
+        if let Some(index) = found.struct_templates.get(name) {
+            return Some(Named::StructTemplate(*index));
+        }
+        found
+            .enum_templates
+            .get(name)
+            .map(|index| Named::EnumTemplate(*index))
     }
 
-    /// The enum a written path names, as seen from the file `module`: the enum of that file, or
-    /// one of a file it imports, which has to be `pub`.
-    pub(super) fn resolve_enum(
+    /// Finds what a written name names, as seen from `scope`: in its own file or an imported
+    /// one, and for a name with no file, among the types every file has.
+    fn find_named(
         &self,
-        module: &str,
-        imports: &[ast::Import],
-        path: &ast::VariantPath,
+        scope: Scope<'_>,
+        module: Option<&str>,
+        name: &str,
         position: Position,
-    ) -> Result<EnumId> {
-        let from = path.module.as_deref().unwrap_or(module);
-        if from != module && !imports.iter().any(|import| &*import.name == from) {
+    ) -> Result<Named> {
+        let Some(from) = module else {
+            return self
+                .named(scope.module, name)
+                .or_else(|| self.named(PRELUDE_MODULE, name))
+                .ok_or_else(|| Error::UnknownType(position, name.into()));
+        };
+        if from != scope.module && !scope.imports.iter().any(|import| *import.name == *from) {
             return Err(Error::NotImported(position, from.into()));
         }
-        let id = self
-            .enum_id(from, &path.enum_name)
-            .ok_or_else(|| Error::UnknownType(position, path.enum_name.clone()))?;
-        if self.enum_def(id).visibility == Visibility::Private && from != module {
-            return Err(Error::PrivateType(position, path.enum_name.clone()));
+        let found = self
+            .named(from, name)
+            .ok_or_else(|| Error::UnknownType(position, name.into()))?;
+        if self.is_private_named(found) && from != scope.module {
+            return Err(Error::PrivateType(position, name.into()));
         }
-        Ok(id)
+        Ok(found)
     }
 
-    /// The type a written type name stands for, as seen from the file `module`.
-    pub(super) fn resolve_type(
+    fn is_private_named(&self, named: Named) -> bool {
+        match named {
+            Named::Plain(ty) => self.is_private_type(ty),
+            Named::StructTemplate(index) => {
+                self.struct_templates[index].item.visibility == Visibility::Private
+            }
+            Named::EnumTemplate(index) => {
+                self.enum_templates[index].item.visibility == Visibility::Private
+            }
+        }
+    }
+
+    /// The enum a written path names, as seen from `scope`: the enum of that file, or one of a
+    /// file it imports, which has to be `pub`. A generic enum is a template, to be given its
+    /// type arguments by the caller.
+    pub(super) fn resolve_enum(
         &self,
-        module: &str,
-        imports: &[ast::Import],
-        name: &ast::TypeName,
-    ) -> Result<Type> {
+        scope: Scope<'_>,
+        path: &ast::VariantPath,
+        position: Position,
+    ) -> Result<EnumRef> {
+        let named = self.find_named(scope, path.module.as_deref(), &path.enum_name, position)?;
+        match named {
+            Named::Plain(Type::Enum(id)) if path.args.is_empty() => Ok(EnumRef::Plain(id)),
+            Named::Plain(Type::Enum(_)) => Err(Error::TypeArgCount {
+                position,
+                name: path.enum_name.clone(),
+                expected: 0,
+                found: path.args.len(),
+            }),
+            Named::EnumTemplate(index) => Ok(EnumRef::Template(index)),
+            Named::Plain(_) | Named::StructTemplate(_) => {
+                Err(Error::UnknownType(position, path.enum_name.clone()))
+            }
+        }
+    }
+
+    /// The struct a struct literal names: one that is made as it is, or a generic one that
+    /// waits for its type arguments.
+    pub(super) fn resolve_struct(
+        &self,
+        scope: Scope<'_>,
+        module: Option<&str>,
+        name: &str,
+        position: Position,
+    ) -> Result<StructRef> {
+        match self.find_named(scope, module, name, position)? {
+            Named::Plain(Type::Struct(id)) => Ok(StructRef::Plain(id)),
+            Named::StructTemplate(index) => Ok(StructRef::Template(index)),
+            Named::Plain(_) | Named::EnumTemplate(_) => {
+                Err(Error::UnknownType(position, name.into()))
+            }
+        }
+    }
+
+    /// The type a written type name stands for, as seen from `scope`.
+    pub(super) fn resolve_type(&self, scope: Scope<'_>, name: &ast::TypeName) -> Result<Type> {
         if name.module.as_deref() == Some("c") {
             return Self::resolve_c_type(name);
         }
         if name.pointer {
             return Err(Error::PointerNeedsC(name.position));
         }
-        let Some(from) = &name.module else {
-            if let Some(primitive) = Type::from_name(&name.name) {
-                return Ok(primitive);
+        if name.module.is_none() {
+            let parameter = scope
+                .generics
+                .iter()
+                .find(|(written, _)| **written == *name.name);
+            if let Some((_, ty)) = parameter {
+                return Self::no_args(name).map(|()| *ty);
             }
-            return self
-                .user_type(module, &name.name)
-                .ok_or_else(|| Error::UnknownType(name.position, name.name.clone()));
-        };
-        if &**from != module && !imports.iter().any(|import| import.name == *from) {
-            return Err(Error::NotImported(name.position, from.clone()));
+            if let Some(primitive) = Type::from_name(&name.name) {
+                return Self::no_args(name).map(|()| primitive);
+            }
         }
-        let found = self
-            .user_type(from, &name.name)
-            .ok_or_else(|| Error::UnknownType(name.position, name.name.clone()))?;
-        if self.is_private_type(found) && &**from != module {
-            return Err(Error::PrivateType(name.position, name.name.clone()));
+        let named = self.find_named(scope, name.module.as_deref(), &name.name, name.position)?;
+        match named {
+            Named::Plain(ty) => Self::no_args(name).map(|()| ty),
+            Named::StructTemplate(index) => {
+                let args = self.resolve_args(
+                    scope,
+                    name,
+                    self.struct_templates[index].item.generics.len(),
+                )?;
+                self.instantiate_struct(scope, index, &args, name.position)
+                    .map(Type::Struct)
+            }
+            Named::EnumTemplate(index) => {
+                let args =
+                    self.resolve_args(scope, name, self.enum_templates[index].item.generics.len())?;
+                self.instantiate_enum(scope, index, &args, name.position)
+                    .map(Type::Enum)
+            }
         }
-        Ok(found)
+    }
+
+    /// Fails if a type that is not generic is written with type arguments.
+    fn no_args(name: &ast::TypeName) -> Result<()> {
+        if name.args.is_empty() {
+            return Ok(());
+        }
+        Err(Error::TypeArgCount {
+            position: name.position,
+            name: name.name.clone(),
+            expected: 0,
+            found: name.args.len(),
+        })
+    }
+
+    /// The type arguments of a generic type that is written out, which have to be `expected`.
+    fn resolve_args(
+        &self,
+        scope: Scope<'_>,
+        name: &ast::TypeName,
+        expected: usize,
+    ) -> Result<Vec<Type>> {
+        if name.args.len() != expected {
+            return Err(Error::TypeArgCount {
+                position: name.position,
+                name: name.name.clone(),
+                expected,
+                found: name.args.len(),
+            });
+        }
+        self.resolve_arg_list(scope, &name.args)
+    }
+
+    /// Type arguments that are written. They stand for a value, so a borrow or a frozen
+    /// value is not one for now.
+    pub(super) fn resolve_arg_list(
+        &self,
+        scope: Scope<'_>,
+        args: &[ast::TypeName],
+    ) -> Result<Vec<Type>> {
+        args.iter()
+            .map(|arg| {
+                if !matches!(
+                    arg.modifier,
+                    Modifier::Bare | Modifier::Own { mutable: false }
+                ) {
+                    return Err(Error::TypeArgMode(arg.position));
+                }
+                self.resolve_type(scope, arg)
+            })
+            .collect()
     }
 
     /// A type of the `c` namespace, or a pointer to one.
@@ -374,27 +711,41 @@ impl Declarations {
     }
 
     fn resolve_fields(&mut self, module: &str, ast: &ast::Module) -> Result<()> {
-        for item in &ast.structs {
-            let mut fields: Vec<StructField> = Vec::with_capacity(item.fields.len());
-            for field in &item.fields {
-                let found = self.resolve_field(module, ast, item, field, &fields)?;
-                fields.push(found);
-            }
-            if fields.is_empty() {
-                return Err(Error::EmptyStruct(item.position, item.name.clone()));
-            }
+        for item in ast.structs.iter().filter(|item| item.generics.is_empty()) {
+            let scope = Scope {
+                module,
+                imports: &ast.imports,
+                generics: &[],
+            };
+            let fields = self.resolve_struct_fields(scope, item)?;
             let id = self
                 .struct_id(module, &item.name)
                 .expect("every struct was registered");
-            self.structs[id.0].fields = fields.into_iter().collect();
+            self.arena.get_mut().set_fields(id, fields);
         }
         Ok(())
     }
 
+    /// The fields of `item`, which has at least one.
+    fn resolve_struct_fields(
+        &self,
+        scope: Scope<'_>,
+        item: &ast::Struct,
+    ) -> Result<Box<[StructField]>> {
+        let mut fields: Vec<StructField> = Vec::with_capacity(item.fields.len());
+        for field in &item.fields {
+            let found = self.resolve_field(scope, item, field, &fields)?;
+            fields.push(found);
+        }
+        if fields.is_empty() {
+            return Err(Error::EmptyStruct(item.position, item.name.clone()));
+        }
+        Ok(fields.into_iter().collect())
+    }
+
     fn resolve_field(
         &self,
-        module: &str,
-        ast: &ast::Module,
+        scope: Scope<'_>,
         item: &ast::Struct,
         field: &ast::Field,
         before: &[StructField],
@@ -412,9 +763,13 @@ impl Declarations {
                 field.name.clone(),
             ));
         }
-        let mut ty = self.resolve_type(module, &ast.imports, &field.ty)?;
-        let shows_private =
-            item.visibility == Visibility::Public && item.open && self.is_private_type(ty);
+        let mut ty = self.resolve_type(scope, &field.ty)?;
+        // a type that was handed in as an argument is the user's to show: only what the item
+        // itself writes can show a private type
+        let shows_private = item.visibility == Visibility::Public
+            && item.open
+            && !Self::is_parameter(scope, &field.ty)
+            && self.is_private_type(ty);
         if shows_private {
             return Err(Error::PrivateTypeInPublic {
                 position: field.position,
@@ -435,6 +790,11 @@ impl Declarations {
         })
     }
 
+    /// Whether `written` is a type parameter of the item in `scope`, written bare.
+    fn is_parameter(scope: Scope<'_>, written: &ast::TypeName) -> bool {
+        written.module.is_none() && scope.generics.iter().any(|(name, _)| *name == written.name)
+    }
+
     fn is_private_type(&self, ty: Type) -> bool {
         match ty {
             Type::Struct(id) => self.struct_def(id).visibility == Visibility::Private,
@@ -445,7 +805,7 @@ impl Declarations {
 
     /// Rejects a struct or an enum that holds itself, directly or through other types.
     fn check_cycles(&self, module: &str, ast: &ast::Module) -> Result<()> {
-        for item in &ast.structs {
+        for item in ast.structs.iter().filter(|item| item.generics.is_empty()) {
             let id = self
                 .struct_id(module, &item.name)
                 .expect("every struct was registered");
@@ -453,7 +813,7 @@ impl Declarations {
                 return Err(Error::RecursiveStruct(item.position, item.name.clone()));
             }
         }
-        for item in &ast.enums {
+        for item in ast.enums.iter().filter(|item| item.generics.is_empty()) {
             let id = self
                 .enum_id(module, &item.name)
                 .expect("every enum was registered");
@@ -500,33 +860,42 @@ impl Declarations {
             .collect()
     }
 
-    fn ability_target(&self, module: &str, clause: &ast::Ability) -> Result<Type> {
-        self.user_type(module, &clause.ty)
-            .ok_or_else(|| Error::UnknownType(clause.position, clause.ty.clone()))
-    }
-
     fn resolve_variants(&mut self, module: &str, ast: &ast::Module) -> Result<()> {
-        for item in &ast.enums {
-            let mut variants: Vec<EnumVariant> = Vec::with_capacity(item.variants.len());
-            for written in &item.variants {
-                let found = self.resolve_variant(module, ast, item, written, &variants)?;
-                variants.push(found);
-            }
-            if variants.is_empty() {
-                return Err(Error::EmptyEnum(item.position, item.name.clone()));
-            }
+        for item in ast.enums.iter().filter(|item| item.generics.is_empty()) {
+            let scope = Scope {
+                module,
+                imports: &ast.imports,
+                generics: &[],
+            };
+            let variants = self.resolve_enum_variants(scope, item)?;
             let id = self
                 .enum_id(module, &item.name)
                 .expect("every enum was registered");
-            self.enums[id.0].variants = variants.into_iter().collect();
+            self.arena.get_mut().set_variants(id, variants);
         }
         Ok(())
     }
 
+    /// The variants of `item`, which has at least one.
+    fn resolve_enum_variants(
+        &self,
+        scope: Scope<'_>,
+        item: &ast::Enum,
+    ) -> Result<Box<[EnumVariant]>> {
+        let mut variants: Vec<EnumVariant> = Vec::with_capacity(item.variants.len());
+        for written in &item.variants {
+            let found = self.resolve_variant(scope, item, written, &variants)?;
+            variants.push(found);
+        }
+        if variants.is_empty() {
+            return Err(Error::EmptyEnum(item.position, item.name.clone()));
+        }
+        Ok(variants.into_iter().collect())
+    }
+
     fn resolve_variant(
         &self,
-        module: &str,
-        ast: &ast::Module,
+        scope: Scope<'_>,
         item: &ast::Enum,
         written: &ast::Variant,
         before: &[EnumVariant],
@@ -547,8 +916,11 @@ impl Declarations {
                     return Err(Error::VariantDataMode(datum.position));
                 }
             }
-            let ty = self.resolve_type(module, &ast.imports, datum)?;
-            if item.visibility == Visibility::Public && self.is_private_type(ty) {
+            let ty = self.resolve_type(scope, datum)?;
+            if item.visibility == Visibility::Public
+                && !Self::is_parameter(scope, datum)
+                && self.is_private_type(ty)
+            {
                 return Err(Error::PrivateTypeInPublic {
                     position: datum.position,
                     name: item.name.clone(),
@@ -565,33 +937,69 @@ impl Declarations {
 
     fn grant_abilities(&mut self, module: &str, ast: &ast::Module) -> Result<()> {
         for clause in &ast.abilities {
-            let id = self.ability_target(module, clause)?;
             if &*clause.name != "Copy" {
                 return Err(Error::UnknownAbility(clause.position, clause.name.clone()));
             }
-            let copy = match id {
-                Type::Enum(id) => &mut self.enums[id.0].copy,
-                Type::Struct(id) => &mut self.structs[id.0].copy,
-                _ => unreachable!("an ability is given to a struct or an enum"),
-            };
-            if mem::replace(copy, true) {
-                return Err(Error::DuplicateAbility(clause.position, clause.ty.clone()));
+            let named = self
+                .named(module, &clause.ty)
+                .ok_or_else(|| Error::UnknownType(clause.position, clause.ty.clone()))?;
+            self.grant_copy(named, clause)?;
+        }
+        Ok(())
+    }
+
+    /// `Stats has Copy;`, or `Pair<A, B> has Copy;` for a generic type, which gives every
+    /// instance the ability if it is pure data.
+    fn grant_copy(&mut self, named: Named, clause: &ast::Ability) -> Result<()> {
+        let generics = match named {
+            Named::Plain(_) => 0,
+            Named::StructTemplate(index) => self.struct_templates[index].item.generics.len(),
+            Named::EnumTemplate(index) => self.enum_templates[index].item.generics.len(),
+        };
+        if clause.params.len() != generics {
+            return Err(Error::AbilityParams {
+                position: clause.position,
+                name: clause.ty.clone(),
+                expected: generics,
+            });
+        }
+        let copy = match named {
+            Named::Plain(Type::Enum(id)) => self.arena.get_mut().enum_copy_mut(id),
+            Named::Plain(Type::Struct(id)) => self.arena.get_mut().struct_copy_mut(id),
+            Named::Plain(_) => unreachable!("an ability is given to a struct or an enum"),
+            Named::StructTemplate(index) => {
+                self.arena.get_mut().copy_struct_instances(index);
+                &mut self.struct_templates[index].copy
             }
+            Named::EnumTemplate(index) => {
+                self.arena.get_mut().copy_enum_instances(index);
+                &mut self.enum_templates[index].copy
+            }
+        };
+        if mem::replace(copy, true) {
+            return Err(Error::DuplicateAbility(clause.position, clause.ty.clone()));
         }
         Ok(())
     }
 
     /// The way to a pointer that `ty` holds, by the names of the fields on the way, or `None`
     /// if `ty` is pure data. A number, a `bool` and a `c::` type are pure data, and so is a
-    /// struct whose fields all are. A pointer is not, and neither is a struct that holds one.
+    /// struct whose fields all are. A pointer is not, and neither is a struct that holds one,
+    /// or a type parameter, which could be anything.
     pub(super) fn pointer_in(&self, ty: Type) -> Option<Vec<Box<str>>> {
         match ty.thaw() {
             Type::Ptr(_) => Some(Vec::new()),
-            Type::Struct(id) => self.struct_def(id).fields.iter().find_map(|field| {
-                let mut path = self.pointer_in(field.ty)?;
-                path.insert(0, field.name.clone());
-                Some(path)
-            }),
+            Type::Struct(id) => {
+                let definition = self.struct_def(id);
+                if definition.generic == Generic::Parameter {
+                    return Some(Vec::new());
+                }
+                definition.fields.iter().find_map(|field| {
+                    let mut path = self.pointer_in(field.ty)?;
+                    path.insert(0, field.name.clone());
+                    Some(path)
+                })
+            }
             Type::Enum(id) => self.enum_def(id).variants.iter().find_map(|variant| {
                 variant.data.iter().enumerate().find_map(|(index, ty)| {
                     let mut path = self.pointer_in(*ty)?;
@@ -614,7 +1022,13 @@ impl Declarations {
     /// The error for a `ty` that holds a pointer, and where.
     fn not_pure(&self, ty: Type, position: Position) -> Error {
         let path = self.pointer_in(ty).unwrap_or_default();
-        let why = if path.is_empty() {
+        let is_parameter = matches!(
+            ty.thaw(),
+            Type::Struct(id) if self.struct_def(id).generic == Generic::Parameter
+        );
+        let why = if is_parameter {
+            "it is a type parameter, which could be anything".to_owned()
+        } else if path.is_empty() {
             "it is a pointer".to_owned()
         } else {
             format!("its field `{}` is a pointer", path.join("."))
@@ -628,13 +1042,8 @@ impl Declarations {
 
     /// The type that a type name written with `#` stands for, if it can be frozen. Without
     /// the `#`, the type as it is.
-    pub(super) fn resolve_written(
-        &self,
-        module: &str,
-        imports: &[ast::Import],
-        name: &ast::TypeName,
-    ) -> Result<Type> {
-        let ty = self.resolve_type(module, imports, name)?;
+    pub(super) fn resolve_written(&self, scope: Scope<'_>, name: &ast::TypeName) -> Result<Type> {
+        let ty = self.resolve_type(scope, name)?;
         if name.modifier == Modifier::Frozen {
             return self.frozen(ty, name.position);
         }
@@ -650,11 +1059,12 @@ impl Declarations {
     /// A field written `#T` has to hold pure data. This waits until every struct has its fields,
     /// since a field can name a struct that is declared further down.
     fn verify_frozen_fields(&self, module: &str, ast: &ast::Module) -> Result<()> {
-        for item in &ast.structs {
+        for item in ast.structs.iter().filter(|item| item.generics.is_empty()) {
             let id = self
                 .struct_id(module, &item.name)
                 .expect("every struct was registered");
-            let fields = item.fields.iter().zip(&self.struct_def(id).fields);
+            let definition = self.struct_def(id);
+            let fields = item.fields.iter().zip(&definition.fields);
             for (written, field) in
                 fields.filter(|(written, _)| written.ty.modifier == Modifier::Frozen)
             {
@@ -668,7 +1078,9 @@ impl Declarations {
     /// number, or a struct that has `Copy`.
     fn verify_abilities(&self, module: &str, ast: &ast::Module) -> Result<()> {
         for clause in &ast.abilities {
-            let id = self.ability_target(module, clause)?;
+            let Some(Named::Plain(id)) = self.named(module, &clause.ty) else {
+                continue;
+            };
             self.require_pure_data(id, clause.position)?;
             if let Some(held) = self.uncopyable_part(id) {
                 let (position, ty) = (clause.position, clause.ty.clone());
@@ -684,8 +1096,9 @@ impl Declarations {
         let lacks_copy = |held: Type| self.has_copy(held) == Some(false);
         match ty {
             Type::Struct(id) => {
-                let fields = &self.struct_def(id).fields;
-                fields
+                let definition = self.struct_def(id);
+                definition
+                    .fields
                     .iter()
                     .find(|field| lacks_copy(field.ty))
                     .map(|field| field.name.clone())
@@ -700,23 +1113,60 @@ impl Declarations {
 
     fn declare_procs(&mut self, module: &str, ast: &ast::Module) -> Result<()> {
         for proc in &ast.procs {
-            let signature = self.signature(module, ast, proc)?;
+            if proc.kind == Kind::Raw && !proc.generics.is_empty() {
+                return Err(Error::RawGeneric(proc.position, proc.name.clone()));
+            }
+            let signature = self.declared_signature(module, ast, proc)?;
             let procs = &mut self
                 .modules
                 .get_mut(module)
                 .expect("the module was added when its structs were registered")
                 .procs;
-            if procs.insert(proc.name.clone(), signature).is_some() {
+            if procs
+                .insert(proc.name.clone(), Rc::new(signature))
+                .is_some()
+            {
                 return Err(Error::DuplicateProc(proc.position, proc.name.clone()));
+            }
+            if !proc.generics.is_empty() {
+                self.proc_templates.insert(
+                    (module.into(), proc.name.clone()),
+                    ProcTemplate {
+                        module: module.into(),
+                        imports: ast.imports.clone(),
+                        item: proc.clone(),
+                    },
+                );
             }
         }
         Ok(())
     }
 
-    fn signature(&self, module: &str, ast: &ast::Module, proc: &ast::Proc) -> Result<Signature> {
+    /// The signature of a proc as it is written. A generic one has a placeholder for each of
+    /// its type parameters, which nothing is known about.
+    fn declared_signature(
+        &self,
+        module: &str,
+        ast: &ast::Module,
+        proc: &ast::Proc,
+    ) -> Result<Signature> {
+        let placeholders = self.proc_placeholders(proc)?;
+        let generics = Self::bound(&proc.generics, &placeholders);
+        let scope = Scope {
+            module,
+            imports: &ast.imports,
+            generics: &generics,
+        };
+        let mut signature = self.signature(scope, proc)?;
+        signature.placeholders = placeholders.into_iter().collect();
+        Ok(signature)
+    }
+
+    /// The signature of `proc` with its type parameters standing for `generics`.
+    fn signature(&self, scope: Scope<'_>, proc: &ast::Proc) -> Result<Signature> {
         let mut params = Vec::with_capacity(proc.params.len());
         for param in &proc.params {
-            let ty = self.resolve_written(module, &ast.imports, &param.ty)?;
+            let ty = self.resolve_written(scope, &param.ty)?;
             if proc.kind == Kind::Func && param.ty.modifier == (Modifier::Borrow { mutable: true })
             {
                 return Err(Error::FuncMutBorrow(param.ty.position));
@@ -733,7 +1183,14 @@ impl Declarations {
                 Modifier::Borrow { mutable: true } => Mode::RefMut,
                 Modifier::Frozen => Mode::Frozen,
             };
-            params.push(ParamSig { ty, mode });
+            let forward = param.ty.modifier == Modifier::Bare
+                && param.ty.module.is_none()
+                && param.ty.args.is_empty()
+                && proc
+                    .generics
+                    .iter()
+                    .any(|generic| generic.name == param.ty.name);
+            params.push(ParamSig { ty, mode, forward });
         }
         let returns = match &proc.returns {
             None => None,
@@ -743,7 +1200,7 @@ impl Declarations {
                     Modifier::Bare | Modifier::Own { mutable: false } | Modifier::Frozen
                 ) =>
             {
-                Some(self.resolve_written(module, &ast.imports, ty)?)
+                Some(self.resolve_written(scope, ty)?)
             }
             Some(ty) => return Err(Error::ReturnedBorrow(ty.position)),
         };
@@ -763,6 +1220,23 @@ impl Declarations {
             params: params.into_iter().collect(),
             returns,
             position: proc.position,
+            placeholders: Box::default(),
         })
+    }
+}
+
+/// Every struct and enum of the program, held by the emitter and the tools.
+#[derive(Debug)]
+pub(crate) struct TypeTable {
+    structs: Vec<Rc<Struct>>,
+    enums: Vec<Rc<Enum>>,
+}
+
+impl TypeTable {
+    pub(crate) fn view(&self) -> Types<'_> {
+        Types {
+            structs: &self.structs,
+            enums: &self.enums,
+        }
     }
 }

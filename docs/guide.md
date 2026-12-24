@@ -244,6 +244,8 @@ proc duplicate<T has Clone>(value: &T) @Result<@T, @AllocError> {
 
 Multiple bounds use `+`, as in `<T has Clone + Print>`. Generic code is checked at its definition and monomorphized when compiled.
 
+The V0 compiler has generic structs, enums and procs (`struct Pair<A, B>`, `enum Opt<T>`, `proc keep<T>(a: T) T`), with the arguments worked out from what is built, from the expected type and from the arguments of a call, and `Maybe<T>` and `Result<T, E>` as ordinary enums that need no import. A type argument is `T` or `@T`, bounds (`has Clone`) are not built, and `?`, `out` and the methods of `Maybe` and `Result` are not either. `examples/generics.gruv` shows what is built.
+
 Closures use Rust's syntax, such as `|x| x + 1`. How captures follow the ownership rules is still open, and the first version of `.map` takes closures that capture nothing.
 
 ## Enums, `Maybe` and `Result`
@@ -267,7 +269,7 @@ match &result {
 }
 ```
 
-Matching `&value` borrows its contents, and matching `@value` consumes it. In the V0 compiler `match` names every variant once, with no catch-all arm, and an arm is a block or one statement followed by a comma (`Shape::Empty => return 0,`). A variant can hold several values, `Rect(f32, f32)`, bound by position, and `_` takes one without naming it. What is looked into is a variable or a field, written `&value` or `@value`, or a borrow that was passed in, and `&mut` waits. While the arms of a borrowing `match` run, the variable cannot be moved or written to. `if @value is ..` consumes `value` on both branches. `enum`, `match` and `if ... is` are in `examples/shapes.gruv`; `Maybe`, `Result` and `?` need generics and are not built. `Maybe` has `.is_some()`, `.is_none()` and `.map`; `Result` has `.is_ok()`, `.is_err()` and `.map`.
+Matching `&value` borrows its contents, and matching `@value` consumes it. In the V0 compiler `match` names every variant once, with no catch-all arm, and an arm is a block or one statement followed by a comma (`Shape::Empty => return 0,`). A variant can hold several values, `Rect(f32, f32)`, bound by position, and `_` takes one without naming it. What is looked into is a variable or a field, written `&value` or `@value`, or a borrow that was passed in, and `&mut` waits. While the arms of a borrowing `match` run, the variable cannot be moved or written to. `if @value is ..` consumes `value` on both branches. `enum`, `match` and `if ... is` are in `examples/shapes.gruv`; `Maybe` and `Result` are built as generic enums, matched like any other (`Maybe::Some(n)`), and `?` is not. The spec gives `Maybe` the methods `.is_some()`, `.is_none()` and `.map`, and `Result` `.is_ok()`, `.is_err()` and `.map`, which are not built either.
 
 ## The `?` operator
 
@@ -540,7 +542,7 @@ These are undecided. See the spec for the current list.
 
 - C interop: type mapping, how `raw` converts results to safe values, and rules for underscores, ownership and nullable pointers.
 - Heap pointers: the allocator function's final name, how it reports failure, and how allocator origin is retained.
-- Generics: how `&mut` works as a type argument.
+- Generics: how `&mut` works as a type argument, bounds, and `has Copy` for one instance and not another. The V0 compiler takes `T` and `@T` as arguments.
 - Closures: how captures and parameter modes follow ownership.
 - Shared pointers and threads: handles, joining and channel types.
 - Naming checks: GitHub's extension list, whether `gruv` is taken, registries, domains and trademarks.

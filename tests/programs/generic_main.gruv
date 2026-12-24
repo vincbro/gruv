@@ -1,0 +1,4 @@
+// error: `main` takes no parameters
+proc main<T>() i32 {
+    return 0;
+}

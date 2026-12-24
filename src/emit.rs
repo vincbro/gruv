@@ -77,11 +77,21 @@ pub(crate) fn emit(entry: &Module, imported: &[Module], types: Types<'_>) -> Emi
         let (kind, module_name, name, gruv_lines) = match ty {
             Type::Struct(id) => {
                 let item = &types.structs[id.0];
-                (PartKind::Struct, &item.module, &item.name, item.lines)
+                (
+                    PartKind::Struct,
+                    &item.module,
+                    display_name(ty, types),
+                    item.lines,
+                )
             }
             Type::Enum(id) => {
                 let item = &types.enums[id.0];
-                (PartKind::Enum, &item.module, &item.name, item.lines)
+                (
+                    PartKind::Enum,
+                    &item.module,
+                    display_name(ty, types),
+                    item.lines,
+                )
             }
             _ => unreachable!("only structs and enums are defined in the header"),
         };
@@ -90,7 +100,7 @@ pub(crate) fn emit(entry: &Module, imported: &[Module], types: Types<'_>) -> Emi
             .find(|module| module.name == *module_name);
         parts.push(Part {
             kind,
-            name: name.clone(),
+            name: name.into(),
             gruv_file: module.map_or_else(|| module_name.clone(), |module| module.path.clone()),
             gruv_lines,
             c_file: "gruv.h".into(),
@@ -167,11 +177,15 @@ fn type_definitions(types: Types<'_>) -> (String, Vec<(Type, Lines)>) {
         text: String::new(),
         lines: Vec::new(),
     };
-    for index in 0..types.structs.len() {
-        definitions.define(Type::Struct(StructId(index)));
+    for (index, item) in types.structs.iter().enumerate() {
+        if item.generic.is_concrete() {
+            definitions.define(Type::Struct(StructId(index)));
+        }
     }
-    for index in 0..types.enums.len() {
-        definitions.define(Type::Enum(EnumId(index)));
+    for (index, item) in types.enums.iter().enumerate() {
+        if item.generic.is_concrete() {
+            definitions.define(Type::Enum(EnumId(index)));
+        }
     }
     (definitions.text, definitions.lines)
 }
@@ -216,9 +230,10 @@ impl Definitions<'_> {
         }
         self.text.push('\n');
         let first = line_count(&self.text) + 1;
+        let types = self.types;
         match ty {
-            Type::Struct(id) => self.struct_text(&self.types.structs[id.0]),
-            Type::Enum(id) => self.enum_text(&self.types.enums[id.0]),
+            Type::Struct(id) => self.struct_text(&types.structs[id.0]),
+            Type::Enum(id) => self.enum_text(&types.enums[id.0]),
             _ => unreachable!("only structs and enums are defined"),
         }
         let last = line_count(&self.text);
@@ -226,7 +241,7 @@ impl Definitions<'_> {
     }
 
     fn struct_text(&mut self, definition: &Struct) {
-        let name = struct_name(definition);
+        let name = struct_name(definition, self.types);
         let text = &mut self.text;
         writeln!(text, "typedef struct {name} {{").expect("writing to a String cannot fail");
         for field in &definition.fields {
@@ -251,13 +266,13 @@ impl Definitions<'_> {
     }
 
     fn enum_text(&mut self, definition: &Enum) {
-        let name = enum_name(definition);
         let types = self.types;
+        let name = enum_name(definition, types);
         let text = &mut self.text;
         let tags: Vec<String> = definition
             .variants
             .iter()
-            .map(|variant| tag_name(definition, &variant.name))
+            .map(|variant| tag_name(definition, &variant.name, types))
             .collect();
         writeln!(text, "typedef struct {name} {{").expect("writing to a String cannot fail");
         writeln!(text, "    enum {{ {} }} tag;", tags.join(", "))
@@ -283,19 +298,90 @@ impl Definitions<'_> {
     }
 }
 
-fn enum_name(definition: &Enum) -> String {
-    format!("gs_{}__{}", definition.module, definition.name)
+fn enum_name(definition: &Enum, types: Types<'_>) -> String {
+    let args = mangled_args(&definition.args, types);
+    format!("gs_{}__{}{args}", definition.module, definition.name)
 }
 
 /// The C constant that says an enum holds a variant. It starts with `gt_`, which no other
 /// name does.
-fn tag_name(definition: &Enum, variant: &str) -> String {
-    format!("gt_{}__{}__{variant}", definition.module, definition.name)
+fn tag_name(definition: &Enum, variant: &str, types: Types<'_>) -> String {
+    let args = mangled_args(&definition.args, types);
+    format!(
+        "gt_{}__{}{args}__{variant}",
+        definition.module, definition.name
+    )
 }
 
 /// Like the names of procs, these start with a prefix of their own and never collide with them.
-fn struct_name(definition: &Struct) -> String {
-    format!("gs_{}__{}", definition.module, definition.name)
+fn struct_name(definition: &Struct, types: Types<'_>) -> String {
+    let args = mangled_args(&definition.args, types);
+    format!("gs_{}__{}{args}", definition.module, definition.name)
+}
+
+/// The type arguments of an instance, as part of a C name: `_L` and `_R` enclose them, so
+/// one instance never has the name of another.
+fn mangled_args(args: &[Type], types: Types<'_>) -> String {
+    if args.is_empty() {
+        return String::new();
+    }
+    let args: Vec<String> = args.iter().map(|arg| mangled(*arg, types)).collect();
+    format!("_L{}_R", args.join("_"))
+}
+
+fn mangled(ty: Type, types: Types<'_>) -> String {
+    match ty.thaw() {
+        Type::CType(ty) => format!("c_{}", ty.name()),
+        Type::Ptr(None) => "p_void".to_owned(),
+        Type::Ptr(Some(ty)) => format!("p_{}", ty.name()),
+        Type::Struct(id) => {
+            let item = &types.structs[id.0];
+            format!(
+                "{}_{}{}",
+                item.module,
+                item.name,
+                mangled_args(&item.args, types)
+            )
+        }
+        Type::Enum(id) => {
+            let item = &types.enums[id.0];
+            format!(
+                "{}_{}{}",
+                item.module,
+                item.name,
+                mangled_args(&item.args, types)
+            )
+        }
+        number => number.name().to_owned(),
+    }
+}
+
+/// The name of a proc in the source map: `first<i32>` for an instance of a generic proc.
+fn proc_display_name(proc: &Proc, types: Types<'_>) -> String {
+    if proc.args.is_empty() {
+        return proc.name.to_string();
+    }
+    let args: Vec<String> = proc
+        .args
+        .iter()
+        .map(|arg| display_name(*arg, types))
+        .collect();
+    format!("{}<{}>", proc.name, args.join(", "))
+}
+
+/// How a type is written in Gruv, for the source map: `Pair<i32, i32>`.
+fn display_name(ty: Type, types: Types<'_>) -> String {
+    let (name, args): (&str, &[Type]) = match ty {
+        Type::Struct(id) => (&types.structs[id.0].name, &types.structs[id.0].args),
+        Type::Enum(id) => (&types.enums[id.0].name, &types.enums[id.0].args),
+        Type::CType(ty) => return format!("c::{}", ty.name()),
+        other => return other.name().to_owned(),
+    };
+    if args.is_empty() {
+        return name.to_owned();
+    }
+    let args: Vec<String> = args.iter().map(|arg| display_name(*arg, types)).collect();
+    format!("{name}<{}>", args.join(", "))
 }
 
 /// A field keeps its name in C, so the text of a `raw` item can use it, unless that name is a
@@ -305,6 +391,33 @@ fn field_name(name: &str) -> String {
         format!("{name}_")
     } else {
         name.to_owned()
+    }
+}
+
+/// Short names for the file's structs and enums, so that raw C can write `Point`. A name that a
+/// header also defines is a C error, which says so. An instance of a generic type has none.
+fn short_names(source: &mut String, module: &str, types: Types<'_>) {
+    let own = |home: &str, origin: Option<usize>| home == module && origin.is_none();
+    for item in types
+        .structs
+        .iter()
+        .filter(|item| own(&item.module, item.origin))
+    {
+        writeln!(
+            source,
+            "typedef {} {};",
+            struct_name(item, types),
+            item.name
+        )
+        .expect("writing to a String cannot fail");
+    }
+    for item in types
+        .enums
+        .iter()
+        .filter(|item| own(&item.module, item.origin))
+    {
+        writeln!(source, "typedef {} {};", enum_name(item, types), item.name)
+            .expect("writing to a String cannot fail");
     }
 }
 
@@ -339,16 +452,7 @@ fn module_files(module: &Module, main: &str, types: Types<'_>) -> ([File; 2], Ve
             .iter()
             .any(|proc| matches!(proc.body, Body::Raw(_)));
     if has_raw {
-        // short names for the file's structs, so that raw C can write `Point`. A name that a
-        // header also defines is a C error, which says so
-        for item in types.structs.iter().filter(|item| *item.module == **name) {
-            writeln!(source, "typedef {} {};", struct_name(item), item.name)
-                .expect("writing to a String cannot fail");
-        }
-        for item in types.enums.iter().filter(|item| *item.module == **name) {
-            writeln!(source, "typedef {} {};", enum_name(item), item.name)
-                .expect("writing to a String cannot fail");
-        }
+        short_names(&mut source, name, types);
     }
     for raw in &module.raws {
         source.push('\n');
@@ -365,7 +469,7 @@ fn module_files(module: &Module, main: &str, types: Types<'_>) -> ([File; 2], Ve
     let mut bodies = String::new();
     let mut proc_lines = Vec::new();
     source.push('\n');
-    for proc in &module.procs {
+    for proc in module.procs.iter().filter(|proc| proc.generics.is_empty()) {
         let signature = signature(name, proc, types);
         let prototypes = match proc.visibility {
             Visibility::Public => &mut header,
@@ -395,7 +499,12 @@ fn module_files(module: &Module, main: &str, types: Types<'_>) -> ([File; 2], Ve
             first: relative.first + offset,
             last: relative.last + offset,
         };
-        part(PartKind::Proc, &proc.name, proc.lines, c_lines);
+        part(
+            PartKind::Proc,
+            &proc_display_name(proc, types),
+            proc.lines,
+            c_lines,
+        );
     }
     source.push_str(&bodies);
     source.push_str(main);
@@ -475,7 +584,7 @@ fn main_function(entry: &Module) -> String {
         .iter()
         .find(|proc| &*proc.name == "main")
         .expect("the checker requires the entry module to have a main");
-    let name = c_name(&entry.name, "main");
+    let name = c_name(&entry.name, "main", &[], NO_TYPES);
     match main.returns {
         Some(_) => format!("\nint main(void) {{\n    return {name}();\n}}\n"),
         None => format!("\nint main(void) {{\n    {name}();\n    return 0;\n}}\n"),
@@ -484,8 +593,8 @@ fn main_function(entry: &Module) -> String {
 
 /// Module names never contain `__` or end in `_`, so the first `__` is always
 /// the separator and two procs cannot share a C name.
-fn c_name(module: &str, name: &str) -> String {
-    format!("g_{module}__{name}")
+fn c_name(module: &str, name: &str, args: &[Type], types: Types<'_>) -> String {
+    format!("g_{module}__{name}{}", mangled_args(args, types))
 }
 
 fn c_type(ty: Type, types: Types<'_>) -> String {
@@ -506,8 +615,8 @@ fn c_type(ty: Type, types: Types<'_>) -> String {
         Type::CType(ty) => ty.name(),
         Type::Ptr(None) => "void *",
         Type::Ptr(Some(ty)) => return format!("{} *", ty.name()),
-        Type::Struct(id) => return struct_name(&types.structs[id.0]),
-        Type::Enum(id) => return enum_name(&types.enums[id.0]),
+        Type::Struct(id) => return struct_name(&types.structs[id.0], types),
+        Type::Enum(id) => return enum_name(&types.enums[id.0], types),
         // `thaw` leaves nothing frozen: a frozen value is the plain value in C
         Type::Frozen(_) => unreachable!("a frozen type was thawed above"),
     }
@@ -532,7 +641,7 @@ fn signature(module: &str, proc: &Proc, types: Types<'_>) -> String {
     } else {
         params.join(", ")
     };
-    let name = c_name(module, &proc.name);
+    let name = c_name(module, &proc.name, &proc.args, types);
     format!("{storage}{returns} {name}({params})")
 }
 
@@ -774,7 +883,7 @@ impl Emitter<'_> {
     /// The C test that a value of an enum holds a variant.
     fn tag_test(&self, scrutinee: &Scrutinee, variant: usize) -> String {
         let definition = &self.types.enums[scrutinee.enum_id.0];
-        let tag = tag_name(definition, &definition.variants[variant].name);
+        let tag = tag_name(definition, &definition.variants[variant].name, self.types);
         format!("{}.tag == {tag}", Self::place(&scrutinee.place))
     }
 
@@ -931,7 +1040,7 @@ impl Emitter<'_> {
             ExprKind::Place(place) => Self::place(place),
             ExprKind::Borrow(place) => format!("(&{})", Self::place(place)),
             ExprKind::Struct(id, fields) => {
-                let name = struct_name(&self.types.structs[id.0]);
+                let name = struct_name(&self.types.structs[id.0], self.types);
                 let values: Vec<&Expr> = fields.iter().map(|(_, value)| value).collect();
                 let values = self.operands(&values, pre);
                 let fields: Vec<_> = fields
@@ -946,23 +1055,22 @@ impl Emitter<'_> {
                 let variant = &definition.variants[*index].name;
                 let values: Vec<&Expr> = values.iter().collect();
                 let values = self.operands(&values, pre);
-                let mut members = vec![format!(".tag = {}", tag_name(definition, variant))];
+                let tag = tag_name(definition, variant, self.types);
+                let mut members = vec![format!(".tag = {tag}")];
                 members.extend(
                     values
                         .into_iter()
                         .enumerate()
                         .map(|(position, value)| format!(".as.{variant}._{position} = {value}")),
                 );
-                format!("(({}){{ {} }})", enum_name(definition), members.join(", "))
+                let name = enum_name(definition, self.types);
+                format!("(({name}){{ {} }})", members.join(", "))
             }
             ExprKind::Call(target, args) => {
                 let args: Vec<&Expr> = args.iter().collect();
                 let args = self.operands(&args, pre);
-                format!(
-                    "{}({})",
-                    c_name(&target.module, &target.name),
-                    args.join(", ")
-                )
+                let name = c_name(&target.module, &target.name, &target.args, self.types);
+                format!("{name}({})", args.join(", "))
             }
             ExprKind::Str(text) => format!("\"{}\"", c_string(text)),
             ExprKind::Unary(UnaryOp::Not, operand) => format!("(!{})", self.expr(operand, pre)),

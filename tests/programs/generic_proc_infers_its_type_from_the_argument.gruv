@@ -1,0 +1,22 @@
+// exit: 4
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc some<T>(a: T) Opt<T> {
+    return Opt::Some(a);
+}
+
+proc main() i32 {
+    let x = some(4);
+    match &x {
+        Opt::Some(n) => { return n.copy(); }
+        Opt::None => { return 0; }
+    }
+}

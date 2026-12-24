@@ -10,7 +10,8 @@ use crate::{
     ast::{
         Ability, Arm, BinaryOp, Binding, Callee, Enum, Expr, ExprKind, Field, FieldInit, Import,
         Kind, Modifier, Module, Param, Pattern, Position, Proc, ProcBody, RawText, Stmt, StmtKind,
-        Struct, StructLiteral, TypeName, UnaryOp, Variant, VariantLiteral, VariantPath, Visibility,
+        Struct, StructLiteral, TypeName, TypeParam, UnaryOp, Variant, VariantLiteral, VariantPath,
+        Visibility,
     },
     lexer::{Token, TokenKind},
 };
@@ -174,13 +175,86 @@ impl Parser<'_> {
             module = Some(name);
             name = self.name("a type name after `::`")?;
         }
+        let args = if *self.peek() == TokenKind::Symbol("<") {
+            self.nested(Self::type_args)?
+        } else {
+            Box::default()
+        };
         Ok(TypeName {
             modifier,
             pointer,
             module,
             name,
+            args,
             position,
         })
+    }
+
+    /// `<i32, @String>`: at least one type.
+    fn type_args(&mut self) -> Result<Box<[TypeName]>> {
+        self.symbol("<")?;
+        let mut args = vec![self.type_name()?];
+        while self.eat(&TokenKind::Symbol(",")) {
+            args.push(self.type_name()?);
+        }
+        self.symbol(">")?;
+        Ok(args.into_iter().collect())
+    }
+
+    /// `<T, U has Clone + Print>` after the name of an item, or nothing.
+    fn type_params(&mut self) -> Result<Box<[TypeParam]>> {
+        if !self.eat(&TokenKind::Symbol("<")) {
+            return Ok(Box::default());
+        }
+        let mut params = vec![self.type_param()?];
+        while self.eat(&TokenKind::Symbol(",")) {
+            params.push(self.type_param()?);
+        }
+        self.symbol(">")?;
+        Ok(params.into_iter().collect())
+    }
+
+    /// `T`, or `T has Clone + Print`.
+    fn type_param(&mut self) -> Result<TypeParam> {
+        let position = self.position();
+        let name = self.name("a type parameter")?;
+        let mut bounds = Vec::new();
+        if self.is_word("has") {
+            self.advance();
+            bounds.push(self.name("an ability")?);
+            while self.eat(&TokenKind::Symbol("+")) {
+                bounds.push(self.name("an ability")?);
+            }
+        }
+        Ok(TypeParam {
+            name,
+            bounds: bounds.into_iter().collect(),
+            position,
+        })
+    }
+
+    /// Reads `<types>` if they are there and what follows says they are type arguments of an
+    /// expression and not a comparison: `(`, `::`, or `{` where a struct literal can start.
+    /// Otherwise nothing is read.
+    fn expression_type_args(&mut self, literal_follows: bool) -> Box<[TypeName]> {
+        if *self.peek() != TokenKind::Symbol("<") {
+            return Box::default();
+        }
+        let (index, depth) = (self.index, self.depth);
+        let found = self
+            .nested(Self::type_args)
+            .ok()
+            .filter(|_| match self.peek() {
+                TokenKind::Symbol("(" | "::") => true,
+                TokenKind::Symbol("{") => literal_follows && self.struct_literals,
+                _ => false,
+            });
+        if let Some(args) = found {
+            return args;
+        }
+        self.index = index;
+        self.depth = depth;
+        Box::default()
     }
 
     fn import(&mut self) -> Result<Import> {
@@ -202,11 +276,7 @@ impl Parser<'_> {
         } else {
             Visibility::Private
         };
-        let next_is_has = matches!(
-            self.tokens.get(self.index + 1).map(|token| &token.kind),
-            Some(TokenKind::Name(name)) if &**name == "has"
-        );
-        if visibility == Visibility::Private && next_is_has {
+        if visibility == Visibility::Private && self.ability_follows() {
             return self.ability(position).map(Item::Ability);
         }
         match self.peek() {
@@ -252,12 +322,48 @@ impl Parser<'_> {
         }
     }
 
+    /// Whether the item ahead is `Name has Ability;` or `Name<A, B> has Ability;`.
+    fn ability_follows(&self) -> bool {
+        let kind = |offset: usize| {
+            self.tokens
+                .get(self.index + offset)
+                .map(|token| &token.kind)
+        };
+        if !matches!(kind(0), Some(TokenKind::Name(_))) {
+            return false;
+        }
+        let mut offset = 1;
+        if matches!(kind(1), Some(TokenKind::Symbol("<"))) {
+            while !matches!(
+                kind(offset),
+                Some(TokenKind::Symbol(">") | TokenKind::End) | None
+            ) {
+                offset += 1;
+            }
+            offset += 1;
+        }
+        matches!(kind(offset), Some(TokenKind::Name(name)) if &**name == "has")
+    }
+
     fn ability(&mut self, position: Position) -> Result<Ability> {
         let ty = self.name("a type")?;
+        let mut params = Vec::new();
+        if self.eat(&TokenKind::Symbol("<")) {
+            params.push(self.name("a name for the type parameter")?);
+            while self.eat(&TokenKind::Symbol(",")) {
+                params.push(self.name("a name for the type parameter")?);
+            }
+            self.symbol(">")?;
+        }
         self.advance();
         let name = self.name("an ability")?;
         self.symbol(";")?;
-        Ok(Ability { ty, name, position })
+        Ok(Ability {
+            ty,
+            params: params.into_iter().collect(),
+            name,
+            position,
+        })
     }
 
     fn struct_item(
@@ -268,6 +374,7 @@ impl Parser<'_> {
     ) -> Result<Struct> {
         self.advance();
         let name = self.name("a name for the struct")?;
+        let generics = self.type_params()?;
         self.symbol("{")?;
         let mut fields = Vec::new();
         while !self.eat(&TokenKind::Symbol("}")) {
@@ -288,6 +395,7 @@ impl Parser<'_> {
             visibility,
             open,
             name,
+            generics,
             fields: fields.into_iter().collect(),
             position,
             end_line: self.last_line(),
@@ -297,6 +405,7 @@ impl Parser<'_> {
     fn enum_item(&mut self, visibility: Visibility, position: Position) -> Result<Enum> {
         self.advance();
         let name = self.name("a name for the enum")?;
+        let generics = self.type_params()?;
         self.symbol("{")?;
         let mut variants = Vec::new();
         while !self.eat(&TokenKind::Symbol("}")) {
@@ -320,6 +429,7 @@ impl Parser<'_> {
         Ok(Enum {
             visibility,
             name,
+            generics,
             variants: variants.into_iter().collect(),
             position,
             end_line: self.last_line(),
@@ -354,6 +464,7 @@ impl Parser<'_> {
     /// A function after its keyword: `name(params) Type { body }`.
     fn function(&mut self, visibility: Visibility, position: Position, kind: Kind) -> Result<Proc> {
         let name = self.name("a name for the function")?;
+        let generics = self.type_params()?;
         let params = self.list(Self::param)?;
         let returns = match self.peek() {
             TokenKind::Symbol("{") => None,
@@ -368,6 +479,7 @@ impl Parser<'_> {
             kind,
             visibility,
             name,
+            generics,
             params,
             returns,
             body,
@@ -595,12 +707,14 @@ impl Parser<'_> {
             VariantPath {
                 module: Some(first),
                 enum_name: second,
+                args: Box::default(),
                 name: third,
             }
         } else {
             VariantPath {
                 module: None,
                 enum_name: first,
+                args: Box::default(),
                 name: second,
             }
         };
@@ -795,22 +909,28 @@ impl Parser<'_> {
 
     fn name_or_call(&mut self, name: Box<str>, position: Position) -> Result<Expr> {
         self.advance();
+        let first_is_type = name.starts_with(|c: char| c.is_ascii_uppercase());
+        let args = self.expression_type_args(first_is_type);
         let callee = if self.eat(&TokenKind::Symbol("::")) {
             let second = self.name("a name after `::`")?;
+            let second_is_type = second.starts_with(|c: char| c.is_ascii_uppercase());
+            let second_args = self.expression_type_args(second_is_type);
             if self.eat(&TokenKind::Symbol("::")) {
                 let third = self.name("a variant name after `::`")?;
                 let path = VariantPath {
                     module: Some(name),
                     enum_name: second,
+                    args: second_args,
                     name: third,
                 };
                 return self.variant(path, position);
             }
             // modules are lowercase and enums start with a capital
-            if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+            if first_is_type {
                 let path = VariantPath {
                     module: None,
                     enum_name: name,
+                    args,
                     name: second,
                 };
                 return self.variant(path, position);
@@ -818,18 +938,28 @@ impl Parser<'_> {
             let module = Some(name);
             let name = second;
             if self.starts_struct_literal(&name) {
-                return self.struct_literal(module, name, position);
+                return self.struct_literal(module, name, second_args, position);
             }
-            Callee { module, name }
+            Callee {
+                module,
+                name,
+                args: second_args,
+            }
         } else if *self.peek() == TokenKind::Symbol("(") {
-            Callee { module: None, name }
+            Callee {
+                module: None,
+                name,
+                args,
+            }
         } else if self.starts_struct_literal(&name) {
-            return self.struct_literal(None, name, position);
-        } else {
+            return self.struct_literal(None, name, args, position);
+        } else if args.is_empty() {
             return Ok(Expr {
                 kind: ExprKind::Name(name),
                 position,
             });
+        } else {
+            return Err(self.expected("`(`, `{` or `::` after the type arguments"));
         };
         let args = self.list_with_literals(Self::expr)?;
         Ok(Expr {
@@ -862,6 +992,7 @@ impl Parser<'_> {
         &mut self,
         module: Option<Box<str>>,
         name: Box<str>,
+        args: Box<[TypeName]>,
         position: Position,
     ) -> Result<Expr> {
         let before = mem::replace(&mut self.struct_literals, true);
@@ -871,6 +1002,7 @@ impl Parser<'_> {
             kind: ExprKind::Struct(StructLiteral {
                 module,
                 name,
+                args,
                 fields: fields?,
             }),
             position,

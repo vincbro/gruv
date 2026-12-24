@@ -1,0 +1,10 @@
+// error: has 2 type parameters
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair has Copy;
+
+proc main() i32 {
+    return 0;
+}

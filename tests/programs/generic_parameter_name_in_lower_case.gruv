@@ -1,0 +1,8 @@
+// error: type parameter names start with an uppercase letter
+struct Box<t> {
+    held: t,
+}
+
+proc main() i32 {
+    return 0;
+}

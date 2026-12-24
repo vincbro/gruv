@@ -1,0 +1,8 @@
+// error: `keep` takes 1 type arguments, found 2
+proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    return keep<i32, i32>(1);
+}

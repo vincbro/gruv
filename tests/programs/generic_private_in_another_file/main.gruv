@@ -1,0 +1,7 @@
+// error: `Pair` is private
+import shapes;
+
+proc main() i32 {
+    let p = shapes::Pair { first: 4, second: 5 };
+    return 0;
+}

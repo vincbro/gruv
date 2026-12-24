@@ -99,10 +99,11 @@ proptest! {
         let other = "pub proc helper() i32 { return hidden(); } proc hidden() i32 { return 3; }";
         let (main_ast, other_ast) = (parse(&main), parse(other));
         let declarations = check::declare(&[("main", &main_ast), ("other", &other_ast)]).unwrap();
+        let types = declarations.types();
         let files = super::emit(
             &module("main", &main, &declarations),
             &[module("other", other, &declarations)],
-            declarations.types(),
+            types.view(),
         )
         .files;
         prop_assert_eq!(c_compiler_errors(&files), "");

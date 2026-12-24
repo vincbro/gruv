@@ -1,0 +1,7 @@
+// error: has a bound with `has`, which is not supported yet
+proc f<T has Copy>(a: &T) {
+}
+
+proc main() i32 {
+    return 0;
+}

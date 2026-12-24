@@ -141,3 +141,23 @@
   "::"
   ";"
 ] @punctuation.delimiter
+
+; the angle brackets of type parameters and type arguments are not comparisons
+(type_parameters
+  [
+    "<"
+    ">"
+  ] @punctuation.bracket)
+
+(type_arguments
+  [
+    "<"
+    ">"
+  ] @punctuation.bracket)
+
+(type_parameter
+  name: (type_identifier) @type.parameter)
+
+(call_expression
+  function: (identifier) @function
+  (type_arguments))

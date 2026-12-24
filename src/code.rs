@@ -143,6 +143,15 @@ codes! {
     DuplicateArm = "E0382", "A `match` has two arms for the same variant.";
     MatchValue = "E0383", "A `match` or `is` looks at something it cannot yet: `&mut`, `@mut` or a value that is not a variable or a field.";
     BorrowedByMatch = "E0384", "A value is moved or written to inside the `match` or `is` that borrows it.";
+    TypeArgCount = "E0385", "A type is written with a different number of type arguments than it has type parameters.";
+    TypeArgMode = "E0386", "A type argument is a borrow or a frozen value, and only a plain type is one for now.";
+    CannotInfer = "E0387", "A type parameter cannot be worked out from how the generic item is used.";
+    DuplicateTypeParam = "E0388", "Two type parameters of an item have the same name.";
+    TypeParamName = "E0389", "A type parameter name does not start with an uppercase letter.";
+    BoundsNotBuilt = "E0390", "A type parameter has a bound with `has`, which is not supported yet.";
+    GenericTooDeep = "E0391", "A generic item builds a bigger type from itself on every use, so there is no end to its instances.";
+    AbilityParams = "E0392", "A `has` clause on a generic type does not name its type parameters.";
+    RawGeneric = "E0393", "A `raw` function has type parameters, and its C text is the same for every type.";
 }
 
 #[cfg(test)]

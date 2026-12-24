@@ -1,0 +1,22 @@
+// exit: 4
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc through<T>(a: @T) T {
+    return keep(@a);
+}
+
+proc main() i32 {
+    return through(4);
+}

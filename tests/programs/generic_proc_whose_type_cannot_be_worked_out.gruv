@@ -1,0 +1,19 @@
+// error: cannot tell what `T` is in `nothing`
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc nothing<T>() Opt<T> {
+    return Opt::None;
+}
+
+proc main() i32 {
+    let a = nothing();
+    return 0;
+}

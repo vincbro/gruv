@@ -1,6 +1,6 @@
 use super::{
     Checker, Error, Result,
-    declare::{ParamSig, Signature},
+    declare::{Bindings, ParamSig, Signature},
     ir::{self, CType, Mode, Type},
     place::{self, PlaceInfo},
     variable::Access,
@@ -43,6 +43,17 @@ impl<'e> MethodCall<'e> {
     }
 }
 
+/// A call that is being checked: what it calls, and what is known around it.
+struct Call<'a> {
+    target: ir::ProcName,
+    signature: &'a Signature,
+    /// The type arguments that are written in the call.
+    written_args: &'a [ast::TypeName],
+    /// The type the call is expected to have, if its surroundings say.
+    expected: Option<Type>,
+    position: Position,
+}
+
 /// What a call's argument comes from.
 enum Source<'e> {
     Written(&'e ast::Expr),
@@ -59,20 +70,31 @@ impl Checker<'_> {
         &mut self,
         callee: &Callee,
         args: &[ast::Expr],
+        expected: Option<Type>,
         position: Position,
     ) -> Result<ir::Expr> {
         let (target, signature) = self.module.resolve(callee, position)?;
         let sources: Vec<Source<'_>> = args.iter().map(Source::Written).collect();
-        self.finish_call(target, signature, &sources, position)
+        let call = Call {
+            target,
+            signature: &signature,
+            written_args: &callee.args,
+            expected,
+            position,
+        };
+        self.finish_call(call, &sources)
     }
 
-    fn finish_call(
-        &mut self,
-        target: ir::ProcName,
-        signature: &Signature,
-        sources: &[Source<'_>],
-        position: Position,
-    ) -> Result<ir::Expr> {
+    /// Checks the arguments against the parameters, and for a generic proc works out its type
+    /// arguments from them and makes the instance that is called.
+    fn finish_call(&mut self, call: Call<'_>, sources: &[Source<'_>]) -> Result<ir::Expr> {
+        let Call {
+            mut target,
+            signature,
+            written_args,
+            expected,
+            position,
+        } = call;
         if self.kind == Kind::Func && signature.kind == Kind::Proc {
             let name = if *target.module == *self.module.name {
                 target.name.to_string()
@@ -81,36 +103,99 @@ impl Checker<'_> {
             };
             return Err(Error::FuncCallsProc(position, name.into()));
         }
-        let (expected, found) = (signature.params.len(), sources.len());
-        if expected != found {
+        let (wanted, found) = (signature.params.len(), sources.len());
+        if wanted != found {
             return Err(Error::ArgumentCount {
                 position,
                 name: target.name,
-                expected,
+                expected: wanted,
                 found,
             });
+        }
+        let mut bindings = Bindings::new(&signature.placeholders);
+        self.bind_written(&mut bindings, written_args, &target.name, position)?;
+        let declarations = self.module.declarations;
+        if let (Some(returns), Some(expected)) = (signature.returns, expected) {
+            declarations.unify(returns, expected, &mut bindings);
         }
         let mut args = Vec::with_capacity(found);
         let mut moves = Vec::with_capacity(found);
         for (param, source) in signature.params.iter().zip(sources) {
             let mark = self.graph.mark();
-            args.push(self.argument(param, source)?);
+            let wanted = self.worked_out(param.ty, &bindings, position)?;
+            let arg = self.argument(param, wanted, source)?;
+            if let Some(found) = arg.ty
+                && !declarations.unify(param.ty, found, &mut bindings)
+            {
+                let wanted = wanted.unwrap_or(param.ty);
+                return Err(Error::Mismatch {
+                    position: arg.position,
+                    expected: self.name_of(wanted),
+                    found: self.name_of(found),
+                });
+            }
+            args.push(arg);
             moves.push(self.graph.moved_since(mark));
         }
         let operands: Vec<&ir::Expr> = args.iter().collect();
         Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        let mut returns = signature.returns;
+        if !signature.placeholders.is_empty() {
+            let types = declarations.require_arguments(&bindings, &target.name, position)?;
+            let instance =
+                declarations.instantiate_proc(&target.module, &target.name, &types, position)?;
+            returns = instance.returns;
+            target.args = types.into_iter().collect();
+        }
         Ok(ir::Expr {
             kind: ir::ExprKind::Call(target, args.into_iter().collect()),
-            ty: signature.returns,
+            ty: returns,
             position,
         })
     }
 
-    fn argument(&mut self, param: &ParamSig, source: &Source<'_>) -> Result<ir::Expr> {
+    /// Takes the type arguments written in a call, as in `first<i32>(..)`, as what the type
+    /// parameters are.
+    pub(super) fn bind_written(
+        &self,
+        bindings: &mut Bindings,
+        written: &[ast::TypeName],
+        name: &str,
+        position: Position,
+    ) -> Result<()> {
+        if written.is_empty() {
+            return Ok(());
+        }
+        let declarations = self.module.declarations;
+        let args = declarations.resolve_arg_list(self.scope(), written)?;
+        bindings.bind_all(&args, name, position)
+    }
+
+    /// The type `ty` has once what is known of the type parameters is put in, or `None` while
+    /// one of them is not known.
+    pub(super) fn worked_out(
+        &self,
+        ty: Type,
+        bindings: &Bindings,
+        position: Position,
+    ) -> Result<Option<Type>> {
+        self.module
+            .declarations
+            .substitute(self.scope(), ty, bindings, position)
+    }
+
+    fn argument(
+        &mut self,
+        param: &ParamSig,
+        ty: Option<Type>,
+        source: &Source<'_>,
+    ) -> Result<ir::Expr> {
         match (source, param.mode) {
-            (Source::Written(arg), Mode::Own | Mode::OwnMut) => self.owned_argument(arg, param),
-            (Source::Written(arg), Mode::Ref | Mode::RefMut) => self.borrowed_argument(arg, param),
-            (Source::Written(arg), Mode::Frozen) => self.expr(arg, Some(param.ty)),
+            (Source::Written(arg), Mode::Own | Mode::OwnMut) => self.owned_argument(arg, param, ty),
+            (Source::Written(arg), Mode::Ref | Mode::RefMut) => {
+                self.borrowed_argument(arg, param, ty)
+            }
+            (Source::Written(arg), Mode::Frozen) => self.expr(arg, ty),
             (
                 Source::Receiver {
                     expr,
@@ -122,7 +207,12 @@ impl Checker<'_> {
         }
     }
 
-    fn owned_argument(&mut self, arg: &ast::Expr, param: &ParamSig) -> Result<ir::Expr> {
+    fn owned_argument(
+        &mut self,
+        arg: &ast::Expr,
+        param: &ParamSig,
+        ty: Option<Type>,
+    ) -> Result<ir::Expr> {
         let wants_write = param.mode == Mode::OwnMut;
         if let ExprKind::Move { mutable, .. } = &arg.kind
             && *mutable != wants_write
@@ -133,10 +223,15 @@ impl Checker<'_> {
                 wanted,
             });
         }
-        self.expr(arg, Some(param.ty))
+        self.expr(arg, ty)
     }
 
-    fn borrowed_argument(&mut self, arg: &ast::Expr, param: &ParamSig) -> Result<ir::Expr> {
+    fn borrowed_argument(
+        &mut self,
+        arg: &ast::Expr,
+        param: &ParamSig,
+        ty: Option<Type>,
+    ) -> Result<ir::Expr> {
         let position = arg.position;
         let mutable = param.mode == Mode::RefMut;
         let (wanted, wanted_text) = if mutable {
@@ -165,7 +260,7 @@ impl Checker<'_> {
                 info
             }
             ExprKind::Str(text) if !mutable => {
-                return self.string_argument(text, param, position);
+                return self.string_argument(text, ty, position);
             }
             ExprKind::Name(_) | ExprKind::Field(..) => {
                 // a borrow that was passed in can be passed on as it is
@@ -183,7 +278,7 @@ impl Checker<'_> {
             }
             _ => return Err(needs_borrow),
         };
-        self.expect(info.ty, Some(param.ty), position)?;
+        self.expect(info.ty, ty, position)?;
         Ok(ir::Expr {
             kind: ir::ExprKind::Borrow(info.to_place()),
             ty: Some(info.ty),
@@ -205,11 +300,11 @@ impl Checker<'_> {
     fn string_argument(
         &self,
         text: &str,
-        param: &ParamSig,
+        wanted: Option<Type>,
         position: Position,
     ) -> Result<ir::Expr> {
         let ty = Type::CType(CType::Char);
-        self.expect(ty, Some(param.ty), position)?;
+        self.expect(ty, wanted, position)?;
         Ok(ir::Expr {
             kind: ir::ExprKind::Str(text.into()),
             ty: Some(ty),
@@ -252,15 +347,21 @@ impl Checker<'_> {
         &mut self,
         method: &MethodCall<'_>,
         mutable: bool,
+        expected: Option<Type>,
     ) -> Result<ir::Expr> {
         if mutable {
             return Err(Error::ConsumeMut(method.position, method.name.into()));
         }
-        self.method(method, true)
+        self.method(method, true, expected)
     }
 
     /// A method call: `value.name(args)`, or `value.copy()`.
-    pub(super) fn method(&mut self, call: &MethodCall<'_>, consuming: bool) -> Result<ir::Expr> {
+    pub(super) fn method(
+        &mut self,
+        call: &MethodCall<'_>,
+        consuming: bool,
+        expected: Option<Type>,
+    ) -> Result<ir::Expr> {
         let MethodCall {
             receiver,
             name,
@@ -275,11 +376,11 @@ impl Checker<'_> {
         let (owner, type_name) = match info.ty.thaw() {
             Type::Struct(id) => {
                 let definition = declarations.struct_def(id);
-                (&definition.module, &definition.name)
+                (definition.module.clone(), definition.name.clone())
             }
             Type::Enum(id) => {
                 let definition = declarations.enum_def(id);
-                (&definition.module, &definition.name)
+                (definition.module.clone(), definition.name.clone())
             }
             _ => {
                 return Err(Error::UnknownMethod(
@@ -289,10 +390,11 @@ impl Checker<'_> {
                 ));
             }
         };
-        let defined_in = (**owner != *self.module.name).then(|| owner.clone());
+        let defined_in = (*owner != *self.module.name).then_some(owner);
         let callee = Callee {
             module: defined_in,
             name: name.into(),
+            args: Box::default(),
         };
         let unknown = || Error::UnknownMethod(position, type_name.to_string(), name.into());
         let (target, signature) =
@@ -302,7 +404,11 @@ impl Checker<'_> {
                     Error::UnknownProc(..) => unknown(),
                     other => other,
                 })?;
-        if signature.params.first().map(|param| param.ty) != Some(info.ty) {
+        let Some(first) = signature.params.first() else {
+            return Err(unknown());
+        };
+        let mut found = Bindings::new(&signature.placeholders);
+        if !declarations.unify(first.ty, info.ty, &mut found) {
             return Err(unknown());
         }
         let mut sources = vec![Source::Receiver {
@@ -311,7 +417,14 @@ impl Checker<'_> {
             method: name,
         }];
         sources.extend(args.iter().map(Source::Written));
-        self.finish_call(target, signature, &sources, position)
+        let call = Call {
+            target,
+            signature: &signature,
+            written_args: &[],
+            expected,
+            position,
+        };
+        self.finish_call(call, &sources)
     }
 
     fn copy(

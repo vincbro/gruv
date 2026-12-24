@@ -1,0 +1,6 @@
+// error: `util::keep` is private
+import util;
+
+proc main() i32 {
+    return util::keep(3);
+}

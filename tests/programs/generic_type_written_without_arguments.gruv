@@ -1,0 +1,12 @@
+// error: takes 2 type arguments, found 0
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc take(p: &Pair) {
+}
+
+proc main() i32 {
+    return 0;
+}

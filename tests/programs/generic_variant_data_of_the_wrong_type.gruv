@@ -1,0 +1,10 @@
+// error: expected `i32`, found `bool`
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() i32 {
+    let q: Opt<i32> = Opt::Some(true);
+    return 0;
+}

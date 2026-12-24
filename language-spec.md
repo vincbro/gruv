@@ -356,6 +356,8 @@ Matching `&value` borrows its contents; matching `@value` consumes it. `if ... i
 - `if @value is ..` consumes `value` on both branches, since there is no `rest` to hold what is left in the `else`.
 - A `pub enum` is open: whoever can see it can make and match its variants. Enum and variant names start with an uppercase letter, and an enum cannot hold itself. `==` on an enum is an error, as on a struct. A proc whose first parameter is an enum of its file is called with dot syntax like a struct's.
 
+**The V0 compiler builds generic structs, enums and procs, and `Maybe` and `Result` as ordinary generic enums** (see `book.md`, flags 35 to 44, and *Open questions*). The arguments are worked out from what is built, from the type that is expected and from the arguments of a call, and written out when nothing fixes them (`Maybe<i32>::None`). A type argument is `T` or `@T` for now, the bounds (`T has Clone`) and a `has Copy` that is asked for one instance and not another are not built, and `Maybe` and `Result` have no methods yet. They are in the language, which means a program can name them with no import: the V0 compiler reads them from a prelude written in Gruv.
+
 ### The `?` operator
 
 **`?` alone passes failure up. `? { }` handles it in your own block.** Both work on `Maybe` and `Result`. Neither asserts or crashes.
@@ -748,7 +750,13 @@ proc main() @Result<@i32, @AllocError> {
 
 - [ ] **C interop (later):** how do C block types map to C, how does `raw` convert results to safe values, and what are the rules for underscores, ownership and nullable pointers?
 - [ ] **Heap pointers:** what is the final name of the allocator function, how does it report failure, and how is allocator origin retained?
-- [ ] **Generics:** how does `&mut` work as a type argument?
+- [ ] **Generics:** how does `&mut` work as a type argument? The V0 compiler takes `T` and `@T` only (`E0386` for a borrow or a frozen argument), so `Maybe<&String>` is not built.
+- [ ] **Generics, bounds:** `<T has Clone>` is read and rejected (`E0390`). The abilities come first.
+- [ ] **Generics, `has Copy`:** the V0 compiler grants `Copy` per template (`Pair<A, B> has Copy;`) and checks every instance, so `Maybe<i32>` is not `Copy`, where the spec has it `Copy` while `Maybe<String>` is not. The spec's per-instance rule needs a way to write it.
+- [ ] **Generics, arguments:** `let a = Maybe::None;` has nothing to work `T` out from. The V0 compiler asks for it to be written (`E0387`). Where the arguments of `Maybe` and `Result` are written in the spec's examples, they are worked out from what is built.
+- [ ] **Where `Maybe` and `Result` are written:** they are in the language. The V0 compiler reads a prelude of Gruv text inside the binary. Whether they live in a standard library file later is open.
+- [ ] **`?`, `out`, handler blocks and `? (rest)`:** not built (`book.md`, flag 43).
+- [ ] **Methods of `Maybe` and `Result`:** `.is_some()`, `.map` and the like need closures or ability bodies and are not built.
 - [ ] **Closures:** how do captures and parameter modes follow the ownership rules?
 - [ ] **Shared pointers (later):** handles, cloning, mutability, cycles, weak handles and atomic counts.
 - [ ] **Threads (later):** the handle, joining and channel types in the standard library.

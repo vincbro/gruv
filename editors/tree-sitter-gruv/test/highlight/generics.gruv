@@ -1,0 +1,16 @@
+struct Pair<A, B> {
+//          ^ type.parameter
+//         ^ punctuation.bracket
+    first: A,
+    second: B,
+}
+
+proc first<T>(p: &Pair<T, T>) T {
+//               ^ keyword.operator
+//                         ^ punctuation.bracket
+    let a = first<i32>(p);
+//          ^ function
+//               ^ punctuation.bracket
+    let b = a < b;
+//            ^ operator
+}

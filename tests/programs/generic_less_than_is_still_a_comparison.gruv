@@ -1,0 +1,14 @@
+// exit: 3
+proc main() i32 {
+    let a = 1;
+    let b = 2;
+    let c = 3;
+    let mut d = 0;
+    if a < b && c > b {
+        d = 1;
+    }
+    if a < b || c > (b) {
+        d += 2;
+    }
+    return d.copy();
+}

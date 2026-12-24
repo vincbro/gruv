@@ -1,6 +1,7 @@
 use super::{
     Checker, Error, Result,
     call::MethodCall,
+    declare::{self, Bindings},
     ir::{self, Plain, Type},
     place,
     variable::Access,
@@ -83,6 +84,12 @@ impl Checker<'_> {
             }
             ExprKind::Name(_) | ExprKind::Field(..) => {
                 let info = self.place(expr)?;
+                if info.forward && info.fields.is_empty() {
+                    // a bare type parameter is passed on by its name, which gives it away
+                    let moved = self.take(&info, expr, position)?;
+                    self.expect(info.ty, expected, position)?;
+                    return Ok(moved);
+                }
                 if matches!(info.ty, Type::Frozen(_)) {
                     // a frozen value is passed by its name, as often as you like
                     self.expect(info.ty, expected, position)?;
@@ -95,7 +102,7 @@ impl Checker<'_> {
                 })
             }
             ExprKind::Call(callee, args) => {
-                let call = self.call(callee, args, position)?;
+                let call = self.call(callee, args, expected, position)?;
                 self.call_value(call, &callee.name, expected, position)
             }
             ExprKind::Method {
@@ -109,7 +116,7 @@ impl Checker<'_> {
                     args,
                     position,
                 };
-                let call = self.method(&method, false)?;
+                let call = self.method(&method, false, expected)?;
                 self.call_value(call, name, expected, position)
             }
             ExprKind::Struct(literal) => self.struct_literal(literal, expected, position),
@@ -117,7 +124,7 @@ impl Checker<'_> {
             ExprKind::Borrow { .. } => Err(Error::BorrowPlacement(position)),
             ExprKind::Move { inner, mutable } => {
                 if let Some(method) = MethodCall::of(inner) {
-                    let call = self.consuming_method(&method, *mutable)?;
+                    let call = self.consuming_method(&method, *mutable, expected)?;
                     return self.call_value(call, method.name, expected, position);
                 }
                 let info = self.place(inner)?;
@@ -221,47 +228,87 @@ impl Checker<'_> {
         position: Position,
     ) -> Result<ir::Expr> {
         let module = self.module;
-        let written = ast::TypeName {
-            modifier: ast::Modifier::Bare,
-            pointer: false,
-            module: literal.module.clone(),
-            name: literal.name.clone(),
-            position,
-        };
-        let ty = module
-            .declarations
-            .resolve_type(module.name, module.imports, &written)?;
-        let Type::Struct(id) = ty else {
-            return Err(Error::UnknownType(position, literal.name.clone()));
-        };
-        self.expect(ty, expected, position)?;
         let declarations = module.declarations;
-        let definition = declarations.struct_def(id);
-        if !definition.open && *definition.module != *module.name {
+        let found = declarations.resolve_struct(
+            self.scope(),
+            literal.module.as_deref(),
+            &literal.name,
+            position,
+        )?;
+        let (id, bindings, template) = match found {
+            declare::StructRef::Plain(id) => {
+                if !literal.args.is_empty() {
+                    return Err(Error::TypeArgCount {
+                        position,
+                        name: literal.name.clone(),
+                        expected: 0,
+                        found: literal.args.len(),
+                    });
+                }
+                (Some(id), Bindings::new(&[]), None)
+            }
+            declare::StructRef::Template(index) => {
+                let (placeholders, own) = declarations.struct_template_self(index);
+                let mut bindings = Bindings::new(placeholders);
+                self.bind_written(&mut bindings, &literal.args, &literal.name, position)?;
+                declarations.bind_expected(expected, index, &mut bindings);
+                let Type::Struct(own) = own else {
+                    unreachable!("the type of a generic struct is a struct")
+                };
+                (None, bindings, Some((index, own)))
+            }
+        };
+        let mut bindings = bindings;
+        let shape = match (id, template) {
+            (Some(id), _) | (None, Some((_, id))) => declarations.struct_def(id),
+            (None, None) => unreachable!("a struct is plain or generic"),
+        };
+        if let Some(id) = id {
+            self.expect(Type::Struct(id), expected, position)?;
+        }
+        if !shape.open && *shape.module != *module.name {
             return Err(Error::PrivateConstruction {
                 position,
-                name: definition.name.clone(),
-                module: definition.module.clone(),
+                name: shape.name.clone(),
+                module: shape.module.clone(),
             });
         }
         let mut values: Vec<(Box<str>, ir::Expr)> = Vec::with_capacity(literal.fields.len());
         let mut moves = Vec::with_capacity(literal.fields.len());
         for init in &literal.fields {
-            let field = definition
-                .field(&init.name)
-                .ok_or_else(|| Error::UnknownField {
-                    position: init.position,
-                    name: definition.name.clone(),
-                    field: init.name.clone(),
-                })?;
+            let field = shape.field(&init.name).ok_or_else(|| Error::UnknownField {
+                position: init.position,
+                name: shape.name.clone(),
+                field: init.name.clone(),
+            })?;
             if values.iter().any(|(name, _)| *name == init.name) {
                 return Err(Error::FieldSetTwice(init.position, init.name.clone()));
             }
             let mark = self.graph.mark();
-            let value = self.expr(&init.value, Some(field.ty))?;
+            let wanted = self.worked_out(field.ty, &bindings, position)?;
+            let value = self.expr(&init.value, wanted)?;
+            if let Some(found) = value.ty
+                && !declarations.unify(field.ty, found, &mut bindings)
+            {
+                return Err(Error::Mismatch {
+                    position: value.position,
+                    expected: self.name_of(wanted.unwrap_or(field.ty)),
+                    found: self.name_of(found),
+                });
+            }
             moves.push(self.graph.moved_since(mark));
             values.push((init.name.clone(), value));
         }
+        let id = match (id, template) {
+            (Some(id), _) => id,
+            (None, Some((index, _))) => {
+                declarations.struct_for(self.scope(), index, &bindings, &literal.name, position)?
+            }
+            (None, None) => unreachable!("a struct is plain or generic"),
+        };
+        let ty = Type::Struct(id);
+        self.expect(ty, expected, position)?;
+        let definition = declarations.struct_def(id);
         if let Some(missing) = definition
             .fields
             .iter()

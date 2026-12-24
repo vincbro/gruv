@@ -10,7 +10,7 @@ const PRIMER: &str = include_str!("primer.md");
 
 /// The topic name of each chapter of the book, in order, and of the last section, the flags.
 /// A test fails when the book gets a chapter that has no name here.
-const NAMES: [&str; 17] = [
+const NAMES: [&str; 18] = [
     "first-program",
     "numbers",
     "overflow",
@@ -23,6 +23,7 @@ const NAMES: [&str; 17] = [
     "methods",
     "nested-structs",
     "enums",
+    "generics",
     "modules",
     "raw",
     "errors",
@@ -128,7 +129,7 @@ mod tests {
         assert_eq!(find("Bor").unwrap().name, "borrows");
         assert!(find("m").is_none(), "`m` starts three names");
         assert!(find("0").is_none());
-        assert!(find("18").is_none());
+        assert!(find("19").is_none());
         assert!(find("nothing").is_none());
     }
 

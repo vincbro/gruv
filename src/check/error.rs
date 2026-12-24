@@ -278,6 +278,45 @@ pub(crate) enum Error {
         "{0}: `{1}` is borrowed by the `match` or `is` it is in, so it cannot be moved or written to here"
     )]
     BorrowedByMatch(Position, Box<str>),
+    #[error("{position}: `{name}` takes {expected} type arguments, found {found}")]
+    TypeArgCount {
+        position: Position,
+        name: Box<str>,
+        expected: usize,
+        found: usize,
+    },
+    #[error(
+        "{0}: a type argument is a plain type, written `T` or `@T`: a borrow or a frozen value as an argument is not supported yet"
+    )]
+    TypeArgMode(Position),
+    #[error(
+        "{position}: cannot tell what `{parameter}` is in `{name}`, write it out with `{name}<..>`"
+    )]
+    CannotInfer {
+        position: Position,
+        parameter: Box<str>,
+        name: Box<str>,
+    },
+    #[error("{0}: two type parameters are called `{1}`")]
+    DuplicateTypeParam(Position, Box<str>),
+    #[error("{0}: type parameter names start with an uppercase letter, `{1}` does not")]
+    TypeParamName(Position, Box<str>),
+    #[error("{0}: `{1}` has a bound with `has`, which is not supported yet")]
+    BoundsNotBuilt(Position, Box<str>),
+    #[error("{0}: `{1}` builds a type from itself without end, so it cannot be instantiated")]
+    GenericTooDeep(Position, Box<str>),
+    #[error(
+        "{position}: `{name}` has {expected} type parameters, name each one: `{name}<..> has Copy;`"
+    )]
+    AbilityParams {
+        position: Position,
+        name: Box<str>,
+        expected: usize,
+    },
+    #[error(
+        "{0}: the C text of a raw function does not change with type arguments, so `{1}` cannot be generic"
+    )]
+    RawGeneric(Position, Box<str>),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -378,6 +417,15 @@ impl Error {
             Self::DuplicateArm(..) => Code::DuplicateArm,
             Self::MatchValue(..) => Code::MatchValue,
             Self::BorrowedByMatch(..) => Code::BorrowedByMatch,
+            Self::TypeArgCount { .. } => Code::TypeArgCount,
+            Self::TypeArgMode(..) => Code::TypeArgMode,
+            Self::CannotInfer { .. } => Code::CannotInfer,
+            Self::DuplicateTypeParam(..) => Code::DuplicateTypeParam,
+            Self::TypeParamName(..) => Code::TypeParamName,
+            Self::BoundsNotBuilt(..) => Code::BoundsNotBuilt,
+            Self::GenericTooDeep(..) => Code::GenericTooDeep,
+            Self::AbilityParams { .. } => Code::AbilityParams,
+            Self::RawGeneric(..) => Code::RawGeneric,
         }
     }
 
@@ -403,6 +451,9 @@ impl Error {
             | Self::UnknownVariant { position, .. }
             | Self::VariantData { position, .. }
             | Self::MissingVariants { position, .. }
+            | Self::TypeArgCount { position, .. }
+            | Self::CannotInfer { position, .. }
+            | Self::AbilityParams { position, .. }
             | Self::MainSignature(position, ..)
             | Self::DuplicateProc(position, ..)
             | Self::DuplicateVariable(position, ..)
@@ -470,6 +521,12 @@ impl Error {
             | Self::VariantDataMode(position, ..)
             | Self::DuplicateArm(position, ..)
             | Self::MatchValue(position, ..)
+            | Self::TypeArgMode(position, ..)
+            | Self::RawGeneric(position, ..)
+            | Self::DuplicateTypeParam(position, ..)
+            | Self::TypeParamName(position, ..)
+            | Self::BoundsNotBuilt(position, ..)
+            | Self::GenericTooDeep(position, ..)
             | Self::BorrowedByMatch(position, ..) => *position,
         }
     }

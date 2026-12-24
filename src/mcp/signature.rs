@@ -51,6 +51,7 @@ fn visibility(visibility: Visibility) -> &'static str {
 pub(super) fn proc_json(proc: &ProcSignature) -> Value {
     json!({
         "name": &*proc.name,
+        "generics": proc.generics,
         "module": &*proc.module,
         "visibility": visibility(proc.visibility),
         "raw": proc.raw,
@@ -77,6 +78,7 @@ fn param(param: &ParamSignature) -> Value {
 pub(super) fn struct_json(item: &StructSignature) -> Value {
     json!({
         "name": &*item.name,
+        "generics": item.generics,
         "module": &*item.module,
         "visibility": visibility(item.visibility),
         "open": item.open,
@@ -91,6 +93,7 @@ pub(super) fn struct_json(item: &StructSignature) -> Value {
 pub(super) fn enum_json(item: &EnumSignature) -> Value {
     json!({
         "name": &*item.name,
+        "generics": item.generics,
         "module": &*item.module,
         "visibility": visibility(item.visibility),
         "abilities": if item.copy { vec!["Copy"] } else { Vec::new() },

@@ -14,10 +14,10 @@ mod place;
 mod stmt;
 mod variable;
 
-use std::{collections::HashMap, result};
+use std::{collections::HashMap, rc::Rc, result};
 
-use declare::Signature;
 pub(crate) use declare::{Declarations, declare};
+use declare::{InstanceKey, Scope, Signature};
 pub(crate) use error::{Error, Result};
 pub(crate) use facts::{Held, LocalFact, ProcFacts};
 use graph::Graph;
@@ -74,7 +74,7 @@ fn check_procs(
         if record {
             checker.facts = Some(facts::Recorder::default());
         }
-        match checker.proc(proc) {
+        match checker.proc(proc, None) {
             Ok(done) => procs.push(done),
             Err(error) => errors.push(error),
         }
@@ -90,6 +90,46 @@ fn check_procs(
     (checked, facts)
 }
 
+/// Checks the bodies of the instances of generic procs that were asked for while the files
+/// were checked, and of the ones they ask for in turn. Each comes with the file it is in.
+///
+/// An instance is checked again from the generic proc as it is written, with its type
+/// parameters standing for the arguments. The generic proc was checked on its own before, so
+/// an error here means the two disagree.
+pub(crate) fn instances(declarations: &Declarations) -> Instances {
+    let mut checked = Vec::new();
+    let mut errors = Vec::new();
+    loop {
+        let pending = declarations.take_pending();
+        if pending.is_empty() {
+            break;
+        }
+        for (key, signature) in pending {
+            let template = declarations
+                .proc_template(&key.module, &key.name)
+                .expect("an instance is made of a generic proc, which has a template");
+            let scope = ModuleScope {
+                name: &template.module,
+                imports: &template.imports,
+                declarations,
+            };
+            let mut instance = Checker::new(scope);
+            match instance.proc(&template.item, Some((&key, signature))) {
+                Ok(done) => checked.push((key.module.clone(), done)),
+                Err(error) => errors.push((key.module.clone(), error)),
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(checked)
+    } else {
+        Err(errors)
+    }
+}
+
+/// The checked instances of generic procs, each with its file, or the errors in them.
+type Instances = result::Result<Vec<(Box<str>, ir::Proc)>, Vec<(Box<str>, Error)>>;
+
 /// What code in one module can call and name.
 #[derive(Clone, Copy)]
 struct ModuleScope<'a> {
@@ -99,7 +139,16 @@ struct ModuleScope<'a> {
 }
 
 impl<'a> ModuleScope<'a> {
-    fn resolve(self, callee: &Callee, position: Position) -> Result<(ir::ProcName, &'a Signature)> {
+    /// What names mean here, with the type parameters of the proc being checked.
+    fn scope(self, generics: &'a [(Box<str>, Type)]) -> Scope<'a> {
+        Scope {
+            module: self.name,
+            imports: self.imports,
+            generics,
+        }
+    }
+
+    fn resolve(self, callee: &Callee, position: Position) -> Result<(ir::ProcName, Rc<Signature>)> {
         let module = callee.module.as_deref().unwrap_or(self.name);
         let imported = self.imports.iter().any(|import| &*import.name == module);
         if module != self.name && !imported {
@@ -117,7 +166,12 @@ impl<'a> ModuleScope<'a> {
                 name,
             });
         }
-        Ok((ir::ProcName { module, name }, signature))
+        let target = ir::ProcName {
+            module,
+            name,
+            args: Box::default(),
+        };
+        Ok((target, signature))
     }
 }
 
@@ -135,6 +189,9 @@ struct Checker<'a> {
     /// worked out from it once the body is walked.
     graph: Graph,
     returns: Option<Type>,
+    /// The type parameters of the proc being checked, each with what it stands for: a
+    /// placeholder when the proc is checked as it is written, or an argument in an instance.
+    generics: Vec<(Box<str>, Type)>,
     /// What the proc being checked is, which decides what it can call.
     kind: Kind,
     /// The variables that a `match` or `is` we are inside borrows: they cannot be moved or
@@ -152,18 +209,47 @@ impl<'a> Checker<'a> {
             locals: 0,
             graph: Graph::new(),
             returns: None,
+            generics: Vec::new(),
             kind: Kind::Proc,
             locked: Vec::new(),
             facts: None,
         }
     }
 
-    fn proc(&mut self, proc: &ast::Proc) -> Result<ir::Proc> {
-        let signature = self
-            .module
-            .declarations
-            .proc_signature(self.module.name, &proc.name)
-            .expect("the declarations hold every proc of the module");
+    /// The type parameters of the proc, what they stand for here.
+    fn scope(&self) -> Scope<'_> {
+        self.module.scope(&self.generics)
+    }
+
+    /// Checks `proc`, as it is written or as the instance `instance` of it, which comes with
+    /// its signature.
+    fn proc(
+        &mut self,
+        proc: &ast::Proc,
+        instance: Option<(&InstanceKey, Rc<Signature>)>,
+    ) -> Result<ir::Proc> {
+        let (signature, args): (Rc<Signature>, Box<[Type]>) =
+            if let Some((key, signature)) = instance {
+                (signature, key.args.clone())
+            } else {
+                let signature = self
+                    .module
+                    .declarations
+                    .proc_signature(self.module.name, &proc.name)
+                    .expect("the declarations hold every proc of the module");
+                (signature, Box::default())
+            };
+        let types = if args.is_empty() {
+            &signature.placeholders
+        } else {
+            &args
+        };
+        self.generics = proc
+            .generics
+            .iter()
+            .zip(types.iter())
+            .map(|(generic, ty)| (generic.name.clone(), *ty))
+            .collect();
         self.returns = signature.returns;
         self.kind = proc.kind;
         let mut params = Vec::with_capacity(proc.params.len());
@@ -172,6 +258,9 @@ impl<'a> Checker<'a> {
                 return Err(Error::DuplicateParam(param.ty.position, param.name.clone()));
             }
             let local = self.declare(&param.name, declared.ty, Access::of(declared.mode), false);
+            if declared.forward {
+                self.forward(&param.name);
+            }
             params.push(ir::Param {
                 local,
                 ty: declared.ty,
@@ -200,6 +289,8 @@ impl<'a> Checker<'a> {
         let checked = ir::Proc {
             visibility: proc.visibility,
             name: proc.name.clone(),
+            generics: generic_names(proc, &args),
+            args,
             params: params.into_iter().collect(),
             returns: self.returns,
             body: ir::Body::Gruv(body),
@@ -225,6 +316,8 @@ impl<'a> Checker<'a> {
         Ok(ir::Proc {
             visibility: proc.visibility,
             name: proc.name.clone(),
+            generics: Box::default(),
+            args: Box::default(),
             params: params.into_iter().collect(),
             returns: self.returns,
             body: ir::Body::Raw(text.clone()),
@@ -278,6 +371,18 @@ impl<'a> Checker<'a> {
     fn is_declared(&self, local: &str) -> bool {
         variable::number(local).is_some_and(|number| number < self.locals)
     }
+}
+
+/// The type parameters of a generic proc that is checked as it is written: an instance has
+/// none left, it has arguments.
+fn generic_names(proc: &ast::Proc, args: &[Type]) -> Box<[Box<str>]> {
+    if !args.is_empty() {
+        return Box::default();
+    }
+    proc.generics
+        .iter()
+        .map(|generic| generic.name.clone())
+        .collect()
 }
 
 /// The lines that a proc is written on.

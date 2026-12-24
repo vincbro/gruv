@@ -1,0 +1,14 @@
+// exit: 4
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let a = Pair { first: 1, second: 2 };
+    let b = Pair { first: true, second: 3 };
+    if b.first {
+        return a.first + a.second + 1;
+    }
+    return 0;
+}

@@ -1,0 +1,12 @@
+// error: there is already a struct or an enum called `Box`
+struct Box {
+    held: i32,
+}
+
+enum Box<T> {
+    One(T),
+}
+
+proc main() i32 {
+    return 0;
+}

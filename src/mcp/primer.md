@@ -162,6 +162,42 @@ proc main() i32 {
 - While a borrowing `match` or `if ... is` runs, the variable cannot be moved or written (`E0384`). `&mut` and the result of a call cannot be matched yet (`E0383`).
 - `has Copy` on an enum needs every value in it to be pure data that has `Copy`. `==` on an enum is an error.
 
+## Generics, `Maybe` and `Result`
+
+A struct, an enum or a proc takes type parameters in `<..>`. The arguments are worked out from what is built, from the type that is expected and from the arguments of a call. When nothing fixes them, write them: `Maybe<i32>::None`, `nothing<bool>()` (`E0387`). `Maybe<T>` and `Result<T, E>` are in the language and need no import, and are matched like any enum:
+
+```gruv
+// exit: 5
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc find(key: i32) Maybe<i32> {
+    if key == 1 {
+        return Maybe::Some(4);
+    }
+    return Maybe::None;
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: true };
+    let found = find(1);
+    match &found {
+        Maybe::Some(n) => { return keep(n.copy() + p.first.copy()); }
+        Maybe::None => { return 0; }
+    }
+}
+```
+
+- A type argument is `T` or `@T`: not `&T` or `#T` (`E0386`). There are no bounds (`<T has Clone>` is `E0390`), so a generic body cannot read a field of a `T`, add two or copy one. A bare `a: T` is passed on by its name and moves.
+- `Pair<A, B> has Copy;` gives `Copy` to the instances that are pure data. `Pair<i32, *c::void>` is not (`E0370`).
+- `?`, `out` and the methods of `Maybe` and `Result` (`.is_some()`, `.map`) are not built: use `match` and `if ... is`.
+
 ## Raw: how to print and talk to C
 
 `raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
@@ -195,7 +231,7 @@ Each of these comes from writing Rust, with the code you get and the fix:
 | `eat(@p); eat(@p);` | `E0344` moved | borrow with `&p`, or copy with `p.copy()` |
 | `let r = &mut q;` or `let v = &p;` | `E0343` | pass the borrow straight to a call: `poke(&mut q)` |
 
-- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, generics, `Maybe`, `Result`, `?`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
+- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, `?`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, generics (`Pair<A, B>`, `proc keep<T>(a: T) T`, no bounds), `Maybe` and `Result` (matched, with no methods), `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
 - **A bare variable where a mark is needed.** `let b = a;`, `f(p)` and `return p;` need `@p`, `&p` or `p.copy()` (`E0341`, `E0352`, `E0353`). `return n;` with a number needs `return n.copy();`.
 - **Using something after `@`.** `@p` gives it away: any later use of `p` is `E0344`. Copy it instead, or reassign a `let mut`.
 - **`Point has Copy;` is separate from the struct**, after its closing brace, with a semicolon.

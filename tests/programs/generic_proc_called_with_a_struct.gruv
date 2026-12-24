@@ -1,0 +1,13 @@
+// exit: 5
+struct Point {
+    x: i32,
+}
+
+proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    let p = keep(Point { x: 5 });
+    return p.x.copy();
+}

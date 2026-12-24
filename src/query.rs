@@ -157,11 +157,11 @@ fn analyze_recording(loaded: &[Loaded], record: bool) -> Result<Analysis, Vec<Di
     declarations
         .check_entry(&entry.name)
         .map_err(|error| vec![from_check(&entry.path, &error)])?;
-    let mut modules = Vec::with_capacity(loaded.len());
+    let mut checked = Vec::with_capacity(loaded.len());
     let mut diagnostics = Vec::new();
     let mut facts = Vec::new();
     for file in loaded {
-        let (checked, found) = if record {
+        let (found, recorded) = if record {
             check::procs_with_facts(&file.name, &file.module, &declarations)
         } else {
             (
@@ -169,15 +169,37 @@ fn analyze_recording(loaded: &[Loaded], record: bool) -> Result<Analysis, Vec<Di
                 Vec::new(),
             )
         };
-        facts.push(found);
-        match checked {
-            Ok(procs) => modules.push(module(file, procs)),
+        facts.push(recorded);
+        match found {
+            Ok(procs) => checked.push(Some(procs.into_vec())),
             Err(errors) => {
                 diagnostics.extend(errors.iter().map(|error| from_check(&file.path, error)));
+                checked.push(None);
             }
         }
     }
+    let instances = check::instances(&declarations).unwrap_or_else(|errors| {
+        for (name, error) in &errors {
+            let path = loaded
+                .iter()
+                .find(|file| file.name == *name)
+                .map_or(&entry.path, |file| &file.path);
+            diagnostics.push(from_check(path, error));
+        }
+        Vec::new()
+    });
+    for (name, proc) in instances {
+        let home = loaded.iter().position(|file| file.name == name);
+        if let Some(procs) = home.and_then(|index| checked[index].as_mut()) {
+            procs.push(proc);
+        }
+    }
     if diagnostics.is_empty() {
+        let modules = loaded
+            .iter()
+            .zip(checked)
+            .filter_map(|(file, procs)| Some(module(file, procs?.into())))
+            .collect();
         Ok(Analysis {
             modules,
             declarations,
@@ -213,6 +235,15 @@ pub(crate) enum Selection<'a> {
     Lines { first: u32, last: u32 },
     /// The function or struct with this name, in any file of the program.
     Item(&'a str),
+}
+
+/// Whether the item called `part` in the C is the one `asked` for: an instance of a generic
+/// item, `first<i32>`, is asked for as `first`.
+fn names_item(part: &str, asked: &str) -> bool {
+    part == asked
+        || part
+            .strip_prefix(asked)
+            .is_some_and(|rest| rest.starts_with('<'))
 }
 
 /// One item of a Gruv file, as the C it became.
@@ -274,7 +305,8 @@ pub(crate) fn c_for(
         .modules
         .split_first()
         .expect("loading always yields the entry module first");
-    let emitted = emit::emit(first, rest, analysis.declarations.types());
+    let types = analysis.declarations.types();
+    let emitted = emit::emit(first, rest, types.view());
     let entry_path = entry_file.display().to_string();
     let mut parts: Vec<_> = emitted
         .parts
@@ -286,7 +318,7 @@ pub(crate) fn c_for(
                     && part.gruv_lines.first <= *last
                     && part.gruv_lines.last >= *first
             }
-            Selection::Item(name) => part.kind != PartKind::Raw && *part.name == **name,
+            Selection::Item(name) => part.kind != PartKind::Raw && names_item(&part.name, name),
         })
         .collect();
     let start = Position { line: 1, col: 1 };
@@ -350,6 +382,8 @@ pub(crate) struct ProcSignature {
     pub(crate) visibility: Visibility,
     /// Whether it is a `raw` function, whose body is C that the compiler does not check.
     pub(crate) raw: bool,
+    /// The names of its type parameters, if it is generic.
+    pub(crate) generics: Box<[Box<str>]>,
     /// The struct it is a method of: the struct of its own file that its first parameter is.
     pub(crate) method_of: Option<Box<str>>,
     pub(crate) params: Box<[ParamSignature]>,
@@ -372,6 +406,8 @@ pub(crate) struct FieldSignature {
 pub(crate) struct StructSignature {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
+    /// The names of its type parameters, if it is generic.
+    pub(crate) generics: Box<[Box<str>]>,
     pub(crate) visibility: Visibility,
     /// Whether it is `open`, so other files can build it and read its fields.
     pub(crate) open: bool,
@@ -394,6 +430,8 @@ pub(crate) struct VariantSignature {
 pub(crate) struct EnumSignature {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
+    /// The names of its type parameters, if it is generic.
+    pub(crate) generics: Box<[Box<str>]>,
     pub(crate) visibility: Visibility,
     /// Whether it `has Copy`.
     pub(crate) copy: bool,
@@ -439,20 +477,19 @@ pub(crate) fn signatures(
         for proc in module
             .procs
             .iter()
-            .filter(|proc| wanted_here(&module.name, &proc.name))
+            .filter(|proc| proc.args.is_empty() && wanted_here(&module.name, &proc.name))
         {
             procs.push(proc_signature(proc, &module.name, declarations));
         }
     }
-    for item in declarations.structs() {
-        if !wanted_here(&item.module, &item.name) {
-            continue;
-        }
-        structs.push(struct_signature(item, declarations));
-    }
-    for item in declarations.enums() {
+    for item in declarations.written_structs() {
         if wanted_here(&item.module, &item.name) {
-            enums.push(enum_signature(item, declarations));
+            structs.push(struct_signature(&item, declarations));
+        }
+    }
+    for item in declarations.written_enums() {
+        if wanted_here(&item.module, &item.name) {
+            enums.push(enum_signature(&item, declarations));
         }
     }
     if procs.is_empty() && structs.is_empty() && enums.is_empty() {
@@ -484,22 +521,23 @@ fn proc_signature(proc: &ir::Proc, module: &str, declarations: &Declarations) ->
     let method_of = proc.params.first().and_then(|param| {
         let (owner, name) = match param.ty {
             ir::Type::Struct(id) => {
-                let owner = &declarations.structs()[id.0];
-                (&owner.module, &owner.name)
+                let owner = declarations.struct_def(id);
+                (owner.module.clone(), owner.name.clone())
             }
             ir::Type::Enum(id) => {
-                let owner = &declarations.enums()[id.0];
-                (&owner.module, &owner.name)
+                let owner = declarations.enum_def(id);
+                (owner.module.clone(), owner.name.clone())
             }
             _ => return None,
         };
-        (&**owner == module).then(|| name.clone())
+        (&*owner == module).then_some(name)
     });
     ProcSignature {
         module: module.into(),
         name: proc.name.clone(),
         visibility: proc.visibility,
         raw: matches!(proc.body, ir::Body::Raw(_)),
+        generics: proc.generics.clone(),
         method_of,
         params: params.into(),
         returns: proc.returns.map(|ty| declarations.name_of(ty).into()),
@@ -512,6 +550,7 @@ fn struct_signature(item: &ir::Struct, declarations: &Declarations) -> StructSig
     StructSignature {
         module: item.module.clone(),
         name: item.name.clone(),
+        generics: parameter_names(&item.args, declarations),
         visibility: item.visibility,
         open: item.open,
         copy: item.copy,
@@ -533,6 +572,7 @@ fn enum_signature(item: &ir::Enum, declarations: &Declarations) -> EnumSignature
     EnumSignature {
         module: item.module.clone(),
         name: item.name.clone(),
+        generics: parameter_names(&item.args, declarations),
         visibility: item.visibility,
         copy: item.copy,
         variants: item
@@ -550,6 +590,13 @@ fn enum_signature(item: &ir::Enum, declarations: &Declarations) -> EnumSignature
         file: format!("{}.gruv", item.module).into(),
         lines: item.lines,
     }
+}
+
+/// The names of the type parameters of a generic type, which stands for itself in `args`.
+fn parameter_names(args: &[ir::Type], declarations: &Declarations) -> Box<[Box<str>]> {
+    args.iter()
+        .map(|arg| declarations.name_of(*arg).into())
+        .collect()
 }
 
 /// The name a variable was written with: the checker numbers each one, as `v0_p`.
@@ -876,6 +923,48 @@ proc main() {
             by_lines, by_name,
             "a line inside the function gives all of it"
         );
+    }
+
+    const GENERIC: &str = "\
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc wrap<A, B>(a: @A, b: @B) Pair<A, B> {
+    return Pair { first: @a, second: @b };
+}
+
+proc main() i32 {
+    let p = wrap(1, true);
+    let q = wrap(true, 2);
+    return 0;
+}";
+
+    #[test]
+    fn the_c_of_a_generic_item_is_every_instance_of_it() {
+        let code = c_for(
+            Source {
+                name: "main",
+                text: GENERIC,
+            },
+            &[],
+            &Selection::Item("wrap"),
+        )
+        .unwrap();
+        assert_eq!(names(&code), ["wrap<i32, bool>", "wrap<bool, i32>"]);
+        assert!(code.parts[0].text.contains("g_main__wrap_Li32_bool_R"));
+        let pairs = c_for(
+            Source {
+                name: "main",
+                text: GENERIC,
+            },
+            &[],
+            &Selection::Item("Pair"),
+        )
+        .unwrap();
+        assert_eq!(names(&pairs), ["Pair<i32, bool>", "Pair<bool, i32>"]);
+        assert!(pairs.parts[0].text.contains("gs_main__Pair_Li32_bool_R"));
     }
 
     #[test]

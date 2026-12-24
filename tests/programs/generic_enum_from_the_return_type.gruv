@@ -1,0 +1,25 @@
+// exit: 4
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc find(wanted: i32) Opt<i32> {
+    if wanted == 3 {
+        return Opt::Some(30);
+    }
+    return Opt::None;
+}
+
+proc main() i32 {
+    let a = find(3);
+    let b = find(4);
+    let mut total = 0;
+    if &a is Opt::Some(v) {
+        total = 1;
+    }
+    if &b is Opt::None {
+        total = 3;
+    }
+    return total + 1;
+}

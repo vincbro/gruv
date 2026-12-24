@@ -1,0 +1,8 @@
+pub open struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+pub proc make(a: i32, b: i32) Pair<i32, i32> {
+    return Pair { first: @a, second: @b };
+}

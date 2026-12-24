@@ -1,0 +1,7 @@
+// error: two type parameters are called `T`
+proc f<T, T>(a: @T) {
+}
+
+proc main() i32 {
+    return 0;
+}

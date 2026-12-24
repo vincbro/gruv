@@ -1,0 +1,13 @@
+// error: builds a type from itself without end
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc grow<T>(n: i32) {
+    grow<Pair<T, T>>(n.copy());
+}
+
+proc main() {
+    grow<i32>(1);
+}
