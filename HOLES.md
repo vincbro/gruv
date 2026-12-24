@@ -312,3 +312,27 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Leaning:** every step that adds a statement or expression form adds it to `count_stmt` and `count_expr`, with a case in the table of `src/query/diff.rs`. A wildcard-free match would turn the omission into a compile error at the cost of a harder merge.
 - **Also not reported:** enums, so an added or removed enum, variant or variant datum gives no change (the counts of `.copy()` and `#x` inside `match` arms, `if ... is` and variant data are counted); a changed body of a `raw` function (the C is not read) and a `raw` item moved from one file to another with the same text (it is `raw_removed` and `raw_added`).
 - **Test:** none yet.
+
+### a variant that has the name of a C macro and holds data
+- **Status:** open (a C compile error, and nothing unsafe)
+- **Found:** attacking enums, functions and frozen values (slice P3c), 2026-12-24.
+- **Hole:** the data of a variant is a member of a union in C, named after the variant (`.as.EOF._0`). A `raw` block that includes a header defines macros in the same file, so a variant called `EOF`, `NULL`, `BUFSIZ`, `SEEK_SET`, `EXIT_SUCCESS`, `RAND_MAX`, `INT_MAX`, `CHAR_BIT`, `EDOM` or `NAN` makes the union member a macro call, and the C compiler stops. The tag (`gt_file__Ended__EOF`) is prefixed and is safe, so a variant with no data is fine, and so are names that C only reserves (`Static`, `Int`, `Void`: see `attack3_enum_variants_named_like_c_keywords`). Without the include (`#include <stdio.h>`) the same program compiles, so the error depends on a line far from the variant.
+
+  ```c
+  raw {
+      #include <stdio.h>
+  }
+  enum Ended {
+      EOF(i32),
+      Open,
+  }
+
+  proc main() i32 {
+      let a = Ended::EOF(3);
+      return 0;
+  }
+  ```
+
+- **Observed:** exit 1, "the C compiler rejected the generated code" with `expected a field designator`, and a note that `EOF` was expanded from a macro of `_stdio.h`. **Expected:** it compiles, since the name is a valid variant name (uppercase, not a Gruv keyword), or it is an error in Gruv that names the variant.
+- **Leaning:** prefix the union members (`.as.v_EOF._0`), as the tags and the types are prefixed already, so that no name of the program can meet a macro. The same holds for a struct or an enum whose short name (`typedef`ed for raw code) is a macro or a type of the C library, such as `struct NULL` or `enum FILE` with `#include <stdio.h>`: that is the entry about a raw text that defines a name the generated code uses.
+- **Test:** none, since the suite cannot hold a program that should compile and does not. `tests/programs/attack3_enum_variants_named_like_c_keywords.gruv` pins the names that work.
