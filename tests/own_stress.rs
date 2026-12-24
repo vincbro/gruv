@@ -611,7 +611,7 @@ fn render(steps: &[Step], level: usize, text: &mut String) {
     }
 }
 
-/// The whole Gruv program for `steps`, and what its first line says it should do.
+/// The whole Gruv program for `steps`.
 fn program(steps: &[Step]) -> String {
     let mut text = String::from(
         "raw {\n    #include <stdlib.h>\n}\n\n\
