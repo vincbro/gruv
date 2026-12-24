@@ -8,7 +8,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### UNSAFE PROGRAM ACCEPTED: an owner that is only a temporary operand of `==` or `!=` leaks
 
-- **Status:** open (**unsafe: the compiler accepts a program that leaks**)
+- **Status:** closed (an operand of an operator that owes memory and is not a place is `E0403`)
 - **Found:** attacking ownership (slice P3e), 2026-12-24.
 - **Hole:** `==` and `!=` work on pointers and read their operands in place, without moving them. That is right for a variable (`p == q` keeps both owners), but an operand that is a call result is a temporary, and an owner that is a temporary is never freed, moved or leaked. Nothing reports it (the discarded-call rule, `E0403`, only looks at a call used as a statement or as a `defer`). Every form below is accepted:
 
@@ -32,7 +32,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
   The same holds for a field against a call (`b.data == alloc(4)`), in an `if` condition (`if alloc(4) == alloc(4) { .. }`), in `return alloc(4) != alloc(4);` and in a loop (`while i < 3 { let same = alloc(4) == alloc(4); i += 1; }`, which loses two pointers on every pass).
 - **Observed:** exit 0, nothing on stderr. Under macOS `leaks --atExit` the first program reports `3 leaks for 48 total leaked bytes` (the leak pass of `just check-memory` fails on it; the AddressSanitizer pass sees nothing, since it does not look for leaks on macOS). **Expected:** `E0403` ("the result of this call owns memory and is thrown away"), as for `alloc(4);` on a line of its own.
 - **Leaning:** an operand of any operator that is not a place and owes memory is an error, or the operator takes a borrow of a temporary and the temporary must then be freed (which needs the temporary rule of "a field or a method on a call result"). The first is the simple, safe choice.
-- **Test:** none: the suite cannot hold a program that is accepted and leaks. `tests/programs/attack5_compare_a_pointer_after_it_was_freed` and `attack5_compare_two_named_owners_then_free_both` pin the cases around it.
+- **Test:** `tests/programs/fixleak_eq_*`, `fixleak_neq_*`, `fixleak_not_of_temp_eq`, `fixleak_temp_as_while_cond` and `fixleak_eq_named_owners_are_fine` (the safe form). `tests/programs/attack5_compare_a_pointer_after_it_was_freed` and `attack5_compare_two_named_owners_then_free_both` pin the cases around it.
 
 ### `inspect` names one disposal when the paths disagree
 
@@ -67,7 +67,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### UNSAFE PROGRAM ACCEPTED: an owner freed before a loop and given a new value inside it leaks
 
-- **Status:** open (**unsafe: the compiler accepts a program that leaks**)
+- **Status:** closed (`ClosedLoop::renewed` in `src/check/graph.rs`: an outer owner that is not owned at the entry and is owned at the back edge is `E0402` at its assignment)
 - **Found:** by the stress test of slice P3e (`tests/own_stress.rs`, seeds 1735554601 and 1735554684), 2026-12-24.
 - **Hole:** an owner that has been freed, moved or leaked can be given a new value (the rule that lets a loop renew a buffer). When that happens inside a loop, the value it gets in one pass is still owned when the next pass starts, and when the loop is left, and neither is looked at:
 
@@ -96,7 +96,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Observed:** exit 0, nothing on stderr. Under macOS `leaks --atExit` the program above reports `2 leaks for 32 total leaked bytes`. **Expected:** `E0402` at `p = alloc(4)` (a pass can start with `p` still owned), and `E0400` at the end of `main`.
 - **Reading of the cause:** `src/check/graph.rs` walks a loop as its first pass and compares only what is moved at the back edge with what was moved at the entry (`ClosedLoop::again`). Where an owner stands at the back edge is not compared, and the first pass never joins it into the loop's exit, so "owned again at the end of the body" reaches neither the overwrite check nor the exit of the scope.
 - **Leaning:** compare the owned set at the back edge with the owned set at the entry as well: an owner that is gone at the entry and owned at the back edge is `E0402`, and the owned set at the back edge joins the loop's exit.
-- **Test:** none: the suite cannot hold a program that is accepted and leaks. The two seeds are skipped in `tests/own_stress.rs`, which points here. `attack5_loop_renews_a_freed_owner_and_frees_it_in_the_same_pass`, `attack5_loop_renews_a_freed_owner_and_the_zero_pass_path_frees_it_twice` and `attack5_loop_frees_and_renews_each_pass_and_frees_after` pin the forms around it.
+- **Test:** `tests/programs/fixleak_loop_*` (unsafe forms with `free`, `leak`, a move, a branch, `continue`, `while true`, a struct owner and nested loops; safe forms that stay accepted). The two seeds are no longer skipped in `tests/own_stress.rs`. `attack5_loop_renews_a_freed_owner_and_frees_it_in_the_same_pass`, `attack5_loop_renews_a_freed_owner_and_the_zero_pass_path_frees_it_twice` and `attack5_loop_frees_and_renews_each_pass_and_frees_after` pin the forms around it.
 
 ### a `while true` that leaves through `break` after freeing is rejected
 

@@ -38,16 +38,7 @@ const MOST_OWNERS: usize = 6;
 
 /// Seeds of programs that the compiler accepts and the model calls unsafe, each with the
 /// entry of `HOLES.md` that explains it. The test skips them, so the suite stays green.
-const KNOWN_UNSOUND: [(u64, &str); 2] = [
-    (
-        1_735_554_601,
-        "an owner freed before a loop and given a new value inside it leaks",
-    ),
-    (
-        1_735_554_684,
-        "an owner freed before a loop and given a new value inside it leaks",
-    ),
-];
+const KNOWN_UNSOUND: [(u64, &str); 0] = [];
 
 /// A seeded generator of numbers (splitmix64).
 struct Random(u64);

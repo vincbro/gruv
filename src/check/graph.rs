@@ -282,12 +282,15 @@ impl ClosedLoop {
     /// The error if a variable from outside the loop that was not moved when the loop was
     /// entered is moved when the next pass would start. `after` is the state at the end of
     /// each block.
-    fn again(&self, after: &[State]) -> Option<(usize, Error)> {
+    fn again(&self, after: &[State], blocks: &[Block]) -> Option<(usize, Error)> {
         let next = &after[self.back.0];
         if next.dead {
             return None;
         }
         let before = &after[self.entry.0];
+        if let Some(error) = self.renewed(next, before, blocks) {
+            return Some(error);
+        }
         let (local, (position, _)) = next
             .moved
             .iter()
@@ -301,6 +304,30 @@ impl ClosedLoop {
             self.number,
             Error::MovedInLoop(self.position, name, *position),
         ))
+    }
+}
+
+impl ClosedLoop {
+    /// The error if a variable from outside the loop that was not owned when the loop was
+    /// entered is owned when the next pass would start: the loop gave it a new value, and
+    /// the next pass gives it another one over the first.
+    fn renewed(&self, next: &State, before: &State, blocks: &[Block]) -> Option<(usize, Error)> {
+        let local = next
+            .owned
+            .keys()
+            .filter(|local| {
+                let outside = variable::number(local).is_some_and(|number| number < self.locals);
+                outside && !before.owned.contains_key(*local)
+            })
+            .min_by_key(|local| variable::number(local))?;
+        let event = blocks[self.entry.0 + 1..=self.back.0]
+            .iter()
+            .flat_map(|block| &block.events)
+            .find(|event| {
+                event.local == *local && matches!(event.kind, EventKind::Assign { owner: true })
+            })?;
+        let name = variable::written_name(local);
+        Some((event.number, Error::OverwritesOwner(event.position, name)))
     }
 }
 
@@ -548,7 +575,7 @@ impl Graph {
             after.push(state);
         }
         for ended in &self.closed {
-            if let Some((number, error)) = ended.again(&after) {
+            if let Some((number, error)) = ended.again(&after, &self.blocks) {
                 report(number, error);
             }
         }
