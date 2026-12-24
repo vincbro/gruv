@@ -1,0 +1,20 @@
+// error: `p` is a borrow, so it cannot be moved
+struct Point {
+    x: @i32,
+}
+
+enum Item {
+    At(Point),
+    Nowhere,
+}
+
+proc eat(p: @Point) { }
+
+proc main() i32 {
+    let item = Item::At(Point { x: 1 });
+    match &item {
+        Item::At(p) => { eat(@p); }
+        Item::Nowhere => { }
+    }
+    return 0;
+}

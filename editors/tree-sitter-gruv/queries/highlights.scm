@@ -21,6 +21,19 @@
 (field_declaration
   name: (identifier) @property)
 
+(variant_declaration
+  name: (type_identifier) @constructor)
+
+; `Shape::Circle`: the name after a capitalized path is a variant
+(scoped_identifier
+  module: (identifier) @type
+  name: (identifier) @constructor
+  (#match? @type "^[A-Z]"))
+
+(scoped_identifier
+  name: (identifier) @type
+  variant: (identifier) @constructor)
+
 (field_initializer
   name: (identifier) @property)
 
@@ -55,11 +68,14 @@
   "break"
   "continue"
   "else"
+  "enum"
   "func"
   "has"
   "if"
   "import"
+  "is"
   "let"
+  "match"
   "mut"
   "open"
   "proc"
@@ -92,6 +108,7 @@
   "/"
   "%"
   "!"
+  "=>"
 ] @operator
 
 ; how a value is passed is the point of the language, so it stands out like a keyword

@@ -21,7 +21,7 @@ pub(super) fn operand_fits(op: BinaryOp, ty: Type) -> bool {
     match op {
         BinaryOp::And | BinaryOp::Or => ty == Type::Bool,
         // what `==` means on a struct is undecided
-        BinaryOp::Equal | BinaryOp::NotEqual => !matches!(ty, Type::Struct(_)),
+        BinaryOp::Equal | BinaryOp::NotEqual => !matches!(ty, Type::Struct(_) | Type::Enum(_)),
         BinaryOp::WrappingAdd | BinaryOp::Remainder => ty.is_integer(),
         _ => ty.is_integer() || ty.is_float(),
     }
@@ -113,6 +113,7 @@ impl Checker<'_> {
                 self.call_value(call, name, expected, position)
             }
             ExprKind::Struct(literal) => self.struct_literal(literal, expected, position),
+            ExprKind::Variant(literal) => self.variant_literal(literal, expected, position),
             ExprKind::Borrow { .. } => Err(Error::BorrowPlacement(position)),
             ExprKind::Move { inner, mutable } => {
                 if let Some(method) = MethodCall::of(inner) {
@@ -138,7 +139,7 @@ impl Checker<'_> {
             return self.expr(expr, expected);
         }
         let info = self.place(expr)?;
-        if let Type::Struct(_) = info.ty {
+        if matches!(info.ty, Type::Struct(_) | Type::Enum(_)) {
             return Err(Error::NeedsMode {
                 position: expr.position,
                 text: place::text(expr),
@@ -147,7 +148,7 @@ impl Checker<'_> {
         }
         // a number read out of a frozen value is a plain number, which is a copy of it
         let ty = match info.ty {
-            Type::Frozen(Plain::Struct(_)) => info.ty,
+            Type::Frozen(Plain::Struct(_) | Plain::Enum(_)) => info.ty,
             other => other.thaw(),
         };
         self.expect(ty, expected, expr.position)?;
@@ -171,6 +172,7 @@ impl Checker<'_> {
                 return Err(Error::FreezeNeedsOwner(position, text));
             }
             let ty = declarations.frozen(info.ty, position)?;
+            self.ensure_unlocked(&info.local, position)?;
             self.graph.move_of(&info.local, position);
             self.check_invariants();
             let mut read = Self::read(&info, position);

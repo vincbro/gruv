@@ -36,6 +36,43 @@ pub(crate) struct StructField {
     pub(crate) mutable: bool,
 }
 
+/// The structs and enums of the whole program, which the emitter needs to name and define.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Types<'a> {
+    pub(crate) structs: &'a [Struct],
+    pub(crate) enums: &'a [Enum],
+}
+
+#[derive(Debug)]
+pub(crate) struct Enum {
+    pub(crate) module: Box<str>,
+    pub(crate) name: Box<str>,
+    pub(crate) visibility: Visibility,
+    pub(crate) variants: Box<[EnumVariant]>,
+    /// Whether it `has Copy`.
+    pub(crate) copy: bool,
+    /// The lines of the Gruv file that it is written on.
+    pub(crate) lines: Lines,
+}
+
+impl Enum {
+    /// The index of the variant called `name`, and the variant.
+    pub(crate) fn variant(&self, name: &str) -> Option<(usize, &EnumVariant)> {
+        self.variants
+            .iter()
+            .enumerate()
+            .find(|(_, variant)| &*variant.name == name)
+    }
+}
+
+/// One way a value of an enum can be: a name and the types of the data it holds, which are
+/// held by value and in order.
+#[derive(Debug)]
+pub(crate) struct EnumVariant {
+    pub(crate) name: Box<str>,
+    pub(crate) data: Box<[Type]>,
+}
+
 /// How a parameter takes its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -81,7 +118,11 @@ pub(crate) struct ProcName {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct StructId(pub(crate) usize);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which enum, as an index into the enums of the whole program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct EnumId(pub(crate) usize);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Type {
     I8,
     I16,
@@ -102,21 +143,23 @@ pub(crate) enum Type {
     /// returned. Code in `raw` is the only code that looks at what it points to.
     Ptr(Option<CType>),
     Struct(StructId),
+    Enum(EnumId),
     /// `#T`: a value of pure data that nothing can write any more.
     Frozen(Plain),
 }
 
 /// What can be frozen: a type of pure data that is not itself frozen. A number is named by
 /// its place in [`Type::PRIMITIVES`], so that [`Type`] stays small and `Copy`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Plain {
     Primitive(usize),
     CType(CType),
     Struct(StructId),
+    Enum(EnumId),
 }
 
 /// The C types that can be named, which are the ones whose size does not depend on the target.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum CType {
     Char,
     Bool,
@@ -260,6 +303,7 @@ impl Type {
         let plain = match self {
             Self::CType(ty) => Plain::CType(ty),
             Self::Struct(id) => Plain::Struct(id),
+            Self::Enum(id) => Plain::Enum(id),
             Self::Ptr(_) | Self::Frozen(_) => return None,
             number => Plain::Primitive(Self::PRIMITIVES.iter().position(|ty| *ty == number)?),
         };
@@ -272,6 +316,7 @@ impl Type {
             Self::Frozen(Plain::Primitive(index)) => Self::PRIMITIVES[index],
             Self::Frozen(Plain::CType(ty)) => Self::CType(ty),
             Self::Frozen(Plain::Struct(id)) => Self::Struct(id),
+            Self::Frozen(Plain::Enum(id)) => Self::Enum(id),
             other => other,
         }
     }
@@ -296,6 +341,7 @@ impl Type {
             Self::CType(_) => "c type",
             Self::Ptr(_) => "pointer",
             Self::Struct(_) => "struct",
+            Self::Enum(_) => "enum",
             Self::Frozen(_) => "frozen value",
         }
     }
@@ -308,7 +354,12 @@ impl Type {
         !self.is_float()
             && !matches!(
                 self,
-                Self::Bool | Self::CType(_) | Self::Ptr(_) | Self::Struct(_) | Self::Frozen(_)
+                Self::Bool
+                    | Self::CType(_)
+                    | Self::Ptr(_)
+                    | Self::Struct(_)
+                    | Self::Enum(_)
+                    | Self::Frozen(_)
             )
     }
 
@@ -329,6 +380,7 @@ impl Type {
             | Self::CType(_)
             | Self::Ptr(_)
             | Self::Struct(_)
+            | Self::Enum(_)
             | Self::Frozen(_) => {
                 return None;
             }
@@ -357,6 +409,8 @@ pub(crate) enum ExprKind {
     Borrow(Place),
     /// A struct literal, with its fields in the order they were written.
     Struct(StructId, Box<[(Box<str>, Expr)]>),
+    /// A value of an enum: which variant, by its index, and the values of its data.
+    Variant(EnumId, usize, Box<[Expr]>),
     Call(ProcName, Box<[Expr]>),
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
@@ -386,9 +440,47 @@ pub(crate) enum Stmt {
         step: Option<Box<Self>>,
         body: Box<[Self]>,
     },
+    /// `if value is Enum::Variant(..)`: the data is bound in `then`.
+    IfIs {
+        scrutinee: Scrutinee,
+        variant: usize,
+        bindings: Box<[Bound]>,
+        then: Box<[Self]>,
+        otherwise: Box<[Self]>,
+    },
+    /// A `match`: one arm for each variant of the enum, in the order they were written.
+    Match {
+        scrutinee: Scrutinee,
+        arms: Box<[Arm]>,
+    },
     Break,
     Continue,
     Return(Option<Expr>),
+}
+
+/// The enum value that a `match` or `is` looks into, and how it holds it.
+#[derive(Debug)]
+pub(crate) struct Scrutinee {
+    pub(crate) place: Place,
+    pub(crate) enum_id: EnumId,
+}
+
+/// One piece of a variant's data, bound to a variable for the body of an arm.
+#[derive(Debug)]
+pub(crate) struct Bound {
+    pub(crate) local: Box<str>,
+    pub(crate) ty: Type,
+    /// The position of the data in the variant.
+    pub(crate) index: usize,
+    /// Whether the local borrows the data (a pointer in C) and not takes it (a value in C).
+    pub(crate) pointer: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct Arm {
+    pub(crate) variant: usize,
+    pub(crate) bindings: Box<[Bound]>,
+    pub(crate) body: Box<[Stmt]>,
 }
 
 #[derive(Debug)]

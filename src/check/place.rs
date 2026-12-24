@@ -16,9 +16,9 @@ pub(super) fn text(expr: &ast::Expr) -> String {
 
 /// The type of a field read out of a frozen value: a struct is frozen with it, and a number is
 /// a plain number.
-fn frozen_inside(field: Type) -> Type {
+pub(super) fn frozen_inside(field: Type) -> Type {
     match field {
-        Type::Struct(_) => field.freeze().unwrap_or(field),
+        Type::Struct(_) | Type::Enum(_) => field.freeze().unwrap_or(field),
         other => other,
     }
 }
@@ -120,7 +120,8 @@ impl Checker<'_> {
         })
     }
 
-    pub(super) fn require_writable(info: &PlaceInfo, position: Position) -> Result<()> {
+    pub(super) fn require_writable(&self, info: &PlaceInfo, position: Position) -> Result<()> {
+        self.ensure_unlocked(&info.local, position)?;
         if !info.root_writable() {
             return Err(Error::NotWritable(
                 position,

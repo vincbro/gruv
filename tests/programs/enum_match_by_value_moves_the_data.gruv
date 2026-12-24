@@ -1,0 +1,22 @@
+// exit: 7
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+enum Item {
+    At(Point),
+    Nowhere,
+}
+
+proc take(p: @Point) i32 {
+    return p.x + p.y;
+}
+
+proc main() i32 {
+    let item = Item::At(Point { x: 3, y: 4 });
+    match @item {
+        Item::At(p) => { return take(@p); }
+        Item::Nowhere => { return 0; }
+    }
+}

@@ -1,0 +1,13 @@
+// error: `Branch` contains itself
+struct Branch {
+    tree: @Tree,
+}
+
+enum Tree {
+    Leaf,
+    Node(Branch),
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,10 @@
+// error: `Item` is not pure data, its field `Held.0` is a pointer
+enum Item {
+    Held(*c::void),
+    Nothing,
+}
+Item has Copy;
+
+proc main() i32 {
+    return 0;
+}

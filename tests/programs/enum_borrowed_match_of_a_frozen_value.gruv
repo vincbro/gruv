@@ -1,0 +1,16 @@
+// error: `a` is frozen
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = #Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Square(s) => { }
+        Shape::Empty => { }
+    }
+    return 0;
+}

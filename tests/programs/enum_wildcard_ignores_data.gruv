@@ -1,0 +1,17 @@
+// exit: 3
+enum Pair {
+    Two(i32, i32),
+    None,
+}
+
+func second(pair: &Pair) i32 {
+    match pair {
+        Pair::Two(_, b) => { return b.copy(); }
+        Pair::None => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let p = Pair::Two(1, 3);
+    return second(&p);
+}

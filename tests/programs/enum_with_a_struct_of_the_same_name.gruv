@@ -1,0 +1,12 @@
+// error: there is already a struct or an enum called `Shape`
+struct Shape {
+    x: @i32,
+}
+
+enum Shape {
+    Empty,
+}
+
+proc main() i32 {
+    return 0;
+}

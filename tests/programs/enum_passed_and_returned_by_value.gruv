@@ -1,0 +1,20 @@
+// exit: 5
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc make(n: i32) Shape {
+    return Shape::Circle(n.copy());
+}
+
+proc radius(shape: @Shape) i32 {
+    match @shape {
+        Shape::Circle(r) => { return r.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    return radius(make(5));
+}

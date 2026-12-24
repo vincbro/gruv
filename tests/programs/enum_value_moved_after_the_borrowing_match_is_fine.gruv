@@ -1,0 +1,19 @@
+// exit: 0
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc eat(s: @Shape) { }
+
+proc main() i32 {
+    let a = Shape::Circle(1);
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Square(s) => { }
+        Shape::Empty => { }
+    }
+    eat(@a);
+    return 0;
+}

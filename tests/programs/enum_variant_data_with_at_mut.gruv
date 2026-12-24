@@ -1,0 +1,8 @@
+// error: the data of a variant is written `T` or `@T`
+enum Shape {
+    Circle(@mut i32),
+}
+
+proc main() i32 {
+    return 0;
+}

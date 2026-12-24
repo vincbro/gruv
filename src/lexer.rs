@@ -16,6 +16,8 @@ pub(crate) enum TokenKind {
     Proc,
     Func,
     Struct,
+    Enum,
+    Match,
     Raw,
     Pub,
     Import,
@@ -45,8 +47,8 @@ pub(crate) struct Token {
 
 /// Longest first, so that `<=` is never read as `<` followed by `=`.
 const SYMBOLS: &[&str] = &[
-    "::", "+%", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "+", "-", "*",
-    "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".", "#",
+    "::", "=>", "+%", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "+", "-",
+    "*", "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".", "#",
 ];
 
 /// The result always ends with exactly one [`TokenKind::End`].
@@ -239,6 +241,8 @@ impl<'a> Lexer<'a> {
             "proc" => TokenKind::Proc,
             "func" => TokenKind::Func,
             "struct" => TokenKind::Struct,
+            "enum" => TokenKind::Enum,
+            "match" => TokenKind::Match,
             "raw" => TokenKind::Raw,
             "pub" => TokenKind::Pub,
             "import" => TokenKind::Import,

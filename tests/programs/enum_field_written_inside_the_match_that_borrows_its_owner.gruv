@@ -1,0 +1,20 @@
+// error: `h` is borrowed by the `match` or `is` it is in
+struct Holder {
+    shape: @Shape,
+    count: @mut i32,
+}
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let h = mut Holder { shape: Shape::Empty, count: 0 };
+    match &h.shape {
+        Shape::Circle(r) => { }
+        Shape::Square(s) => { }
+        Shape::Empty => { h.count = 1; }
+    }
+    return 0;
+}

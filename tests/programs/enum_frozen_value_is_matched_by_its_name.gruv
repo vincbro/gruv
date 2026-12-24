@@ -1,0 +1,17 @@
+// exit: 9
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+func radius(shape: #Shape) i32 {
+    match shape {
+        Shape::Circle(r) => { return r + 0; }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let a = #Shape::Circle(9);
+    return radius(a) + radius(a) - 9;
+}

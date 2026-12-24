@@ -36,7 +36,7 @@ The current build run takes another order, in [`GOAL.md`](GOAL.md): enums, gener
 - [ ] Borrows that live longer than a call, with tags for where the data lives and how long (see Phase 2)
 - [ ] `&mut` of a number, which needs a way to write through a borrow
 - [x] Decide: evaluation order of arguments and operands (left to right, always; the V0 compiler uses temporaries)
-- [ ] Decide: what `==` does on enums
+- [ ] Decide: what `==` does on enums (the V0 compiler rejects it)
 - [ ] Decide: constants and globals
 - [ ] Decide: the signature of `main`, program arguments and exit codes
 - [ ] Decide: what a panic prints and does
@@ -135,7 +135,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Methods
 - [ ] Abilities, `has`, generated `Copy` and `Clone`
 - [ ] Generics with monomorphization
-- [ ] Enums, `match`, `if ... is`
+- [x] Enums, `match`, `if ... is`: variants with data, exhaustive `match` on `&` and `@`, the C layout and pure data. The V0 compiler has no catch-all arm, `&mut` match or `rest` yet
 - [ ] `Maybe` and `Result`
 - [ ] `?`, handler blocks, `out`, `? (rest)` and narrowed enums
 - [ ] `defer` and `defer (&output)`

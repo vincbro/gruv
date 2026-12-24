@@ -160,7 +160,7 @@ impl Checker<'_> {
                 let info = self.place(inner)?;
                 Self::reject_frozen(&info, inner)?;
                 if mutable {
-                    Self::require_writable(&info, position)?;
+                    self.require_writable(&info, position)?;
                 }
                 info
             }
@@ -192,7 +192,7 @@ impl Checker<'_> {
     }
 
     /// A frozen value has no borrow: it is passed by its name.
-    fn reject_frozen(info: &PlaceInfo, written: &ast::Expr) -> Result<()> {
+    pub(super) fn reject_frozen(info: &PlaceInfo, written: &ast::Expr) -> Result<()> {
         if info.access == Access::Frozen || matches!(info.ty, Type::Frozen(_)) {
             return Err(Error::FrozenUse(
                 written.position,
@@ -237,7 +237,7 @@ impl Checker<'_> {
             (Mode::Ref | Mode::RefMut, false) => {
                 Self::reject_frozen(&info, receiver)?;
                 if mode == Mode::RefMut {
-                    Self::require_writable(&info, position)?;
+                    self.require_writable(&info, position)?;
                 }
                 Ok(ir::Expr {
                     kind: ir::ExprKind::Borrow(info.to_place()),
@@ -271,22 +271,30 @@ impl Checker<'_> {
             return self.copy(receiver, args, consuming, position);
         }
         let info = self.place_before_dot(receiver)?;
-        let Type::Struct(id) = info.ty.thaw() else {
-            return Err(Error::UnknownMethod(
-                position,
-                self.name_of(info.ty),
-                name.into(),
-            ));
-        };
         let declarations = self.module.declarations;
-        let definition = declarations.struct_def(id);
-        let defined_in =
-            (*definition.module != *self.module.name).then(|| definition.module.clone());
+        let (owner, type_name) = match info.ty.thaw() {
+            Type::Struct(id) => {
+                let definition = declarations.struct_def(id);
+                (&definition.module, &definition.name)
+            }
+            Type::Enum(id) => {
+                let definition = declarations.enum_def(id);
+                (&definition.module, &definition.name)
+            }
+            _ => {
+                return Err(Error::UnknownMethod(
+                    position,
+                    self.name_of(info.ty),
+                    name.into(),
+                ));
+            }
+        };
+        let defined_in = (**owner != *self.module.name).then(|| owner.clone());
         let callee = Callee {
             module: defined_in,
             name: name.into(),
         };
-        let unknown = || Error::UnknownMethod(position, definition.name.to_string(), name.into());
+        let unknown = || Error::UnknownMethod(position, type_name.to_string(), name.into());
         let (target, signature) =
             self.module
                 .resolve(&callee, position)
@@ -320,11 +328,12 @@ impl Checker<'_> {
             return Err(Error::CopyArguments(position));
         }
         let info = self.place_before_dot(receiver)?;
-        if let Type::Struct(id) = info.ty.thaw() {
-            let definition = self.module.declarations.struct_def(id);
-            if !definition.copy {
-                return Err(Error::NoCopy(position, definition.name.clone()));
-            }
+        let declarations = self.module.declarations;
+        if declarations.has_copy(info.ty.thaw()) == Some(false) {
+            return Err(Error::NoCopy(
+                position,
+                declarations.name_of(info.ty.thaw()).into(),
+            ));
         }
         // a copy of a frozen value is a new value that nothing has frozen
         let mut copy = Self::read(&info, position);

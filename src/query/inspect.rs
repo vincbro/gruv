@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, slice};
 
-use super::{Analysis, Diagnostic, ProcSignature, Source, StructSignature};
+use super::{Analysis, Diagnostic, EnumSignature, ProcSignature, Source, StructSignature};
 use crate::{
     ast::Position,
     check::{
@@ -79,6 +79,7 @@ pub(crate) struct Inspection {
     pub(crate) variables: Vec<VariableFact>,
     pub(crate) procs: Vec<ProcFact>,
     pub(crate) structs: Vec<StructSignature>,
+    pub(crate) enums: Vec<EnumSignature>,
 }
 
 /// What the compiler knows at `target` in a program that has no errors, or its errors. For a
@@ -133,9 +134,13 @@ pub(crate) fn inspect(
         }
         Target::Name(name) => {
             let found = by_name(&analysis, name);
-            if found.variables.is_empty() && found.procs.is_empty() && found.structs.is_empty() {
+            if found.variables.is_empty()
+                && found.procs.is_empty()
+                && found.structs.is_empty()
+                && found.enums.is_empty()
+            {
                 return Err(missing(format!(
-                    "there is no variable, function or struct called `{name}`"
+                    "there is no variable, function, struct or enum called `{name}`"
                 )));
             }
             Ok(found)
@@ -281,6 +286,12 @@ fn by_name(analysis: &Analysis, name: &str) -> Inspection {
                 .push(query::struct_signature(item, declarations));
         }
     }
+    for item in declarations.enums() {
+        let here = wanted_module.is_none_or(|module| module == &*item.module);
+        if here && *item.name == *wanted {
+            found.enums.push(query::enum_signature(item, declarations));
+        }
+    }
     found
 }
 
@@ -319,6 +330,17 @@ fn calls_in_stmts(stmts: &[Stmt], found: &mut Vec<Box<str>>) {
                 calls_in_stmts(then, found);
                 calls_in_stmts(otherwise, found);
             }
+            Stmt::IfIs {
+                then, otherwise, ..
+            } => {
+                calls_in_stmts(then, found);
+                calls_in_stmts(otherwise, found);
+            }
+            Stmt::Match { arms, .. } => {
+                for arm in arms {
+                    calls_in_stmts(&arm.body, found);
+                }
+            }
             Stmt::While {
                 condition,
                 step,
@@ -346,6 +368,11 @@ fn calls_in_expr(expr: &Expr, found: &mut Vec<Box<str>>) {
         }
         ExprKind::Struct(_, fields) => {
             for (_, value) in fields {
+                calls_in_expr(value, found);
+            }
+        }
+        ExprKind::Variant(_, _, values) => {
+            for value in values {
                 calls_in_expr(value, found);
             }
         }
@@ -513,5 +540,21 @@ proc main() {
         assert_eq!(none.len(), 2);
         // recording changes no error
         assert_eq!(none, query::check_sources(source(text), &[]));
+    }
+
+    #[test]
+    fn an_enum_is_found_by_its_name_and_its_bindings_are_borrows() {
+        let text = "enum Shape {\n    Circle(i32),\n    Empty,\n}\n\nproc main() {\n    let a = Shape::Circle(1);\n    match &a {\n        Shape::Circle(r) => {\n            let n = 1;\n        }\n        Shape::Empty => { }\n    }\n}\n";
+        let by_name = inspect(source(text), &[], Target::Name("Shape")).unwrap();
+        let [shape] = &*by_name.enums else {
+            panic!("one enum, got {:?}", by_name.enums);
+        };
+        assert_eq!(shape.variants.len(), 2);
+        let found = line(text, 10);
+        assert_eq!(named(&found, "a").held, Held::Own);
+        assert_eq!(&*named(&found, "a").ty, "Shape");
+        let binding = named(&found, "r");
+        assert_eq!(binding.held, Held::Borrow, "`match &a` borrows the data");
+        assert_eq!(&*binding.ty, "i32");
     }
 }

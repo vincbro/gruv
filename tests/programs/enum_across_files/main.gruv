@@ -1,0 +1,7 @@
+// exit: 7
+import shapes;
+
+proc main() i32 {
+    let a = shapes::Shape::Square(7);
+    return shapes::side(&a);
+}

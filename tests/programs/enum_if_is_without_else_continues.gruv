@@ -1,0 +1,14 @@
+// exit: 8
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    let mut total = 8;
+    if &a is Shape::Circle(r) {
+        total = r.copy();
+    }
+    return total.copy();
+}

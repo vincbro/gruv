@@ -1,0 +1,21 @@
+// exit: 12
+enum Shape {
+    Circle(i32),
+    Rect(i32, i32),
+    Empty,
+}
+
+func area(shape: &Shape) i32 {
+    match shape {
+        Shape::Circle(r) => { return 3 * r.copy() * r.copy(); }
+        Shape::Rect(w, h) => { return w.copy() * h.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let a = Shape::Rect(2, 3);
+    let b = Shape::Empty;
+    let c = Shape::Circle(1);
+    return area(&a) + area(&b) + area(&c) + 3;
+}

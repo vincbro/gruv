@@ -83,6 +83,8 @@ pub(crate) enum ExprKind {
         args: Box<[Expr]>,
     },
     Struct(StructLiteral),
+    /// `Shape::Circle(1.5)` or `Shape::Empty`: a value of an enum.
+    Variant(VariantLiteral),
     /// `&inner` or `&mut inner`.
     Borrow {
         inner: Box<Expr>,
@@ -105,6 +107,23 @@ pub(crate) struct StructLiteral {
     pub(crate) module: Option<Box<str>>,
     pub(crate) name: Box<str>,
     pub(crate) fields: Box<[FieldInit]>,
+}
+
+/// A variant named with its enum, as in `Shape::Circle`, or `shapes::Shape::Circle` from another
+/// file.
+#[derive(Debug)]
+pub(crate) struct VariantPath {
+    pub(crate) module: Option<Box<str>>,
+    pub(crate) enum_name: Box<str>,
+    pub(crate) name: Box<str>,
+}
+
+/// `Shape::Circle(1.5)`. A variant without data is written without parentheses.
+#[derive(Debug)]
+pub(crate) struct VariantLiteral {
+    pub(crate) path: VariantPath,
+    /// The values of the variant's data, or `None` if the variant is written without `(..)`.
+    pub(crate) args: Option<Box<[Expr]>>,
 }
 
 #[derive(Debug)]
@@ -155,9 +174,43 @@ pub(crate) enum StmtKind {
         step: Option<Box<Stmt>>,
         body: Box<[Stmt]>,
     },
+    /// `if value is Shape::Circle(radius) { .. } else { .. }`.
+    IfIs {
+        value: Expr,
+        pattern: Pattern,
+        then: Box<[Stmt]>,
+        otherwise: Box<[Stmt]>,
+    },
+    /// `match value { Shape::Circle(radius) => .., .. }`.
+    Match {
+        value: Expr,
+        arms: Box<[Arm]>,
+    },
     Break,
     Continue,
     Return(Option<Expr>),
+}
+
+/// A variant and the names its data is bound to: `Shape::Rect(width, _)`.
+#[derive(Debug)]
+pub(crate) struct Pattern {
+    pub(crate) path: VariantPath,
+    pub(crate) bindings: Box<[Binding]>,
+    pub(crate) position: Position,
+}
+
+/// One name of a pattern. `_` takes the data and does not name it.
+#[derive(Debug)]
+pub(crate) struct Binding {
+    pub(crate) name: Box<str>,
+    pub(crate) position: Position,
+}
+
+/// `Shape::Circle(radius) => body`.
+#[derive(Debug)]
+pub(crate) struct Arm {
+    pub(crate) pattern: Pattern,
+    pub(crate) body: Box<[Stmt]>,
 }
 
 /// What is written in front of a type.
@@ -196,6 +249,7 @@ pub(crate) struct Module {
     /// The `raw { .. }` items: C text that is copied into the file as it is.
     pub(crate) raws: Box<[RawText]>,
     pub(crate) structs: Box<[Struct]>,
+    pub(crate) enums: Box<[Enum]>,
     pub(crate) abilities: Box<[Ability]>,
     pub(crate) procs: Box<[Proc]>,
 }
@@ -210,6 +264,25 @@ pub(crate) struct Struct {
     pub(crate) position: Position,
     /// The line of the closing `}`.
     pub(crate) end_line: u32,
+}
+
+#[derive(Debug)]
+pub(crate) struct Enum {
+    pub(crate) visibility: Visibility,
+    pub(crate) name: Box<str>,
+    pub(crate) variants: Box<[Variant]>,
+    pub(crate) position: Position,
+    /// The line of the closing `}`.
+    pub(crate) end_line: u32,
+}
+
+/// `Circle(@f32)` or `Empty`.
+#[derive(Debug)]
+pub(crate) struct Variant {
+    pub(crate) name: Box<str>,
+    /// The types of its data, in order. Empty for a variant that holds nothing.
+    pub(crate) data: Box<[TypeName]>,
+    pub(crate) position: Position,
 }
 
 #[derive(Debug)]

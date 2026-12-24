@@ -314,6 +314,20 @@ fn count_stmt(stmt: &Stmt, counts: &mut Counts) {
             }
             count_stmts(body, counts);
         }
+        StmtKind::IfIs {
+            value,
+            then,
+            otherwise,
+            ..
+        } => {
+            count_expr(value, counts);
+            count_stmts(then, counts);
+            count_stmts(otherwise, counts);
+        }
+        StmtKind::Match { value, arms } => {
+            count_expr(value, counts);
+            arms.iter().for_each(|arm| count_stmts(&arm.body, counts));
+        }
         _ => {}
     }
 }
@@ -348,6 +362,11 @@ fn count_expr(expr: &Expr, counts: &mut Counts) {
             count_expr(left, counts);
             count_expr(right, counts);
         }
+        ExprKind::Variant(literal) => literal
+            .args
+            .iter()
+            .flat_map(|args| args.iter())
+            .for_each(|arg| count_expr(arg, counts)),
         _ => {}
     }
 }
@@ -778,6 +797,18 @@ mod tests {
             "proc f(n: i32) i32 { return n.copy(); }",
             "proc f(n: i32) i32 { return @n; }",
             &[("copy_removed", "main::f")],
+        ),
+        Case(
+            "copy added inside a match arm",
+            "enum E { A(i32), B }\nproc f(e: &E, n: i32) i32 {\n    match e { E::A(x) => { return @n; }, E::B => { return @n; }, }\n}",
+            "enum E { A(i32), B }\nproc f(e: &E, n: i32) i32 {\n    match e { E::A(x) => { return n.copy(); }, E::B => { return @n; }, }\n}",
+            &[("copy_added", "main::f")],
+        ),
+        Case(
+            "copy added in a variant's data",
+            "enum E { A(i32) }\nproc f(n: i32) E { return E::A(@n); }",
+            "enum E { A(i32) }\nproc f(n: i32) E { return E::A(n.copy()); }",
+            &[("copy_added", "main::f")],
         ),
         Case(
             "has Copy added",

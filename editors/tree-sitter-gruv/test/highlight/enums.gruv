@@ -1,0 +1,21 @@
+enum Shape {
+// <- keyword
+//   ^ type
+    Circle(f32),
+//  ^ constructor
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+//          ^ type
+//                 ^ constructor
+    match &a {
+//  ^ keyword
+        Shape::Circle(r) => { }
+//                       ^ operator
+        Shape::Empty => { }
+    }
+    if &a is Shape::Empty { }
+//         ^ keyword
+}

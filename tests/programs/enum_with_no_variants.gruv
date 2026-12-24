@@ -1,0 +1,7 @@
+// error: `Never` has no variants
+enum Never {
+}
+
+proc main() i32 {
+    return 0;
+}

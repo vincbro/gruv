@@ -1,0 +1,12 @@
+// error: `a` holds a `Shape`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    let b = a;
+    return 0;
+}

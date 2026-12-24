@@ -1,0 +1,18 @@
+// exit: 7
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+enum Item {
+    At(Point),
+    Nowhere,
+}
+
+proc main() i32 {
+    let item = Item::At(Point { x: 3, y: 4 });
+    match &item {
+        Item::At(p) => { return p.x + p.y; }
+        Item::Nowhere => { return 0; }
+    }
+}

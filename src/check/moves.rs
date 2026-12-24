@@ -16,6 +16,7 @@ impl Checker<'_> {
         if !info.fields.is_empty() {
             return Err(Error::MoveField(written.position));
         }
+        self.ensure_unlocked(&info.local, position)?;
         if info.access == Access::Frozen {
             return Err(Error::FrozenUse(
                 written.position,
@@ -64,6 +65,7 @@ fn uses(expr: &ir::Expr, local: &str) -> bool {
         | ir::ExprKind::Str(_) => false,
         ir::ExprKind::Place(place) | ir::ExprKind::Borrow(place) => &*place.local == local,
         ir::ExprKind::Struct(_, fields) => fields.iter().any(|(_, value)| uses(value, local)),
+        ir::ExprKind::Variant(_, _, values) => values.iter().any(|value| uses(value, local)),
         ir::ExprKind::Call(_, args) => args.iter().any(|arg| uses(arg, local)),
         ir::ExprKind::Unary(_, operand) => uses(operand, local),
         ir::ExprKind::Binary(_, left, right) => uses(left, local) || uses(right, local),

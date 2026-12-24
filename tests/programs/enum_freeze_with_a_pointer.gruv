@@ -1,0 +1,10 @@
+// error: `Item` is not pure data, its field `Held.0` is a pointer
+enum Item {
+    Held(*c::void),
+    Nothing,
+}
+
+proc main() i32 {
+    let a = #Item::Nothing;
+    return 0;
+}

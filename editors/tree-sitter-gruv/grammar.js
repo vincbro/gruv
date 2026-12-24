@@ -33,6 +33,8 @@ export default grammar({
   conflicts: ($) => [
     [$._expression, $._type_identifier],
     [$.scoped_identifier, $._type_identifier],
+    // `return` ends an arm, or it is followed by a value that an arm can start with
+    [$.arm_return],
   ],
 
   rules: {
@@ -43,6 +45,7 @@ export default grammar({
         $.import_declaration,
         $.raw_block,
         $.struct_definition,
+        $.enum_definition,
         $.ability_declaration,
         $.function_definition,
         $.raw_function_definition,
@@ -63,6 +66,22 @@ export default grammar({
         "{",
         optional(commaSeparated($.field_declaration)),
         "}",
+      ),
+
+    enum_definition: ($) =>
+      seq(
+        optional("pub"),
+        "enum",
+        field("name", $._type_identifier),
+        "{",
+        optional(commaSeparated($.variant_declaration)),
+        "}",
+      ),
+
+    variant_declaration: ($) =>
+      seq(
+        field("name", $._type_identifier),
+        optional(seq("(", optional(commaSeparated($.type)), ")")),
       ),
 
     field_declaration: ($) => seq(field("name", $.identifier), ":", field("type", $.type)),
@@ -102,6 +121,7 @@ export default grammar({
         $.break_statement,
         $.continue_statement,
         $.if_statement,
+        $.match_statement,
         $.while_statement,
         $.assignment_statement,
         $.expression_statement,
@@ -129,8 +149,44 @@ export default grammar({
       seq(
         "if",
         field("condition", $._expression),
+        optional(seq("is", field("pattern", $.pattern))),
         field("consequence", $.block),
         optional(seq("else", field("alternative", choice($.if_statement, $.block)))),
+      ),
+
+    match_statement: ($) =>
+      seq(
+        "match",
+        field("value", $._expression),
+        "{",
+        repeat($.match_arm),
+        "}",
+      ),
+
+    match_arm: ($) =>
+      seq(
+        field("pattern", $.pattern),
+        "=>",
+        field("body", choice($.block, $._arm_statement)),
+        optional(","),
+      ),
+
+    // the statement of an arm without braces has no `;`
+    _arm_statement: ($) =>
+      choice(
+        alias($.arm_return, $.return_statement),
+        alias("break", $.break_statement),
+        alias("continue", $.continue_statement),
+        $.assignment,
+        $._expression,
+      ),
+
+    arm_return: ($) => seq("return", optional($._expression)),
+
+    pattern: ($) =>
+      seq(
+        field("variant", $.scoped_identifier),
+        optional(seq("(", optional(commaSeparated($.identifier)), ")")),
       ),
 
     while_statement: ($) =>
@@ -169,7 +225,12 @@ export default grammar({
       ),
 
     scoped_identifier: ($) =>
-      seq(field("module", $.identifier), "::", field("name", $.identifier)),
+      seq(
+        field("module", $.identifier),
+        "::",
+        field("name", $.identifier),
+        optional(seq("::", field("variant", $.identifier))),
+      ),
 
     call_expression: ($) =>
       prec(

@@ -8,9 +8,9 @@ pub(crate) use error::{Error, Result};
 
 use crate::{
     ast::{
-        Ability, BinaryOp, Callee, Expr, ExprKind, Field, FieldInit, Import, Kind, Modifier,
-        Module, Param, Position, Proc, ProcBody, RawText, Stmt, StmtKind, Struct, StructLiteral,
-        TypeName, UnaryOp, Visibility,
+        Ability, Arm, BinaryOp, Binding, Callee, Enum, Expr, ExprKind, Field, FieldInit, Import,
+        Kind, Modifier, Module, Param, Pattern, Position, Proc, ProcBody, RawText, Stmt, StmtKind,
+        Struct, StructLiteral, TypeName, UnaryOp, Variant, VariantLiteral, VariantPath, Visibility,
     },
     lexer::{Token, TokenKind},
 };
@@ -49,21 +49,24 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Module> {
         imports: imports.into_iter().collect(),
         raws: Box::default(),
         structs: Box::default(),
+        enums: Box::default(),
         abilities: Box::default(),
         procs: Box::default(),
     };
-    let (mut raws, mut structs, mut abilities, mut procs) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut raws, mut structs, mut enums, mut abilities, mut procs) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     while *parser.peek() != TokenKind::End {
         match parser.item()? {
             Item::Raw(text) => raws.push(text),
             Item::Struct(item) => structs.push(item),
+            Item::Enum(item) => enums.push(item),
             Item::Ability(item) => abilities.push(item),
             Item::Proc(item) => procs.push(*item),
         }
     }
     module.raws = raws.into_iter().collect();
     module.structs = structs.into_iter().collect();
+    module.enums = enums.into_iter().collect();
     module.abilities = abilities.into_iter().collect();
     module.procs = procs.into_iter().collect();
     Ok(module)
@@ -72,6 +75,7 @@ pub(crate) fn parse(tokens: &[Token]) -> Result<Module> {
 enum Item {
     Raw(RawText),
     Struct(Struct),
+    Enum(Enum),
     Ability(Ability),
     Proc(Box<Proc>),
 }
@@ -235,6 +239,7 @@ impl Parser<'_> {
             TokenKind::Struct => self
                 .struct_item(visibility, false, position)
                 .map(Item::Struct),
+            TokenKind::Enum => self.enum_item(visibility, position).map(Item::Enum),
             TokenKind::Name(_) if self.is_word("open") => {
                 self.advance();
                 if *self.peek() != TokenKind::Struct {
@@ -243,7 +248,7 @@ impl Parser<'_> {
                 self.struct_item(visibility, true, position)
                     .map(Item::Struct)
             }
-            _ => Err(self.expected("`proc`, `func`, `struct` or `pub`")),
+            _ => Err(self.expected("`proc`, `func`, `struct`, `enum` or `pub`")),
         }
     }
 
@@ -284,6 +289,38 @@ impl Parser<'_> {
             open,
             name,
             fields: fields.into_iter().collect(),
+            position,
+            end_line: self.last_line(),
+        })
+    }
+
+    fn enum_item(&mut self, visibility: Visibility, position: Position) -> Result<Enum> {
+        self.advance();
+        let name = self.name("a name for the enum")?;
+        self.symbol("{")?;
+        let mut variants = Vec::new();
+        while !self.eat(&TokenKind::Symbol("}")) {
+            let position = self.position();
+            let variant = self.name("a variant name")?;
+            let data = if *self.peek() == TokenKind::Symbol("(") {
+                self.list(Self::type_name)?
+            } else {
+                Box::default()
+            };
+            variants.push(Variant {
+                name: variant,
+                data,
+                position,
+            });
+            if !self.eat(&TokenKind::Symbol(",")) {
+                self.symbol("}")?;
+                break;
+            }
+        }
+        Ok(Enum {
+            visibility,
+            name,
+            variants: variants.into_iter().collect(),
             position,
             end_line: self.last_line(),
         })
@@ -388,6 +425,7 @@ impl Parser<'_> {
         let position = self.position();
         let kind = match self.peek() {
             TokenKind::If => return self.nested(Self::if_stmt),
+            TokenKind::Match => return self.nested(Self::match_stmt),
             TokenKind::While => return self.while_stmt(),
             TokenKind::Let => self.let_stmt()?,
             TokenKind::Return => self.return_stmt()?,
@@ -427,7 +465,8 @@ impl Parser<'_> {
 
     fn return_stmt(&mut self) -> Result<StmtKind> {
         self.advance();
-        if *self.peek() == TokenKind::Symbol(";") {
+        // an arm without braces ends in `,` or the `}` of the `match`
+        if matches!(self.peek(), TokenKind::Symbol(";" | "," | "}")) {
             return Ok(StmtKind::Return(None));
         }
         Ok(StmtKind::Return(Some(self.expr()?)))
@@ -472,18 +511,111 @@ impl Parser<'_> {
         let position = self.position();
         self.advance();
         let condition = self.condition()?;
+        let pattern = if self.is_word("is") {
+            self.advance();
+            Some(self.pattern()?)
+        } else {
+            None
+        };
         let then = self.block()?;
         let otherwise = match (self.eat(&TokenKind::Else), self.peek()) {
             (false, _) => Box::default(),
             (true, TokenKind::If) => Box::from([self.nested(Self::if_stmt)?]),
             (true, _) => self.block()?,
         };
-        Ok(Stmt {
-            kind: StmtKind::If {
+        let kind = match pattern {
+            Some(pattern) => StmtKind::IfIs {
+                value: condition,
+                pattern,
+                then,
+                otherwise,
+            },
+            None => StmtKind::If {
                 condition,
                 then,
                 otherwise,
             },
+        };
+        Ok(Stmt { kind, position })
+    }
+
+    fn match_stmt(&mut self) -> Result<Stmt> {
+        let position = self.position();
+        self.advance();
+        let value = self.condition()?;
+        self.symbol("{")?;
+        let mut arms = Vec::new();
+        while !self.eat(&TokenKind::Symbol("}")) {
+            arms.push(self.arm()?);
+        }
+        let kind = StmtKind::Match {
+            value,
+            arms: arms.into_iter().collect(),
+        };
+        Ok(Stmt { kind, position })
+    }
+
+    /// `Pattern => { block }` or `Pattern => statement,`.
+    fn arm(&mut self) -> Result<Arm> {
+        let pattern = self.pattern()?;
+        self.symbol("=>")?;
+        if *self.peek() == TokenKind::Symbol("{") {
+            let body = self.block()?;
+            self.eat(&TokenKind::Symbol(","));
+            return Ok(Arm { pattern, body });
+        }
+        let position = self.position();
+        let kind = match self.peek() {
+            TokenKind::Return => self.return_stmt()?,
+            TokenKind::Break => {
+                self.advance();
+                StmtKind::Break
+            }
+            TokenKind::Continue => {
+                self.advance();
+                StmtKind::Continue
+            }
+            _ => self.simple_stmt()?,
+        };
+        if *self.peek() != TokenKind::Symbol("}") {
+            self.symbol(",")?;
+        }
+        let body = Box::from([Stmt { kind, position }]);
+        Ok(Arm { pattern, body })
+    }
+
+    /// `Shape::Circle(radius)`, `Shape::Empty` or `shapes::Shape::Rect(_, height)`.
+    fn pattern(&mut self) -> Result<Pattern> {
+        let position = self.position();
+        let first = self.name("a variant such as `Shape::Circle`")?;
+        self.symbol("::")?;
+        let second = self.name("a variant name after `::`")?;
+        let path = if self.eat(&TokenKind::Symbol("::")) {
+            let third = self.name("a variant name after `::`")?;
+            VariantPath {
+                module: Some(first),
+                enum_name: second,
+                name: third,
+            }
+        } else {
+            VariantPath {
+                module: None,
+                enum_name: first,
+                name: second,
+            }
+        };
+        let bindings = if *self.peek() == TokenKind::Symbol("(") {
+            self.list(|parser| {
+                let position = parser.position();
+                let name = parser.name("a name for the data, or `_`")?;
+                Ok(Binding { name, position })
+            })?
+        } else {
+            Box::default()
+        };
+        Ok(Pattern {
+            path,
+            bindings,
             position,
         })
     }
@@ -664,8 +796,27 @@ impl Parser<'_> {
     fn name_or_call(&mut self, name: Box<str>, position: Position) -> Result<Expr> {
         self.advance();
         let callee = if self.eat(&TokenKind::Symbol("::")) {
+            let second = self.name("a name after `::`")?;
+            if self.eat(&TokenKind::Symbol("::")) {
+                let third = self.name("a variant name after `::`")?;
+                let path = VariantPath {
+                    module: Some(name),
+                    enum_name: second,
+                    name: third,
+                };
+                return self.variant(path, position);
+            }
+            // modules are lowercase and enums start with a capital
+            if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                let path = VariantPath {
+                    module: None,
+                    enum_name: name,
+                    name: second,
+                };
+                return self.variant(path, position);
+            }
             let module = Some(name);
-            let name = self.name("a name after `::`")?;
+            let name = second;
             if self.starts_struct_literal(&name) {
                 return self.struct_literal(module, name, position);
             }
@@ -683,6 +834,19 @@ impl Parser<'_> {
         let args = self.list_with_literals(Self::expr)?;
         Ok(Expr {
             kind: ExprKind::Call(callee, args),
+            position,
+        })
+    }
+
+    /// The rest of `Shape::Circle(1.5)`, after the path.
+    fn variant(&mut self, path: VariantPath, position: Position) -> Result<Expr> {
+        let args = if *self.peek() == TokenKind::Symbol("(") {
+            Some(self.list_with_literals(Self::expr)?)
+        } else {
+            None
+        };
+        Ok(Expr {
+            kind: ExprKind::Variant(VariantLiteral { path, args }),
             position,
         })
     }
@@ -873,6 +1037,52 @@ mod tests {
         assert!(
             matches!(parse(&tokens(&source)), Err(Error::TooDeep(_))),
             "no stack overflow"
+        );
+    }
+
+    #[test]
+    fn an_enum_a_match_and_an_is_are_read() {
+        let source = "enum Shape { Circle(i32), Rect(i32, i32), Empty }
+            proc f(a: &Shape) {
+                if a is Shape::Circle(r) { } else { }
+                match a { Shape::Rect(w, _) => return, shapes::Shape::Empty => { } }
+            }";
+        let module = parse(&tokens(source)).unwrap();
+        let counts: Vec<_> = module.enums[0]
+            .variants
+            .iter()
+            .map(|variant| variant.data.len())
+            .collect();
+        assert_eq!(counts, [1, 2, 0], "the data of each variant");
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        assert!(matches!(body[0].kind, StmtKind::IfIs { .. }), "an `is`");
+        let StmtKind::Match { arms, .. } = &body[1].kind else {
+            panic!("a match")
+        };
+        assert_eq!(arms[1].pattern.path.module.as_deref(), Some("shapes"));
+        assert_eq!(
+            arms[0].body.len(),
+            1,
+            "an arm without braces is one statement"
+        );
+    }
+
+    #[test]
+    fn a_variant_value_is_told_from_a_module_call() {
+        let module = parse(&tokens("proc f() { a::g(); A::B(1); a::A::B; }")).unwrap();
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        let kinds: Vec<bool> = body
+            .iter()
+            .map(|stmt| matches!(&stmt.kind, StmtKind::Expr(expr) if matches!(expr.kind, ExprKind::Variant(_))))
+            .collect();
+        assert_eq!(
+            kinds,
+            [false, true, true],
+            "only the capitalized path is a variant"
         );
     }
 }

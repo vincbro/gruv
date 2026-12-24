@@ -1,0 +1,14 @@
+// error: `a` is borrowed by the `match` or `is` it is in
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let mut a = Shape::Circle(1);
+    if &a is Shape::Circle(r) {
+        a = Shape::Empty;
+    }
+    return 0;
+}

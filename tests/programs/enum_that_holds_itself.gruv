@@ -1,0 +1,9 @@
+// error: `Tree` contains itself
+enum Tree {
+    Leaf,
+    Node(Tree),
+}
+
+proc main() i32 {
+    return 0;
+}

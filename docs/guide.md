@@ -267,7 +267,7 @@ match &result {
 }
 ```
 
-Matching `&value` borrows its contents, and matching `@value` consumes it. `Maybe` has `.is_some()`, `.is_none()` and `.map`; `Result` has `.is_ok()`, `.is_err()` and `.map`.
+Matching `&value` borrows its contents, and matching `@value` consumes it. In the V0 compiler `match` names every variant once, with no catch-all arm, and an arm is a block or one statement followed by a comma (`Shape::Empty => return 0,`). A variant can hold several values, `Rect(f32, f32)`, bound by position, and `_` takes one without naming it. What is looked into is a variable or a field, written `&value` or `@value`, or a borrow that was passed in, and `&mut` waits. While the arms of a borrowing `match` run, the variable cannot be moved or written to. `if @value is ..` consumes `value` on both branches. `enum`, `match` and `if ... is` are in `examples/shapes.gruv`; `Maybe`, `Result` and `?` need generics and are not built. `Maybe` has `.is_some()`, `.is_none()` and `.map`; `Result` has `.is_ok()`, `.is_err()` and `.map`.
 
 ## The `?` operator
 

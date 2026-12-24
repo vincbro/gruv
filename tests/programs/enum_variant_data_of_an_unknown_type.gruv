@@ -1,0 +1,8 @@
+// error: unknown type `Missing`
+enum Shape {
+    Circle(Missing),
+}
+
+proc main() i32 {
+    return 0;
+}

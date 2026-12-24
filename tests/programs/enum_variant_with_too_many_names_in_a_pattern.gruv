@@ -1,0 +1,14 @@
+// error: `Shape::Empty` holds 0 values, found 1
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    if &a is Shape::Empty(x) {
+        return 1;
+    }
+    return 0;
+}

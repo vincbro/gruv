@@ -1,0 +1,12 @@
+// error: `r` is already declared in this scope
+enum Pair {
+    Two(i32, i32),
+}
+
+proc main() i32 {
+    let a = Pair::Two(1, 2);
+    if &a is Pair::Two(r, r) {
+        return 1;
+    }
+    return 0;
+}

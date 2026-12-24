@@ -1,0 +1,14 @@
+// error: `a` holds a `Light`
+enum Light {
+    Red,
+    Green,
+}
+
+proc main() i32 {
+    let a = Light::Red;
+    let b = Light::Green;
+    if a == b {
+        return 1;
+    }
+    return 0;
+}

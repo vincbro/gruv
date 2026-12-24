@@ -10,7 +10,12 @@ pub(super) fn always_returns(body: &[ir::Stmt]) -> bool {
         ir::Stmt::Return(_) => true,
         ir::Stmt::If {
             then, otherwise, ..
+        }
+        | ir::Stmt::IfIs {
+            then, otherwise, ..
         } => always_returns(then) && always_returns(otherwise),
+        // every variant has an arm
+        ir::Stmt::Match { arms, .. } => arms.iter().all(|arm| always_returns(&arm.body)),
         _ => false,
     })
 }

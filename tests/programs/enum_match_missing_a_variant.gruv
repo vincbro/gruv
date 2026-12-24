@@ -1,0 +1,16 @@
+// error: does not cover `Shape::Square`, `Shape::Empty`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+func radius(shape: &Shape) i32 {
+    match shape {
+        Shape::Circle(r) => { return r.copy(); }
+    }
+}
+
+proc main() i32 {
+    return 0;
+}

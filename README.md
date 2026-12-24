@@ -2,7 +2,7 @@
 
 A small systems language that compiles to C23. It keeps C's performance and adds a checked ownership model, with no hidden copies, no hidden frees and no null.
 
-> **Status: draft.** Gruv is being designed, and the syntax and semantics will change. There is an early V0 compiler for a small subset: procs, primitive types, `let`, `if`, `while`, structs of plain data with moves, borrows and `copy`, string literals, and `raw` functions with C bodies, which is how a program prints for now (`tests/programs/raw_hello.gruv`). Try it with `cargo run -- run examples/fib.gruv`, `examples/stats.gruv` for structs, or `examples/levels/main.gruv` for a program in two files. [The book](book.md) walks through what works today. Source files use the `.gruv` extension.
+> **Status: draft.** Gruv is being designed, and the syntax and semantics will change. There is an early V0 compiler for a small subset: procs, primitive types, `let`, `if`, `while`, structs of plain data with moves, borrows and `copy`, enums with data, `match` and `if ... is`, string literals, and `raw` functions with C bodies, which is how a program prints for now (`tests/programs/raw_hello.gruv`). Try it with `cargo run -- run examples/fib.gruv`, `examples/stats.gruv` for structs, `examples/shapes.gruv` for enums and `match`, or `examples/levels/main.gruv` for a program in two files. [The book](book.md) walks through what works today. Source files use the `.gruv` extension.
 
 ## Ideas
 
@@ -13,7 +13,7 @@ A small systems language that compiles to C23. It keeps C's performance and adds
 - **No null.** Absence is `Maybe<T>`, and failure is `Result<T, E>`.
 - **Unchecked work is marked.** C interop and raw pointers live in `raw` blocks and functions. A `raw` function is trusted, like `unsafe` in Rust, and is the first place to look when something breaks.
 - **Pure and effectful are different keywords.** A `func` has no side effects and a `proc` may have any, so a reader can see which is which. The V0 compiler checks that a `func` calls only funcs and `raw` functions and takes no `&mut`.
-- **Frozen data.** `#a` freezes an owned value of pure data (numbers, enums and structs of them), which can then be passed to any thread with no lock. The V0 compiler has `#a` and the type `#T` (there are no threads yet).
+- **Frozen data.** `#a` freezes an owned value of pure data (numbers, enums and structs of them), which can then be passed to any thread with no lock. The V0 compiler has `#a` and the type `#T`, for numbers, structs and enums (there are no threads yet).
 - **Checked logic (proposed).** Tags in brackets, such as `@u8[<= 64]`, say what is known about a value, and the compiler rejects code that could break them. See the [trust spec](trust-spec.md).
 - **Plain C output.** The compiler enforces ownership and lifetimes at compile time and emits ordinary C23, with generics monomorphized.
 
