@@ -148,6 +148,7 @@ export default grammar({
         $.if_statement,
         $.match_statement,
         $.while_statement,
+        $.defer_statement,
         $.assignment_statement,
         $.expression_statement,
       ),
@@ -220,6 +221,13 @@ export default grammar({
         field("condition", $._expression),
         optional(seq(":", "(", field("step", choice($.assignment, $._expression)), ")")),
         field("body", $.block),
+      ),
+
+    // `defer @x.free();`, `defer { .. }` or `defer (&output) { .. }`
+    defer_statement: ($) =>
+      choice(
+        prec(1, seq("defer", "(", "&", field("output", $.identifier), ")", field("body", $.block))),
+        seq("defer", choice(field("body", $.block), $.assignment_statement, $.expression_statement)),
       ),
 
     assignment_statement: ($) => seq($.assignment, ";"),

@@ -79,7 +79,7 @@ impl Checker<'_> {
     }
 
     /// Makes the unique name for a local, which is not visible yet.
-    fn fresh_local(&mut self, name: &str) -> Box<str> {
+    pub(super) fn fresh_local(&mut self, name: &str) -> Box<str> {
         let local = format!("v{}_{name}", self.locals).into();
         self.locals += 1;
         local

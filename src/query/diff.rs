@@ -328,6 +328,7 @@ fn count_stmt(stmt: &Stmt, counts: &mut Counts) {
             count_expr(value, counts);
             arms.iter().for_each(|arm| count_stmts(&arm.body, counts));
         }
+        StmtKind::Defer { body, .. } => count_stmts(body, counts),
         _ => {}
     }
 }

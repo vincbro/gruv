@@ -539,6 +539,7 @@ impl Parser<'_> {
             TokenKind::If => return self.nested(Self::if_stmt),
             TokenKind::Match => return self.nested(Self::match_stmt),
             TokenKind::While => return self.while_stmt(),
+            TokenKind::Defer => return self.defer_stmt(),
             TokenKind::Let => self.let_stmt()?,
             TokenKind::Return => self.return_stmt()?,
             TokenKind::Break => {
@@ -553,6 +554,37 @@ impl Parser<'_> {
         };
         self.symbol(";")?;
         Ok(Stmt { kind, position })
+    }
+
+    /// `defer (&output) { .. }`, `defer { .. }`, or `defer` and one statement.
+    fn defer_stmt(&mut self) -> Result<Stmt> {
+        let position = self.position();
+        self.advance();
+        let output = if self.eat(&TokenKind::Symbol("(")) {
+            self.symbol("&")?;
+            if !self.is_word("output") {
+                return Err(self.expected("`output`, as in `defer (&output) { .. }`"));
+            }
+            self.advance();
+            self.symbol(")")?;
+            true
+        } else {
+            false
+        };
+        let body = if *self.peek() == TokenKind::Symbol("{") {
+            self.block()?
+        } else if output {
+            return Err(self.expected("a block, as in `defer (&output) { .. }`"));
+        } else {
+            let position = self.position();
+            let kind = self.simple_stmt()?;
+            self.symbol(";")?;
+            Box::from([Stmt { kind, position }])
+        };
+        Ok(Stmt {
+            kind: StmtKind::Defer { output, body },
+            position,
+        })
     }
 
     fn let_stmt(&mut self) -> Result<StmtKind> {

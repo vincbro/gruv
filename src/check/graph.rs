@@ -390,6 +390,11 @@ impl Graph {
         self.push(local, position, EventKind::Exit(leaves));
     }
 
+    /// How many loops the walk is inside.
+    pub(super) fn open_loops(&self) -> usize {
+        self.open.len()
+    }
+
     /// Whether the code being walked cannot be reached: it follows a jump on every path.
     pub(super) fn is_dead(&self) -> bool {
         self.blocks[self.current.0].dead

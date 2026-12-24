@@ -1,0 +1,46 @@
+// exit: 1
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+proc make(fail: bool) @Result<@*c::void, i32> {
+    let x = alloc(4);
+    defer (&output) {
+        if output is Result::Err(_) {
+            @x.free();
+        }
+    }
+    if fail {
+        return Result::Err(1);
+    }
+    return Result::Ok(@x);
+}
+
+proc main() i32 {
+    let r = make(true);
+    match @r {
+        Result::Ok(p) => {
+            @p.free();
+            return 0;
+        }
+        Result::Err(e) => {
+            return @e;
+        }
+    }
+}

@@ -161,6 +161,7 @@ codes! {
     DisposeArguments = "E0405", "`free` or `leak` is called with arguments.";
     DeferOutput = "E0406", "`defer (&output)` is not in the outermost scope of a function that returns a value.";
     DeferJump = "E0407", "A deferred block returns, or breaks or continues a loop that it is not inside.";
+    DeferNested = "E0408", "A `defer` is written inside a deferred block.";
 }
 
 #[cfg(test)]

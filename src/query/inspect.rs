@@ -410,6 +410,7 @@ fn calls_in_stmts(stmts: &[Stmt], found: &mut Vec<Box<str>>) {
                     calls_in_stmts(&arm.body, found);
                 }
             }
+            Stmt::Block(inner) => calls_in_stmts(inner, found),
             Stmt::While {
                 condition,
                 step,

@@ -1,5 +1,6 @@
 mod call;
 mod declare;
+mod defer;
 mod error;
 mod expr;
 mod facts;
@@ -200,6 +201,14 @@ struct Checker<'a> {
     /// How many scopes were open when each loop that is being walked started: what a `break`
     /// or `continue` leaves are the scopes from there on.
     loop_scopes: Vec<usize>,
+    /// The `defer`s that have been reached and whose scope has not ended.
+    defers: Vec<defer::Defer>,
+    /// How many loops were open where the deferred body being checked starts, or `None` outside
+    /// one: a `break` or `continue` that leaves it, and any `return`, are errors.
+    defer_loops: Option<usize>,
+    /// While a deferred body that looks at `output` is checked: the variable that holds it, and
+    /// the variant it is known to be at this exit.
+    known_output: Option<(Box<str>, usize)>,
     /// What is recorded for the `inspect` tool, if it asked.
     facts: Option<facts::Recorder>,
 }
@@ -216,6 +225,9 @@ impl<'a> Checker<'a> {
             kind: Kind::Proc,
             locked: Vec::new(),
             loop_scopes: Vec::new(),
+            defers: Vec::new(),
+            defer_loops: None,
+            known_output: None,
             facts: None,
         }
     }

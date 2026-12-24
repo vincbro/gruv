@@ -1942,8 +1942,68 @@ proc main() {
     @p.free();
 }
 === E0406
---- none
-Placeholder until `defer` is built.
+--- wrong
+proc main() {
+    defer (&output) {
+    }
+}
+--- right
+proc make() @Result<i32, i32> {
+    defer (&output) {
+    }
+    return Result::Ok(1);
+}
+
+proc main() {
+    let r = make();
+    match @r {
+        Result::Ok(v) => { @v.free(); }
+        Result::Err(e) => { @e.free(); }
+    }
+}
 === E0407
---- none
-Placeholder until `defer` is built.
+--- wrong
+proc main() {
+    defer {
+        return;
+    }
+}
+--- right
+proc main() {
+    let mut i = 0;
+    defer {
+        while i < 3 {
+            i += 1;
+            if i == 2 {
+                break;
+            }
+        }
+    }
+}
+=== E0408
+--- wrong
+raw {
+    #include <stdio.h>
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+proc main() {
+    defer {
+        defer say(1);
+    }
+}
+--- right
+raw {
+    #include <stdio.h>
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+proc main() {
+    defer say(1);
+}

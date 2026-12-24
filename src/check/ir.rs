@@ -495,6 +495,9 @@ pub(crate) enum Stmt {
     Break,
     Continue,
     Return(Option<Expr>),
+    /// Statements that run in a C block of their own: the deferred actions of an exit, in
+    /// front of the `return`, `break` or `continue` they belong to.
+    Block(Box<[Self]>),
 }
 
 /// The enum value that a `match` or `is` looks into, and how it holds it.

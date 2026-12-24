@@ -182,7 +182,13 @@ impl Checker<'_> {
             variant,
             bindings,
             body: then,
-        } = self.arm(&subject, pattern, then)?;
+        } = match self.impossible_arm(&subject, pattern) {
+            Some(empty) => {
+                self.graph.jump();
+                empty
+            }
+            None => self.arm(&subject, pattern, then)?,
+        };
         let then_end = self.graph.current();
         self.graph.branch(split);
         // what the `else` has is the whole value, which was not taken apart: if it owns memory
@@ -190,7 +196,12 @@ impl Checker<'_> {
         if subject.held == Held::Owned && self.module.declarations.owes(subject.info.ty) {
             self.graph.own(&subject.info.local, value.position);
         }
-        let otherwise = self.block(otherwise)?;
+        let otherwise = if self.is_certain(&subject, pattern) {
+            self.graph.jump();
+            Box::default()
+        } else {
+            self.block(otherwise)?
+        };
         let otherwise_end = self.graph.current();
         self.graph.join(&[then_end, otherwise_end]);
         Ok(ir::Stmt::IfIs {
@@ -214,7 +225,13 @@ impl Checker<'_> {
         let mut ends = Vec::with_capacity(arms.len());
         for written in arms {
             self.graph.branch(split);
-            let arm = self.arm(&subject, &written.pattern, &written.body)?;
+            let arm = match self.impossible_arm(&subject, &written.pattern) {
+                Some(empty) => {
+                    self.graph.jump();
+                    empty
+                }
+                None => self.arm(&subject, &written.pattern, &written.body)?,
+            };
             if checked.iter().any(|done| done.variant == arm.variant) {
                 let definition = self.module.declarations.enum_def(subject.enum_id);
                 return Err(Error::DuplicateArm(
@@ -361,6 +378,36 @@ impl Checker<'_> {
             bindings: bindings.into_iter().collect(),
             body: body?,
         })
+    }
+
+    /// The empty arm that stands for one that cannot run, because the value looked at is
+    /// known to be another variant at this exit. `None` if the value is not known, or the arm
+    /// can run.
+    fn impossible_arm(&self, subject: &Subject, pattern: &ast::Pattern) -> Option<ir::Arm> {
+        let (local, known) = self.known_output.as_ref()?;
+        if *local != subject.info.local || !subject.info.fields.is_empty() {
+            return None;
+        }
+        let definition = self.module.declarations.enum_def(subject.enum_id);
+        let (index, _) = definition.variant(&pattern.path.name)?;
+        (index != *known).then(|| ir::Arm {
+            variant: index,
+            bindings: Box::default(),
+            body: Box::default(),
+        })
+    }
+
+    /// Whether the value looked at is known to be the variant of `pattern` at this exit.
+    fn is_certain(&self, subject: &Subject, pattern: &ast::Pattern) -> bool {
+        let Some((local, known)) = self.known_output.as_ref() else {
+            return false;
+        };
+        let definition = self.module.declarations.enum_def(subject.enum_id);
+        *local == subject.info.local
+            && subject.info.fields.is_empty()
+            && definition
+                .variant(&pattern.path.name)
+                .is_some_and(|(index, _)| index == *known)
     }
 
     /// Fails if a `_` in a pattern would throw away data that owns memory.

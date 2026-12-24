@@ -8,6 +8,7 @@ use crate::ast::{self, Position};
 pub(super) fn always_returns(body: &[ir::Stmt]) -> bool {
     body.iter().any(|stmt| match stmt {
         ir::Stmt::Return(_) => true,
+        ir::Stmt::Block(inner) => always_returns(inner),
         ir::Stmt::If {
             then, otherwise, ..
         }

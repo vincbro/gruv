@@ -342,6 +342,14 @@ pub(crate) enum Error {
     CopyPointer(Position, Box<str>),
     #[error("{0}: `{1}` takes no arguments")]
     DisposeArguments(Position, Box<str>),
+    #[error(
+        "{0}: `defer (&output)` is only allowed in the outermost scope of a proc that returns a value"
+    )]
+    DeferOutput(Position),
+    #[error("{0}: `{1}` cannot leave a deferred block")]
+    DeferJump(Position, &'static str),
+    #[error("{0}: a `defer` cannot be written inside a deferred block")]
+    DeferNested(Position),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -464,6 +472,9 @@ impl Error {
             Self::DropsOwner(..) => Code::DropsOwner,
             Self::CopyPointer(..) => Code::CopyPointer,
             Self::DisposeArguments(..) => Code::DisposeArguments,
+            Self::DeferOutput(..) => Code::DeferOutput,
+            Self::DeferJump(..) => Code::DeferJump,
+            Self::DeferNested(..) => Code::DeferNested,
             _ => unreachable!("`code` lists the other errors"),
         }
     }
@@ -579,6 +590,9 @@ impl Error {
             | Self::DropsOwner(position, ..)
             | Self::CopyPointer(position, ..)
             | Self::DisposeArguments(position, ..)
+            | Self::DeferOutput(position, ..)
+            | Self::DeferJump(position, ..)
+            | Self::DeferNested(position, ..)
             | Self::BorrowedByMatch(position, ..) => *position,
             _ => unreachable!("`position` lists the other errors"),
         }

@@ -879,6 +879,11 @@ impl Emitter<'_> {
                 format!("{pad}if ({test}) {{\n{then}{pad}}} else {{\n{otherwise}{pad}}}\n")
             }
             Stmt::Match { scrutinee, arms } => self.match_stmt(scrutinee, arms, indent),
+            Stmt::Block(inner) if inner.is_empty() => String::new(),
+            Stmt::Block(inner) => {
+                let inner = self.block(inner, indent + 1);
+                format!("{pad}{{\n{inner}{pad}}}\n")
+            }
             Stmt::While {
                 condition,
                 step,
@@ -1029,7 +1034,11 @@ impl Emitter<'_> {
             },
             Stmt::Return(None) => "return".to_owned(),
             Stmt::Return(Some(value)) => format!("return {}", self.expr(value, pre)),
-            Stmt::If { .. } | Stmt::IfIs { .. } | Stmt::Match { .. } | Stmt::While { .. } => {
+            Stmt::If { .. }
+            | Stmt::IfIs { .. }
+            | Stmt::Match { .. }
+            | Stmt::While { .. }
+            | Stmt::Block(_) => {
                 unreachable!("`stmt` handles the statements that contain blocks")
             }
         }

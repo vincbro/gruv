@@ -1,0 +1,30 @@
+// exit: 1
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+proc work() i32 {
+    let mut n = 1;
+    defer n = 5;
+    return n.copy();
+}
+
+proc main() i32 {
+    return work();
+}
