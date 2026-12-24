@@ -69,7 +69,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Found:** while adding moves, 2026-12-18.
 - **Hole:** `@player.stats` moves a field out. The spec allows it through `&mut` if the field is restored before the function returns, and for an owner it leaves a partly moved struct. Neither has a rule for the checker yet, so it is an error and `.copy()` is the way out for pure data.
 - **Leaning:** an owner that is partly moved cannot be used as a whole until the field is set again, and the same rule covers `&mut`.
-- **Test:** none yet.
+- **Test:** `own_struct_field_moved_out` and `own_struct_field_freed_alone` pin the error for an owner (`E0348`). A struct that is about to be freed cannot give up one field, and two owners cannot be swapped: see "replacing an owner" below.
 
 ### a value moved on only some paths
 
@@ -77,7 +77,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Found:** while writing the loop check, 2026-12-18.
 - **Hole:** a variable moved in one branch of an `if`, or in the right side of `&&`, is treated as moved afterwards, so using it is an error. That is safe. It is also the whole story only while every value is pure data: once a value owns memory, the spec's rule is that it is freed or moved on every path, and "moved on some" needs a decision. Either a flag at run time (hidden cost, against the spirit of the language) or an error at the join.
 - **Leaning:** an error at the join, so a value is either surely moved or surely still there.
-- **Test:** `structs_moved_in_one_branch` pins the use case. Nothing covers freeing yet.
+- **Test:** `structs_moved_in_one_branch` pins the use case. For owners, `own_branch_frees_in_one_only` and `own_use_after_a_conditional_free` pin the error at the join (`E0400`, `E0401`).
 - **Now:** the checker works moves out over a control flow graph of each proc (`src/check/graph.rs`), where a join unites what each path moved, so "moved on some path" is what the join computes and the leaning above is what the checker does. A path that ends in `return`, `break` or `continue` adds nothing to its join, and a variable given a new value on every path is not moved after them (`flow_new_value_on_every_path`, `flow_moved_on_nested_paths_that_all_return`).
 - **Found while moving to the graph (two programs the old walk accepted that use a moved value):** a loop condition that moves a variable and a body that always returns, then a use of the variable after the loop (`flow_condition_moves_then_body_returns`), and a `continue` after a move when the loop's step uses the variable (`flow_step_uses_value_moved_before_continue`). Both are errors now.
 
@@ -113,11 +113,12 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### `*c::void` can be copied, leaked and freed twice
 
-- **Status:** open
+- **Status:** closed
 - **Found:** while building `*c::void`, 2026-12-18.
 - **Hole:** `p.copy()` works on a `*c::void` as it does on a number, so `release(p.copy()); release(p.copy());` compiles and frees twice, and a pointer that is never released leaks. `tests/programs/ptr_round_trip.gruv` shows the pattern, with the last use moved.
 - **Leaning:** `*c::void` is not `Copy`, and `Box` owns it and releases it once.
-- **Test:** none yet.
+- **Decision:** every pointer is an owner (flag 45 of `book.md`): `.copy()` on one is `E0404`, and one that is not freed, moved or leaked on every path is `E0400`.
+- **Test:** `own_copy_of_a_pointer`, `own_double_free`, `own_forgotten` and `own_use_after_free`.
 
 ### a parameter that has the name of a C macro
 
@@ -375,3 +376,59 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Observed:** exit 1, "the C compiler rejected the generated code" with `expected a field designator`, and a note that `EOF` was expanded from a macro of `_stdio.h`. **Expected:** it compiles, since the name is a valid variant name (uppercase, not a Gruv keyword), or it is an error in Gruv that names the variant.
 - **Leaning:** prefix the union members (`.as.v_EOF._0`), as the tags and the types are prefixed already, so that no name of the program can meet a macro. The same holds for a struct or an enum whose short name (`typedef`ed for raw code) is a macro or a type of the C library, such as `struct NULL` or `enum FILE` with `#include <stdio.h>`: that is the entry about a raw text that defines a name the generated code uses.
 - **Test:** none, since the suite cannot hold a program that should compile and does not. `tests/programs/attack3_enum_variants_named_like_c_keywords.gruv` pins the names that work.
+
+### replacing an owner, swapping two and taking one field out
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building ownership (step C7), 2026-12-24.
+- **Hole:** `p = alloc(8);` over an owner that still holds memory (`E0402`), `w.inner = make();` on a struct field (always `E0402`, since a field cannot be freed alone) and `@w.inner` out of a struct that is about to be freed (`E0348`) are rejected, although each is safe when the old value is freed or taken first. The checker has no partial moves, no `replace` and no `swap`, so a list that grows its buffer cannot be written in Gruv yet.
+- **Leaning:** a built-in `replace(&mut place, value)` that returns the old value as an owner, and partial moves tracked per field.
+- **Test:** `own_overwritten`, `own_struct_field_overwritten`, `own_loop_overwrites_an_owner` and `own_struct_field_moved_out` pin today's errors; `own_loop_replaces_an_owner_after_freeing_it` is the way out.
+
+### every pointer is an owner, so a pointer into memory you do not own has no type
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building ownership (step C7), 2026-12-24.
+- **Hole:** `*T` and `@*T` are one type in the checker, and it owes a free. A raw function that returns `strchr(s, c)`, a pointer into a buffer or a static table has to claim `@*c::void`, and then the program must free or leak a pointer it does not own, which for a `free` is undefined behavior. Nothing marks which pointers really own memory, and nothing checks the claim of a `raw` signature.
+- **Leaning:** a non-owning pointer type, or a borrow of a pointer with a tag for how long its target lives.
+- **Test:** `own_moved_into_raw` and `ptr_in_a_struct` show the owning form; there is no program for the missing type.
+
+### `_` in a `match` over owning data and a discarded owning result
+
+- **Status:** decided (a default, `book.md` flag 47)
+- **Found:** while building ownership (step C7), 2026-12-24.
+- **Hole:** `_` would drop what an arm does not name and a call used as a statement would drop its result, both without a `free`. Both are `E0403`. That also rejects safe code: `match @slot { Slot::Full(_) => .. }` when the pointer inside could be freed by the cleanup of the whole value, and `make();` when the result is meant to leak.
+- **Leaning:** `_` frees what it drops (the generated cleanup exists), and `@make().leak()` says the other.
+- **Test:** `own_enum_match_owned_underscore` and `own_result_thrown_away`.
+
+### the generated cleanup does not call a user `free`
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building ownership (step C7), 2026-12-24.
+- **Hole:** a type with a proc `free` of its own (a file handle that closes a descriptor) is freed by that proc when written `@f.free()`, but a struct that holds it is freed by generated C that frees pointers only. The built-in `free` of the holder is therefore `E0409`, and the holder has to be freed by hand, field by field, which `E0348` forbids. So a holder of a type with custom cleanup can only be freed by its own custom `free` that moves the fields out, which also cannot be written yet (see "replacing an owner").
+- **Leaning:** the generated cleanup calls the user `free` of a field's type, and a type with a custom `free` is freed by it whenever it is dropped.
+- **Test:** `own_custom_free_hidden_inside_a_struct` pins the error, `own_custom_free_is_called_by_the_method` and `own_custom_free_can_be_forgotten` the rest.
+
+### `defer (&output)` cannot tell which variant a built value is
+
+- **Status:** open (rejects safe programs)
+- **Found:** while building `defer` (step C7), 2026-12-24.
+- **Hole:** the spec's cleanup that frees a resource on `Err` only reads `output` with `if &output is Result::Err(..)`. The checker knows the variant only when the `return` builds a literal one (`return Result::Err(e)`); for `return value;` where `value` was built earlier it has no proof, checks both arms at every exit and rejects the arm that does not free (`E0400`). The spec's own example is of that second kind.
+- **Leaning:** record the variant of a local at its construction and carry it through moves, or let `?` be the early exit that makes the variant known.
+- **Test:** `own_defer_output_frees_only_on_an_error` (a literal `return`) is accepted and `own_defer_output_error_path_is_freed` shows the form that works.
+
+### an impossible arm of `defer (&output)` is skipped, not checked
+
+- **Status:** open
+- **Found:** while building `defer` (step C7), 2026-12-24.
+- **Hole:** when the `return` builds `Result::Ok(..)`, the arm for `Err` in the deferred block is not checked at that exit, and a mistake in it (a use of a moved value) shows only at an exit where its variant is possible. If every exit builds `Ok`, an error in the `Err` arm is never reported. The program is safe, since the arm never runs, but the mistake sits in the source.
+- **Leaning:** check the arm once at its place in the source with every owner assumed present.
+- **Test:** `own_defer_output_with_match`.
+
+### what `?` needs from `defer` and early returns
+
+- **Status:** open
+- **Found:** while building `defer` (step C7), 2026-12-24.
+- **Hole:** `?` is not built (flag 43), and the spec leaves open what the deferred code of a `?` sees. A `?` is one more exit, so `defer` can run at it with the same replay, and `defer (&output)` would see the `Err` that `?` returns, so the variant is known there. The spec does not say what `?` does with owners already moved into the failing expression (they are the callee's), with the temporaries of that expression, or whether a `?` inside a deferred block is an error as `return` is (`E0407`).
+- **Leaning:** `?` lowers to `match` with a `return Result::Err(..)`, which the graph and `defer` already handle.
+- **Test:** none; `own_defer_return_inside` pins that `return` in a deferred block is an error today.

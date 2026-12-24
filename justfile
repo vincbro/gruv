@@ -131,7 +131,7 @@ c file:
     echo "wrote:"
     printf '  %s\n' "$folder"/*.[ch]
 
-# Build every program in tests/programs/ and every book example with ASan and UBSan and run
+# Build every program in tests/programs/, every book example and every program of examples/ with ASan and UBSan and run
 # it, then build it again and check it for leaks with macOS `leaks`. The canaries are programs
 # that are wrong on purpose: the recipe fails if a pass stops finding them.
 check-memory:

@@ -8,7 +8,7 @@ A small systems language that compiles to C23. It keeps C's performance and adds
 
 - **Visible intent.** `&` lends, `@` gives and `mut` grants write access. Nothing is silently copied or cloned.
 - **Ownership manages lifetimes, not exclusive mutation.** Within a thread, several mutable borrows may coexist.
-- **Explicit cleanup.** There is no RAII. You `free`, move or `leak` every owner, and the compiler fails the build if a path doesn't.
+- **Explicit cleanup.** There is no RAII. You `free`, move or `leak` every owner, and the compiler fails the build if a path doesn't (`E0400`). `defer` runs a cleanup at every exit. The V0 compiler does this for every pointer, and for structs and enums that hold one.
 - **One mental model.** Stack and heap values follow the same rules.
 - **No null.** Absence is `Maybe<T>`, and failure is `Result<T, E>`.
 - **Unchecked work is marked.** C interop and raw pointers live in `raw` blocks and functions. A `raw` function is trusted, like `unsafe` in Rust, and is the first place to look when something breaks.

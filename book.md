@@ -578,7 +578,7 @@ proc main() i32 {
 }
 ```
 
-> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. (The compiler finds this by following every path of a proc, with a join where paths meet. A path that ends in `return`, `break` or `continue` doesn't count at the join.) That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and "moved on some paths" needs an answer: an error at the join (my leaning) or a hidden flag at run time. Do you want the language to ever have the hidden flag?
+> **⚑ Flag 11: a value moved on only some paths.** If a branch moves `p` and the other doesn't, the compiler treats `p` as moved afterwards, which is safe. (The compiler finds this by following every path of a proc, with a join where paths meet. A path that ends in `return`, `break` or `continue` doesn't count at the join.) That is fine while everything is plain data. When values own memory, the spec's rule is "freed, moved or leaked on every path", and the compiler takes the error at the join: an owner that is freed on some paths only is `E0400`, and using it after is `E0344` or `E0401` (flag 45). Do you want the language to ever have the hidden flag?
 
 > **⚑ Flag 12: moving out of a field.** `@p.stats` is an error today. The spec allows moving a field out of a `&mut` if it is put back before the function ends, and for an owner it would leave a half-moved struct. I didn't want to invent the rules, so for plain data the answer is `.copy()`. See `HOLES.md`.
 
@@ -835,7 +835,7 @@ An enum whose variants hold only pure data is pure data: it can `has Copy` (the 
 
 > **⚑ Flag 31 (default taken): a borrowing `match` locks the variable.** Inside the arms it cannot be moved, assigned or borrowed with `&mut`, and a field of it cannot be written (`E0384`), because the names are borrows that last past one call and the checker has no way yet to see that the data they point at is still there. This is stricter than it needs to be, and goes away with the keys for borrows that last.
 
-> **⚑ Flag 32 (default taken): `if @value is ..` moves `value` on both branches.** The `else` cannot use it, since what is left (the spec's `? (rest)`) is not built, and a consumed value that was not taken apart would never be freed.
+> **⚑ Flag 32 (default taken): `if @value is ..` moves `value` on both branches.** The `else` cannot use it, since what is left (the spec's `? (rest)`) is not built, and a consumed value that was not taken apart would never be freed. If the enum holds a pointer, the `else` owns the value again so it can be freed or moved (flag 48).
 
 > **⚑ Flag 33 (default taken): a `pub enum` is open, and `==` is not allowed.** Whoever can see the enum can make and match its variants, as with Rust's enums, because the data of a variant has no privacy of its own. `==` on an enum is an error (a bare variable is `E0341`, a borrow is `E0313`), like on a struct, until `has Eq` exists. A proc whose first parameter is an enum of its own file is called with a dot, like a struct's method.
 
@@ -1107,7 +1107,7 @@ proc main() {
 
 The escapes are `\n`, `\t`, `\r`, `\0`, `\\` and `\"`, and a literal ends on its line.
 
-**Raw pointers are `*`, and `&` is a different thing.** `&` is a checked borrow, with a tag for where its data lives and for how long, so it can't be kept in a field and can't be freed. `*c::void` is an unchecked `void *`: it can be held, passed, returned and kept in a field, and there is nothing else you can do with it (no arithmetic, no dereference). Only `raw` code looks at what it points to. `*c::char` and the other `c::` types work the same. That is enough to wrap the allocator:
+**Raw pointers are `*`, and `&` is a different thing.** `&` is a checked borrow, with a tag for where its data lives and for how long, so it can't be kept in a field and can't be freed. `*c::void` is an unchecked `void *`: it can be held, passed, returned and kept in a field, and there is nothing else you can do with it (no arithmetic, no dereference). Only `raw` code looks at what it points to. `*c::char` and the other `c::` types work the same. A pointer is also an owner: it is moved with `@`, lent with `&` (a `&*c::void` is a `void * const *` in C, so a raw function reads the pointer as `*p`) and it has to be freed or leaked before its variable goes out of scope (flag 45). That is enough to wrap the allocator:
 
 ```gruv
 // exit: 77
@@ -1161,11 +1161,105 @@ proc main() i32 {
 }
 ```
 
+**Owning memory: `free`, `leak` and `defer`.** Every pointer owes a `free`. Writing `@p.free()` frees what `p` holds, and `@p.leak()` says on purpose that it is never freed. Either one ends the duty, and so does moving `p` into a proc that frees it or into a struct that is freed later. The checker follows every path of a proc, and a pointer that is still owned where its variable goes out of scope, at a `return`, at a `break` or at the end of the proc is an error (`E0400`), with the line of its last use. Using a value after it was freed, moved or leaked is `E0401` or `E0344`, and a second `free` is the same error.
+
+```gruv
+// exit: 5
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw put(p: &*c::void, value: u8) {
+    *(uint8_t *)*p = value;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+proc main() i32 {
+    let p = alloc(4);
+    put(&p, 5);
+    let got = get(&p);
+    if got == 5 {
+        @p.free();
+        return 5;
+    }
+    @p.free();
+    return 1;
+}
+```
+
+Forget the `free` on one path and the program does not compile:
+
+```gruv
+// error: `p` owns memory
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc main() i32 {
+    let p = alloc(4);
+    if true {
+        @p.free();
+    }
+    return 0;
+}
+```
+
+A struct or an enum that holds a pointer owes one too, and is freed, moved or leaked as a whole: `@w.free()` frees every pointer inside it, in field order, and the compiler writes that cleanup in C. Pure data (numbers, `bool`, structs of them) owes nothing, so `free` on it does nothing but move it. A field cannot be moved out and an owner field cannot be given a new value (`E0348`, `E0402`), because that would leave a struct half freed or forget what it held.
+
+`defer` runs a statement or a block at every exit of the block it is written in, last written first, so one `free` covers an early `return` too:
+
+```gruv
+// exit: 3
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return malloc(bytes);
+}
+
+proc pick(early: bool) i32 {
+    let scratch = alloc(8);
+    defer @scratch.free();
+    if early {
+        return 3;
+    }
+    return 4;
+}
+
+proc main() i32 {
+    return pick(true);
+}
+```
+
+`defer (&output) { .. }` also gets a borrow of the value being returned, so the cleanup can look at what is on its way out. It is only allowed in the outermost block of a proc that returns a value (`E0406`), a deferred block cannot `return`, `break` or `continue` out of itself (`E0407`) and cannot hold another `defer` (`E0408`).
+
+> **⚑ Flag 45 (default taken): every pointer is an owner, and there is no non-owning raw pointer.** `*T` and `@*T` are the same type, and a pointer, a struct or enum that holds one and a type parameter all owe a free. Pure data is what is left. This closes the hole of `*c::void` being copied (flag 16, `.copy()` on a pointer is `E0404`), and the price is that a raw function that hands out a pointer into memory it does not own (a `strchr` result, a pointer into a buffer) has no type to give it: it returns `@*c::void` and the program has to treat it as an owner, or keep the result inside `raw`. A `&*c::void` borrow is how a raw function reads a pointer without taking it. Open: whether a second, non-owning pointer type is wanted, and whether it needs the tags of `trust-spec.md`.
+
+> **⚑ Flag 46 (default taken): `free` and `leak` are built-in methods, and `leak` is kept reachable.** `@x.free()` is the C `free` of every pointer in `x`, except that a proc called `free` in the module that defines the type, taking that type first, wins for an explicit call. The generated cleanup of a struct that holds such a type does not call it, so the built-in `free` over it is `E0409`: free the inner value first or leak it. `@x.leak()` stores each pointer in a list that a global points to (`gruv_keep`), so a leak on purpose still shows as reachable to `leaks` and the sanitizers and a real leak does not. Open: whether the generated cleanup should call a user `free` (that needs the call inside generated C), whether `leak` may keep that list, and the spelling `@x.leak()`.
+
+> **⚑ Flag 47 (default taken): no partial moves, no overwriting owners, no discarded owners.** Moving or freeing a field is `E0348`, so a struct is freed, moved or leaked whole. Giving a variable or field that still owns memory a new value is `E0402`, and a call whose result owns memory and is dropped is `E0403`, and so is `_` in a `match` over owning data. Each would lose a pointer without a word. The cost is that replacing a field, swapping two values and taking one field out of a struct that is about to be freed need a rule that the spec has not written (an `@mut` replace that returns the old value, or a partial move that is tracked per field).
+
+> **⚑ Flag 48 (default taken): the `else` of `if @x is ..` owns the value again if it owes.** Flag 32 said both branches move the value. For an enum that holds a pointer the `else` has to free or move the whole value, since nothing took it apart, so it is owned again there. Pure data stays moved in both. Open: this is a stand-in for `? (rest)`.
+
+> **⚑ Flag 49 (default taken): `defer` is checked again at every exit that runs it.** The body is kept with the names visible where it was written and checked once more at each `return`, `break`, `continue` and block end it runs at, so a `free` in it frees whatever is owned at that exit. A `return` of a value is lowered to a temporary, then the deferred code, then the return of the temporary. When the returned value is a literal variant (`return Result::Ok(x)`), `defer (&output)` knows which variant and skips the arms for the others, which is how the spec's "free on `Err` only" cleanup reads; when the value was built before the `return` it gives no proof, and the pattern is rejected. Open for `?`: a `?` that returns early is one more exit that runs the deferred code with a value whose variant is known, so it can use the same replay, but what `?` hands to `output` and what it does with owners already moved into the failing expression is not written (`HOLES.md`).
+
 **Errors in C text point at your file.** The compiler writes a `#line` directive before every raw text, so the C compiler names the `.gruv` file and the line you wrote. The language compiler never parses the C. The plan for the language server is that inside a raw block it hands completion, hover and errors to a C language server (clangd), pointed at the generated file and mapped back through those `#line` directives.
 
 > **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw functions that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
 
-> **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. A struct that holds a pointer can no longer be given `Copy` (flag 24), so only the pointer on its own can still be copied. Until then it is an open hole (`HOLES.md`).
+> **⚑ Flag 16 (decided and built): `*c::void` cannot be copied.** `.copy()` on a pointer is `E0404`, a pointer is moved with `@` and has to be freed or leaked. It was open while a double free compiled. See flag 45.
 
 > **⚑ Flag 17 (decided): short names for a file's structs in raw text.** Raw text can write `Point`, because the compiler adds `typedef gs_shapes__Point Point;` for the file's structs. A clash with a header is a loud C error. Open: structs of other files still need the long name, `gs_other__Point`.
 
@@ -1218,15 +1312,15 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct or an enum comes out of `gruv.h`, where all the types are.
 
-> **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet.
+> **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet. A parameter taken with `@` is the one that takes over the duty to free what it holds, so there is no extra field for ownership.
 
 `gruv inspect file.gruv 12` (or `12:5`) prints, as JSON, what the compiler knows at line 12: the variables in scope at the statement that starts there, each with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path or not) and where it was moved, and its last use. `--name x` gives the same for a variable called `x`, and for a proc, what it calls and what calls it, and for a struct its fields. A program with errors prints them instead.
 
-> **⚑ Flag 25 (open): what `gruv inspect` says.** The state at a line is the state at the last statement that starts at or before it (and the column), so a line that continues a statement or closes a block gets that statement's. "Moved" is read from the same graph as the move errors, and a move on only some of the paths that reach a point is `some_path`. What a variable owes is said only as "still owned" or "moved", because nothing is freed automatically yet, and a struct is not said to be pure data, because the compiler does not know. A parameter is declared at its type. With errors, a line gets the errors at or before it.
+> **⚑ Flag 25 (open): what `gruv inspect` says.** The state at a line is the state at the last statement that starts at or before it (and the column), so a line that continues a statement or closes a block gets that statement's. "Moved" is read from the same graph as the move errors, and a move on only some of the paths that reach a point is `some_path`. What a variable owes is said as `due` and `due_after` (no, on some path or on every path, with the line of its last use) and `disposal` (moved, freed or leaked), next to the older `owner` text. Pure data owes nothing, so its `due` is always no. A parameter is declared at its type. With errors, a line gets the errors at or before it.
 
-> **⚑ Flag 26 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure, and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
+> **⚑ Flag 26 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure and an owner (flag 45), and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
 
-`gruv diff old.gruv new.gruv` says what a change did to the guarantees, one line per change: `file:line: kind item: detail`, or `no changes to the guarantees`. Both programs must pass `check`, otherwise it prints their errors and no diff. It reports a `raw` function or `raw { }` block that is new or gone (`raw_added`, `raw_removed`), more or fewer `.copy()` calls in a body and `has Copy` on a struct (`copy_added`, `copy_removed`), a `func` that became a `proc` and back (`func_became_proc`, `proc_became_func`), more or fewer `#x` freezes in a body and a parameter or field that gained or lost `#` (`freeze_added`, `freeze_removed`), a parameter that now moves or borrows differently, such as `&` to `&mut` (`param_changed`), a changed return type, parameter types or fields (`signature_changed`), procs, funcs and structs that are new or gone (`item_added`, `item_removed`) and `pub` or `open` changes (`visibility_changed`). Layout and comments are no change. `--json` prints what the `diff` tool of `gruv mcp` returns, with `old` and `new` as source or `old_path` and `new_path`. There is no `leak` yet, so nothing reports one.
+`gruv diff old.gruv new.gruv` says what a change did to the guarantees, one line per change: `file:line: kind item: detail`, or `no changes to the guarantees`. Both programs must pass `check`, otherwise it prints their errors and no diff. It reports a `raw` function or `raw { }` block that is new or gone (`raw_added`, `raw_removed`), more or fewer `.copy()` calls in a body and `has Copy` on a struct (`copy_added`, `copy_removed`), a `func` that became a `proc` and back (`func_became_proc`, `proc_became_func`), more or fewer `#x` freezes in a body and a parameter or field that gained or lost `#` (`freeze_added`, `freeze_removed`), more or fewer `.leak()` calls (`leak_added`, `leak_removed`), a parameter that now moves or borrows differently, such as `&` to `&mut` (`param_changed`), a changed return type, parameter types or fields (`signature_changed`), procs, funcs and structs that are new or gone (`item_added`, `item_removed`) and `pub` or `open` changes (`visibility_changed`). Layout and comments are no change. `--json` prints what the `diff` tool of `gruv mcp` returns, with `old` and `new` as source or `old_path` and `new_path`. More or fewer `.leak()` calls in a body, including inside a `defer`, are `leak_added` and `leak_removed`.
 
 > **⚑ Flag 34 (default taken): what `gruv diff` compares.** Items are matched by `module::name`, and the entry file of each program is one module whatever it is called, so `old.gruv` and `new.gruv` are compared by their items. Parameters are matched by position, an unnamed `raw { }` block by its text (and shown as `module::raw#N`, its place in the file), and `.copy()` and `#x` are counted per body, so moving one inside a body is no change. If a program has errors, the answer is its errors (the old program's if both) and no diff. The command exits with 0 whenever it could compare. Open: whether a changed `raw` function body should be a change, whether an argument can be a folder or an ore, and whether the old and the new program should be told apart when both have errors.
 
@@ -1236,11 +1330,10 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 
 - **Strings, `List`, the heap, `io`**, shaped after Rust's `std`. See flag 15.
 - **Borrows that live longer than a call** (`let view = &p`, returned borrows, borrowed fields) and the keys that make them safe. See flag 10 and `trust-spec.md`.
-- **Anything on the heap.** `@*T`, `List`, `free`, `leak`, the "freed, moved or leaked on every path" check and `defer`.
+- **Anything on the heap in Gruv itself.** `Box`, `List` and `String` over the owners of flag 45. `free`, `leak`, the check on every path and `defer` are built.
 - **`?`**, handler blocks, `out`, and the parts of enums that need them: a catch-all arm, `? (rest)`, narrowed enums. `Maybe` and `Result` exist, see flags 41 to 44.
 - **Bounds (`<T has Clone>`) and abilities beyond `Copy`, closures.** Generic structs, enums and procs are built, see flags 35 to 40.
 - **`for` loops, arrays and slices.**
-- **`raw` and C interop.**
 - **Threads**, which freezing is for.
 
 ## Flags: the questions in one place
@@ -1257,12 +1350,12 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 8 | `==` on structs? | **Decided** through an ability (`has Eq`), not built. |
 | 9 | `let mut` and `mut` values: two permissions or one? | **Decided:** two, on purpose. |
 | 10 | Borrows that live longer than a call. | **Decided** in direction: tags for where the data lives and for how long. Not built. |
-| 11 | Values moved on some paths only, once they own memory. | Open. Treated as moved. |
+| 11 | Values moved on some paths only, once they own memory. | **Default taken:** an error at the join (`E0400`). Open. |
 | 12 | Moving a field out of a struct. | Open. Error: use `.copy()`. |
 | 13 | `@mut` method receivers, a user `copy`, methods without an import. | Open. Error, built-in wins, error. |
 | 14 | How much `mut` it takes to write a nested field. | Open. Every field on the way. |
 | 15 | How the standard library gets built on `raw` procs. | Open. |
-| 16 | `*c::void` can be copied, so a double free compiles. | Open. |
+| 16 | `*c::void` can be copied, so a double free compiles. | **Decided and built:** `E0404`; see 45. |
 | 17 | Raw code names Gruv structs in C. | **Decided:** short names for the file's own structs. |
 | 18 | `func` for functions with no side effects. | **Decided and built:** the call rule and no `&mut`. |
 | 19 | Tags in brackets, `[in -> out]` and `was`. | Proposal. See `trust-spec.md`. |
@@ -1271,14 +1364,14 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 | 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
-| 25 | What `gruv inspect` says and how it is asked. | Open. The last statement that starts at or before the line; moved on every path or some path; owner only "still owned" or "moved". |
+| 25 | What `gruv inspect` says and how it is asked. | Open. The last statement that starts at or before the line; moved on every path or some path; `due` and `disposal` for owners. |
 | 26 | Is a `c::` type pure data? | **Default taken:** yes, like a number. Open. |
 | 27 | A variant with several values. | **Default taken:** `Rect(i32, i32)`, bound by position. Open. |
 | 28 | A catch-all arm in `match`. | **Default taken:** none, every variant is named once. Open. |
 | 29 | `match` and `if ... is` as expressions. | **Default taken:** statements only. Open. |
 | 30 | What a `match` can look at. | **Default taken:** a variable or field with `&` or `@`, a borrow or a frozen value. Open. |
 | 31 | Moving or writing what a `match` borrows. | **Default taken:** an error in the arms. Open. |
-| 32 | The value after `if @x is ..`. | **Default taken:** moved on both branches. Open. |
+| 32 | The value after `if @x is ..`. | **Default taken:** moved on both branches; owned again in the `else` if it owes (48). Open. |
 | 33 | Who can build an enum, and `==` on one. | **Default taken:** a `pub enum` is open, `==` is an error. Open. |
 | 34 | What `gruv diff` compares and how it is asked. | **Default taken:** items by `module::name` with the entry file as one module, parameters by position, `raw` blocks by text, counts per body, errors and no diff if a program does not check. Open. |
 | 35 | What a type argument can be. | **Default taken:** a plain type, `T` or `@T`. Open. |
@@ -1291,5 +1384,10 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 42 | Methods of `Maybe` and `Result`. | **Default taken:** none, `match` instead. |
 | 43 | `?`, handler blocks, `out`, `? (rest)`, narrowed enums. | **Open:** not built. |
 | 44 | `Maybe::None` with nothing to give `T`. | **Default taken:** `E0387`. |
+| 45 | Which values owe a free. | **Default taken:** every pointer, and what holds one; no non-owning raw pointer. Open. |
+| 46 | What `free` and `leak` are. | **Default taken:** built-in methods; a user `free` wins for an explicit call; `leak` keeps the pointer reachable; `E0409`. Open. |
+| 47 | Partial moves, overwriting owners, discarded owners. | **Default taken:** all errors (`E0348`, `E0402`, `E0403`). Open. |
+| 48 | The `else` of `if @x is ..` over an owning enum. | **Default taken:** owns the value again. Open. |
+| 49 | How `defer` is checked. | **Default taken:** replayed at every exit; `defer (&output)` knows a literal variant only. Open. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
