@@ -114,7 +114,10 @@ fn file_name(name: &str) -> PathBuf {
     PathBuf::from(format!("{name}.gruv"))
 }
 
-fn load_sources(entry: Source<'_>, imports: &[Source<'_>]) -> driver::Result<Vec<Loaded>> {
+pub(crate) fn load_sources(
+    entry: Source<'_>,
+    imports: &[Source<'_>],
+) -> driver::Result<Vec<Loaded>> {
     driver::check_module_name(entry.name)?;
     let first = driver::parse_file(entry.name, &file_name(entry.name), entry.text)?;
     driver::load_imports(first, |importer, import| {

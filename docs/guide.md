@@ -529,6 +529,10 @@ The server tells the agent to call `learn` first. The tools are built so far:
 
 What `learn` teaches is what the compiler does today, from the book built into the binary, which is less than this guide describes. What `inspect` says about what is due for an owner is only "still owned" or "moved", since nothing is freed automatically yet. The design is in [`toolchain-spec.md`](../toolchain-spec.md).
 
+### Using Gruv from an editor
+
+`gruv lsp` is a language server (the lamp) for editors, over the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) on standard input and output. It shows the errors of `gruv check` with their codes as you type, hover on a proc, struct, variable or parameter, and go to definition, also across files (`player::spawn`). Completion is not built. [`editors/lsp.md`](../editors/lsp.md) has the setup for wend, and the command and arguments (`gruv lsp`) for any other editor.
+
 ## Open questions
 
 These are undecided. See the spec for the current list.

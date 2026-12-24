@@ -6,6 +6,7 @@ mod code;
 mod driver;
 mod emit;
 mod lexer;
+mod lsp;
 mod mcp;
 mod parser;
 mod query;
@@ -60,6 +61,9 @@ enum Command {
     },
     /// Serve the tools to a coding agent over the Model Context Protocol, on stdin and stdout.
     Mcp,
+    /// Serve editors over the Language Server Protocol, on stdin and stdout: errors, hover and
+    /// go to definition.
+    Lsp,
     /// Print the C generated for the whole file, some lines of it or one function or struct,
     /// with a `// from file.gruv:LINES` line before each part. Nothing is built.
     #[command(name = "c")]
@@ -116,6 +120,7 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Learn { topic } => learn(topic.as_deref()),
         Command::Search { query } => Ok(search(&query.join(" "))),
         Command::Mcp => serve(),
+        Command::Lsp => serve_editor(),
         Command::ShowC {
             file,
             lines,
@@ -254,6 +259,11 @@ fn search(query: &str) -> ExitCode {
 fn serve() -> anyhow::Result<ExitCode> {
     mcp::serve().context("the connection to the client failed")?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn serve_editor() -> anyhow::Result<ExitCode> {
+    let clean = lsp::serve().context("the connection to the editor failed")?;
+    Ok(exit_code(clean))
 }
 
 fn build(file: &Path) -> anyhow::Result<ExitCode> {
