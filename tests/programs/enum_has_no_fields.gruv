@@ -1,0 +1,11 @@
+// error: `a` is `Shape`, which has no fields
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    return a.x;
+}

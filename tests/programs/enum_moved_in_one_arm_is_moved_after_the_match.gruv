@@ -1,0 +1,24 @@
+// error: `s` was moved and cannot be used
+struct Point {
+    x: @i32,
+}
+
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc eat(p: @Point) { }
+
+proc main() i32 {
+    let s = Point { x: 1 };
+    let a = Shape::Circle(1);
+    match &a {
+        Shape::Circle(r) => { eat(@s); }
+        Shape::Square(q) => { }
+        Shape::Empty => { }
+    }
+    eat(@s);
+    return 0;
+}

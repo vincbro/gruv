@@ -1,0 +1,11 @@
+// error: expected `i32`, found `bool`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Circle(true);
+    return 0;
+}

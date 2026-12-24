@@ -102,7 +102,7 @@ proptest! {
         let files = super::emit(
             &module("main", &main, &declarations),
             &[module("other", other, &declarations)],
-            declarations.structs(),
+            declarations.types(),
         )
         .files;
         prop_assert_eq!(c_compiler_errors(&files), "");

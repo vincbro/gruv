@@ -1,0 +1,18 @@
+// error: `a` is borrowed by the `match` or `is` it is in
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc eat(s: @Shape) { }
+
+proc main() i32 {
+    let a = Shape::Circle(1);
+    match &a {
+        Shape::Circle(r) => { eat(@a); }
+        Shape::Square(s) => { }
+        Shape::Empty => { }
+    }
+    return 0;
+}

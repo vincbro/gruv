@@ -1,0 +1,13 @@
+// error: does not cover `Shape::Circle`, `Shape::Square`, `Shape::Empty`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    match &a {
+    }
+    return 0;
+}

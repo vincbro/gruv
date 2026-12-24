@@ -6,7 +6,7 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 
 - `gruv check FILE` prints every error with a code (`E0344`) and the places that led to it, or `ok: no errors in FILE` when there are none (the `check` tool returns `ok: true`). `gruv explain E0344` says what a code means, with a wrong and a right program. In this server: the `check` and `explain` tools.
 - `gruv run FILE` compiles and runs, `gruv build FILE` writes the C to `build/NAME/`.
-- `gruv signature FILE [NAME]` says how each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), what it returns, whether it is `pub` or `raw`, and what the structs hold, as JSON. `gruv c FILE [--lines A-B | --item NAME]` prints the C that part became, with the Gruv lines it came from. In this server: the `signature` and `c` tools. Use `signature` before calling a proc you did not write, and `c` to see what `raw` or a borrow turned into.
+- `gruv signature FILE [NAME]` says how each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), what it returns, whether it is `pub` or `raw`, and what the structs and enums hold, as JSON. `gruv c FILE [--lines A-B | --item NAME]` prints the C that part became, with the Gruv lines it came from. In this server: the `signature` and `c` tools. Use `signature` before calling a proc you did not write, and `c` to see what `raw` or a borrow turned into.
 - `gruv inspect FILE LINE[:COL]` says what the compiler knows at a line: each variable in scope with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path, or not) and where, and its last use. `gruv inspect FILE --name X` does the same for a variable, and for a proc (signature, what it calls, what calls it) or a struct (fields, abilities). In this server: the `inspect` tool. Use it when `check` says a value was moved and you want to see which paths moved it.
 - `gruv run` and `gruv build` print each error once, in the same form as `check`.
 - Write the program, check it, read the codes, fix, repeat. Don't guess a fix for an error you don't understand: call `explain`.
@@ -96,6 +96,40 @@ The same goes for numbers, which are values like any other: `let b = a;` is an e
 - Methods: a proc whose first parameter is a struct of its own file is called with a dot. `c.bump()` borrows `c`, and one that takes ownership must be written `@c.finish()`.
 - Fields are `name: @i32,` (owned) and are private to their file unless the struct is `pub open struct`. Moving a field out of a struct is not supported: use `.copy()`.
 
+## Enums, `match` and `if ... is`
+
+A variant is always written with its enum, to make it and to look at it. A variant holds any number of values, and a `match` names every variant once (no catch-all, `E0381`):
+
+```gruv
+// exit: 6
+enum Shape {
+    Circle(i32),
+    Rect(i32, i32),
+    Empty,
+}
+
+func area(shape: &Shape) i32 {
+    match shape {
+        Shape::Circle(r) => { return 3 * r.copy() * r.copy(); }
+        Shape::Rect(w, h) => { return w.copy() * h.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let a = Shape::Rect(2, 3);
+    if &a is Shape::Circle(r) {
+        return 1;
+    }
+    return area(&a);
+}
+```
+
+- `match &a` (or a borrow that was passed in, as `shape` above) makes the names in the arms borrows: read a number with `r.copy()`. `match @a` consumes `a`, and the names own what they take. `_` takes a value and does not name it.
+- An arm is a block, or one statement and a comma (`Shape::Empty => return 0,`). `match` is a statement, not a value.
+- While a borrowing `match` or `if ... is` runs, the variable cannot be moved or written (`E0384`). `&mut` and the result of a call cannot be matched yet (`E0383`).
+- `has Copy` on an enum needs every value in it to be pure data that has `Copy`. `==` on an enum is an error.
+
 ## Raw: how to print and talk to C
 
 `raw { .. }` pastes C into the generated file, and `raw name(..) { .. }` is a function with a C body, with no `func` or `proc` in front. Callers use it like any function, and the C text is not checked by gruv. Types from C are `c::int32_t`, `c::char` and so on, a string literal is a `&c::char`, and `*c::void` is a raw pointer.
@@ -129,7 +163,7 @@ Each of these comes from writing Rust, with the code you get and the fix:
 | `eat(@p); eat(@p);` | `E0344` moved | borrow with `&p`, or copy with `p.copy()` |
 | `let r = &mut q;` or `let v = &p;` | `E0343` | pass the borrow straight to a call: `poke(&mut q)` |
 
-- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `match`, `Vec`, `String`, `println!`, generics, enums, traits, closures, arrays or `for`. Procs, structs, `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
+- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, generics, `Maybe`, `Result`, `?`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
 - **A bare variable where a mark is needed.** `let b = a;`, `f(p)` and `return p;` need `@p`, `&p` or `p.copy()` (`E0341`, `E0352`, `E0353`). `return n;` with a number needs `return n.copy();`.
 - **Using something after `@`.** `@p` gives it away: any later use of `p` is `E0344`. Copy it instead, or reassign a `let mut`.
 - **`Point has Copy;` is separate from the struct**, after its closing brace, with a semicolon.

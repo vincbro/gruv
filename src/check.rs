@@ -8,6 +8,7 @@ mod flow;
 mod fuzz;
 mod graph;
 pub(crate) mod ir;
+mod matching;
 mod moves;
 mod place;
 mod stmt;
@@ -136,6 +137,9 @@ struct Checker<'a> {
     returns: Option<Type>,
     /// What the proc being checked is, which decides what it can call.
     kind: Kind,
+    /// The variables that a `match` or `is` we are inside borrows: they cannot be moved or
+    /// written to until it ends.
+    locked: Vec<Box<str>>,
     /// What is recorded for the `inspect` tool, if it asked.
     facts: Option<facts::Recorder>,
 }
@@ -149,6 +153,7 @@ impl<'a> Checker<'a> {
             graph: Graph::new(),
             returns: None,
             kind: Kind::Proc,
+            locked: Vec::new(),
             facts: None,
         }
     }

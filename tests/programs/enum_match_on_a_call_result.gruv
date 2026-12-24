@@ -1,0 +1,19 @@
+// error: `match` and `is` look at a variable or a field
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc make() Shape {
+    return Shape::Empty;
+}
+
+proc main() i32 {
+    match @make() {
+        Shape::Circle(r) => { }
+        Shape::Square(s) => { }
+        Shape::Empty => { }
+    }
+    return 0;
+}

@@ -1,0 +1,13 @@
+// exit: 6
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Circle(6);
+    if @a is Shape::Circle(r) {
+        return r.copy();
+    }
+    return 0;
+}

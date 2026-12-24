@@ -52,6 +52,13 @@ impl Checker<'_> {
                 then,
                 otherwise,
             } => self.if_stmt(condition, then, otherwise)?,
+            StmtKind::IfIs {
+                value,
+                pattern,
+                then,
+                otherwise,
+            } => self.if_is_stmt(value, pattern, then, otherwise)?,
+            StmtKind::Match { value, arms } => self.match_stmt(value, arms, position)?,
             StmtKind::While {
                 condition,
                 step,
@@ -176,6 +183,7 @@ impl Checker<'_> {
             if !variable.reassignable {
                 return Err(Error::NotMutable(position, name.clone()));
             }
+            self.ensure_unlocked(&variable.local, position)?;
             if variable.access == Access::Frozen && op.is_some() {
                 // `x += 1` would write the frozen value
                 return Err(Error::NotWritable(position, name.to_string()));
@@ -192,7 +200,7 @@ impl Checker<'_> {
             (place, variable.ty, Some(variable.local))
         } else {
             let info = self.place(target)?;
-            Self::require_writable(&info, target.position)?;
+            self.require_writable(&info, target.position)?;
             (info.to_place(), info.ty, None)
         };
         let mut value = if op.is_some() {

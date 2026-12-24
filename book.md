@@ -23,10 +23,11 @@ All the flags are collected in [the last chapter](#flags-the-questions-in-one-pl
 9. [Giving away with `@`, and copying](#9-giving-away-with--and-copying)
 10. [Methods](#10-methods)
 11. [Structs inside structs](#11-structs-inside-structs)
-12. [More than one file](#12-more-than-one-file)
-13. [Raw: dropping down to C](#13-raw-dropping-down-to-c)
-14. [What the compiler says no to](#14-what-the-compiler-says-no-to)
-15. [Not yet](#15-not-yet)
+12. [Enums and `match`](#12-enums-and-match)
+13. [More than one file](#13-more-than-one-file)
+14. [Raw: dropping down to C](#14-raw-dropping-down-to-c)
+15. [What the compiler says no to](#15-what-the-compiler-says-no-to)
+16. [Not yet](#16-not-yet)
 16. [Flags: the questions in one place](#flags-the-questions-in-one-place)
 
 ---
@@ -44,7 +45,7 @@ A program starts at `proc main`. It takes no parameters and returns an `i32`, wh
 
 Everything the compiler writes is plain C23, one `.c` and one `.h` per `.gruv` file, plus a small runtime in `gruv.h`.
 
-> **⚑ Flag 1 (decided): `raw` first, then the library.** Strings and printing wait. The way to print today is a `c` block in a `raw` block (chapter 13), which is also how the standard library will be built. When `String`, `List`, the heap and `io` arrive they take their API from Rust's `std` where the ownership model allows it, so a Rust programmer finds what they expect. The open part is only the order: which of those comes first once `raw` works.
+> **⚑ Flag 1 (decided): `raw` first, then the library.** Strings and printing wait. The way to print today is a `c` block in a `raw` block (chapter 14), which is also how the standard library will be built. When `String`, `List`, the heap and `io` arrive they take their API from Rust's `std` where the ownership model allows it, so a Rust programmer finds what they expect. The open part is only the order: which of those comes first once `raw` works.
 
 ## 2. Numbers and `let`
 
@@ -707,7 +708,138 @@ A bigger program that uses all of this is in `examples/stats.gruv`.
 
 > **⚑ Flag 14: how much `mut` it takes.** To change `player.stats.level` you write `mut` on the `stats` field, on the `level` field, and on the value. The spec says "without field `mut`, nothing stored inside it can change", and I implemented that. It is safe and explicit, and it is also three places to remember. Is that the price you want, or should a `mut` field of a struct type make the inner fields follow their own `mut`?
 
-## 12. More than one file
+## 12. Enums and `match`
+
+An enum is a value that is one of several variants, and a variant can hold data. A variant is always written with the enum's name, both when it is made and when it is looked at.
+
+```gruv
+// exit: 12
+enum Shape {
+    Circle(i32),
+    Rect(i32, i32),
+    Empty,
+}
+
+func area(shape: &Shape) i32 {
+    match shape {
+        Shape::Circle(radius) => { return 3 * radius.copy() * radius.copy(); }
+        Shape::Rect(width, height) => { return width.copy() * height.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let a = Shape::Rect(3, 4);
+    let b = Shape::Empty;
+    return area(&a) + area(&b);
+}
+```
+
+An enum is stored as a tag and a union of what each variant holds, by value, so it is copied and moved like a struct. A variant's data is written `T` or `@T`, which are the same, and a number variable is marked as everywhere else (`Shape::Circle(r.copy())`). Enum and variant names start with an uppercase letter, an enum needs a variant, and it cannot hold itself. In the C it is `gs_file__Shape`, with the tags `gt_file__Shape__Circle` and its data in `.as.Circle._0`, `._1` and so on.
+
+**`match` looks at one variable or field, and what it writes after `match` decides what the arms get.** `match &shape` (or a `shape` that is already a borrow, as above) borrows: the names in a pattern are borrows of the data, read like any `&` parameter. `match @shape` gives the value away, and the names own what they take, so a name that holds a struct can be moved on, and not twice:
+
+```gruv
+// exit: 7
+struct Point {
+    x: @i32,
+    y: @i32,
+}
+
+enum Item {
+    At(Point),
+    Nowhere,
+}
+
+proc sum(p: @Point) i32 {
+    return p.x + p.y;
+}
+
+proc main() i32 {
+    let item = Item::At(Point { x: 3, y: 4 });
+    match @item {
+        Item::At(p) => { return sum(@p); }
+        Item::Nowhere => { return 0; }
+    }
+}
+```
+
+After `match @item`, `item` is moved, and using it is the usual error (`E0344`). A `_` in a pattern takes a value without naming it. `match` has to name every variant exactly once, and leaving one out is an error that says which (`E0381`, `E0382`):
+
+```gruv
+// error: this `match` does not cover `Shape::Square`, `Shape::Empty`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { return r.copy(); }
+    }
+    return 0;
+}
+```
+
+`if value is Variant(names) { } else { }` is the short form for one variant. The names are only there in the first block:
+
+```gruv
+// exit: 5
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Circle(5);
+    if &a is Shape::Circle(r) {
+        return r.copy();
+    } else {
+        return 0;
+    }
+}
+```
+
+While the arms of a borrowing `match` (or the block of a borrowing `if ... is`) run, the data is borrowed, so the variable cannot be moved or written to there (`E0384`). After the `match` it can:
+
+```gruv
+// error: `a` is borrowed by the `match` or `is` it is in
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc eat(s: @Shape) { }
+
+proc main() i32 {
+    let a = Shape::Circle(1);
+    match &a {
+        Shape::Circle(r) => { eat(@a); }
+        Shape::Empty => { }
+    }
+    return 0;
+}
+```
+
+An enum whose variants hold only pure data is pure data: it can `has Copy` (the data has to have it too) and be frozen with `#`, and a frozen enum is matched by its name, with the data frozen too. Another file reaches a `pub enum` as `shapes::Shape::Circle(1)`, in a pattern as well. A bigger program is in `examples/shapes.gruv`.
+
+> **⚑ Flag 27 (default taken): a variant can hold several values.** `Rect(i32, i32)` is made with two values, matched with two names by position, and shows as `._0` and `._1` in C. The spec's example has one value for each variant. A struct as the single value does the same job, so this is easy to take back.
+
+> **⚑ Flag 28 (default taken): `match` has no catch-all arm.** Every variant is named once, and one that is left out is `E0381`. The spec's `_` only ignores a value in a pattern. Whether `_ =>` or `? (rest)` takes the rest, and what that does to code that grows a variant, comes with generics.
+
+> **⚑ Flag 29 (default taken): `match` and `if ... is` are statements.** An arm is a block, or one statement (`return`, `break`, `continue`, an assignment or a call) followed by a comma, as in the spec's `Result::Ok(file) => file.print(),`. Giving a value (`let x = match ..`) is not built.
+
+> **⚑ Flag 30 (default taken): what is looked into is a variable or a field.** `&value`, `@value`, a borrow that was passed in (`match shape`), or a frozen value by its name. A bare owned variable is `E0341` as anywhere. `&mut value` and `@mut value` (matching and changing the variant) and the result of a call are `E0383`. A field cannot be moved out, so `match @a.b` is `E0348`. With `@` of a call, `let` it first.
+
+> **⚑ Flag 31 (default taken): a borrowing `match` locks the variable.** Inside the arms it cannot be moved, assigned or borrowed with `&mut`, and a field of it cannot be written (`E0384`), because the names are borrows that last past one call and the checker has no way yet to see that the data they point at is still there. This is stricter than it needs to be, and goes away with the keys for borrows that last.
+
+> **⚑ Flag 32 (default taken): `if @value is ..` moves `value` on both branches.** The `else` cannot use it, since what is left (the spec's `? (rest)`) is not built, and a consumed value that was not taken apart would never be freed.
+
+> **⚑ Flag 33 (default taken): a `pub enum` is open, and `==` is not allowed.** Whoever can see the enum can make and match its variants, as with Rust's enums, because the data of a variant has no privacy of its own. `==` on an enum is an error (a bare variable is `E0341`, a borrow is `E0313`), like on a struct, until `has Eq` exists. A proc whose first parameter is an enum of its own file is called with a dot, like a struct's method.
+
+## 13. More than one file
 
 Each file is a module. A file brings in another with `import`, and everything in the other file is private unless it is `pub`.
 
@@ -774,7 +906,7 @@ proc main() i32 {
 
 Imports are not passed on: if `a` imports `b`, a file that imports `a` still has to import `b` to use it. Two files can import each other.
 
-## 13. Raw: dropping down to C
+## 14. Raw: dropping down to C
 
 `raw` is where the compiler stops reading and you write C. It exists for one job: to port the C standard library into Gruv. Everything above that (strings, lists, maps, the heap) is meant to be plain Gruv on top of a few raw functions, so `raw` should be rare, and easy to find when it is there.
 
@@ -926,7 +1058,7 @@ proc main() i32 {
 
 > **⚑ Flag 21 (decided and built, apart from what is open): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, `bool`, structs made of them), and `b` is passed by its bare name as often as you like, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Defaults I took, to change if wrong: a frozen field is never `mut`, so it cannot be replaced either; a number read out of a frozen value is a plain number; a frozen value has no methods that take `&self`, only ones that take `#Self`; and `let mut x = #1; x = #2;` is allowed, since that gives `x` a new value and writes nothing. Open: what generic code writes to ask for pure data, and how the spec's "passed by its bare name" sits next to "nothing is passed as a bare named value".
 
-## 14. What the compiler says no to
+## 15. What the compiler says no to
 
 A short catalogue. Each of these is a test in `tests/programs/`, and the name of the test is the name of the problem.
 
@@ -956,6 +1088,9 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | Freezing a struct with a pointer, a borrow or a field | `freeze_struct_with_a_pointer`, `freeze_a_borrow`, `freeze_a_field` | Only an owned value of pure data can be frozen. |
 | Writing, borrowing or moving a frozen value | `frozen_value_cannot_be_written`, `frozen_value_cannot_be_borrowed`, `frozen_value_cannot_be_moved` | It is passed by its name and nothing else. |
 | A `func` that calls a `proc`, or takes `&mut` | `func_calls_a_proc`, `func_takes_a_mut_borrow` | A func has no side effects. |
+| A `match` that leaves a variant out, or names one twice | `enum_match_missing_a_variant`, `enum_match_same_variant_twice` | Every variant is named once. |
+| Using a value that `match @value` consumed, or moving one that `match &value` borrows | `enum_value_used_after_match_consumed_it`, `enum_value_moved_inside_the_match_that_borrows_it` | The names in the arms hold its data. |
+| An enum that has `Copy` or is frozen and holds a pointer | `enum_has_copy_with_a_pointer`, `enum_freeze_with_a_pointer` | A pointer is not pure data. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
 Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
@@ -964,9 +1099,9 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
 
-`gruv signature file.gruv [name]` prints, as JSON, how each proc of the file takes its parameters (`@`, `@mut`, `&`, `&mut`) with their types, what it returns, whether it is `pub` or a `raw` function, and where it is, and for each struct its fields, whether each is `@mut`, whether it is `open`, and whether it `has Copy`. With a `name`, or `module::name`, it gives the procs and structs of that name in any file. `gruv c file.gruv --json` prints the C with the line ranges of each part as data. A program with errors prints them instead, on stderr.
+`gruv signature file.gruv [name]` prints, as JSON, how each proc of the file takes its parameters (`@`, `@mut`, `&`, `&mut`) with their types, what it returns, whether it is `pub` or a `raw` function, and where it is, and for each struct its fields, whether each is `@mut`, whether it is `open`, and whether it `has Copy`, and for each enum its variants and the types of their data. With a `name`, or `module::name`, it gives the procs and structs of that name in any file. `gruv c file.gruv --json` prints the C with the line ranges of each part as data. A program with errors prints them instead, on stderr.
 
-> **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct comes out of `gruv.h`, where all the structs are.
+> **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct or an enum comes out of `gruv.h`, where all the types are.
 
 > **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet.
 
@@ -976,14 +1111,14 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 26 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure, and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
 
-## 15. Not yet
+## 16. Not yet
 
 Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 
 - **Strings, `List`, the heap, `io`**, shaped after Rust's `std`. See flag 15.
 - **Borrows that live longer than a call** (`let view = &p`, returned borrows, borrowed fields) and the keys that make them safe. See flag 10 and `trust-spec.md`.
 - **Anything on the heap.** `@*T`, `List`, `free`, `leak`, the "freed, moved or leaked on every path" check and `defer`.
-- **Enums, `match`, `Maybe`, `Result` and `?`.**
+- **`Maybe`, `Result` and `?`**, and the parts of enums that need generics: a catch-all arm, `? (rest)`, narrowed enums.
 - **Generics, abilities beyond `Copy`, closures.**
 - **`for` loops, arrays and slices.**
 - **`raw` and C interop.**
@@ -1019,5 +1154,12 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
 | 25 | What `gruv inspect` says and how it is asked. | Open. The last statement that starts at or before the line; moved on every path or some path; owner only "still owned" or "moved". |
 | 26 | Is a `c::` type pure data? | **Default taken:** yes, like a number. Open. |
+| 27 | A variant with several values. | **Default taken:** `Rect(i32, i32)`, bound by position. Open. |
+| 28 | A catch-all arm in `match`. | **Default taken:** none, every variant is named once. Open. |
+| 29 | `match` and `if ... is` as expressions. | **Default taken:** statements only. Open. |
+| 30 | What a `match` can look at. | **Default taken:** a variable or field with `&` or `@`, a borrow or a frozen value. Open. |
+| 31 | Moving or writing what a `match` borrows. | **Default taken:** an error in the arms. Open. |
+| 32 | The value after `if @x is ..`. | **Default taken:** moved on both branches. Open. |
+| 33 | Who can build an enum, and `==` on one. | **Default taken:** a `pub enum` is open, `==` is an error. Open. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

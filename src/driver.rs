@@ -27,7 +27,7 @@ pub(crate) fn to_c(path: &Path) -> Result<Vec<emit::File>> {
         .modules
         .split_first()
         .expect("loading always yields the entry module first");
-    Ok(emit::emit(entry, imported, analysis.declarations.structs()).files)
+    Ok(emit::emit(entry, imported, analysis.declarations.types()).files)
 }
 
 /// A program as text: the entry file and the `.gruv` files in its folder.

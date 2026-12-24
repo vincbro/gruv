@@ -1384,3 +1384,242 @@ proc main() {
     let config = #Config { x: 1 };
     let n = get(config);
 }
+=== E0373
+--- wrong
+enum shape {
+    Empty,
+}
+
+proc main() {}
+--- right
+enum Shape {
+    Empty,
+}
+
+proc main() {}
+=== E0374
+--- wrong
+struct Shape {
+    x: @i32,
+}
+
+enum Shape {
+    Empty,
+}
+
+proc main() {}
+--- right
+struct Dot {
+    x: @i32,
+}
+
+enum Shape {
+    Empty,
+}
+
+proc main() {}
+=== E0375
+--- wrong
+enum Never {
+}
+
+proc main() {}
+--- right
+enum Never {
+    Never,
+}
+
+proc main() {}
+=== E0376
+--- wrong
+enum Shape {
+    Empty,
+    Empty,
+}
+
+proc main() {}
+--- right
+enum Shape {
+    Empty,
+    Circle(i32),
+}
+
+proc main() {}
+=== E0377
+--- wrong
+enum Tree {
+    Leaf,
+    Node(Tree),
+}
+
+proc main() {}
+--- right
+enum Tree {
+    Leaf,
+    Node(i32),
+}
+
+proc main() {}
+=== E0378
+--- wrong
+enum Shape {
+    Circle(@mut i32),
+}
+
+proc main() {}
+--- right
+enum Shape {
+    Circle(@i32),
+}
+
+proc main() {}
+=== E0379
+--- wrong
+enum Shape {
+    Circle(i32),
+}
+
+proc main() {
+    let a = Shape::Square(1);
+}
+--- right
+enum Shape {
+    Circle(i32),
+}
+
+proc main() {
+    let a = Shape::Circle(1);
+}
+=== E0380
+--- wrong
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Circle;
+}
+--- right
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Circle(1);
+    let b = Shape::Empty;
+}
+=== E0381
+--- wrong
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+    }
+}
+--- right
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Empty => { }
+    }
+}
+=== E0382
+--- wrong
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Circle(_) => { }
+        Shape::Empty => { }
+    }
+}
+--- right
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Empty => { }
+    }
+}
+=== E0383
+--- wrong
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = mut Shape::Empty;
+    match &mut a {
+        Shape::Circle(r) => { }
+        Shape::Empty => { }
+    }
+}
+--- right
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Empty => { }
+    }
+}
+=== E0384
+--- wrong
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc eat(s: @Shape) { }
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { eat(@a); }
+        Shape::Empty => { }
+    }
+}
+--- right
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc eat(s: @Shape) { }
+
+proc main() {
+    let a = Shape::Empty;
+    match &a {
+        Shape::Circle(r) => { }
+        Shape::Empty => { }
+    }
+    eat(@a);
+}

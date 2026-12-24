@@ -1,0 +1,7 @@
+// error: `Shape` is private
+import shapes;
+
+proc main() i32 {
+    let a = shapes::Shape::Empty;
+    return 0;
+}

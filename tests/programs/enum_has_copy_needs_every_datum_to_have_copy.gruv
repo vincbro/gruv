@@ -1,0 +1,14 @@
+// error: `Item` cannot have `Copy`, its field `At.0` does not
+struct Point {
+    x: @i32,
+}
+
+enum Item {
+    At(Point),
+    Nowhere,
+}
+Item has Copy;
+
+proc main() i32 {
+    return 0;
+}

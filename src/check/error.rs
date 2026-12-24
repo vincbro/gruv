@@ -236,6 +236,48 @@ pub(crate) enum Error {
         ty: Box<str>,
         why: String,
     },
+    #[error("{0}: enum and variant names start with an uppercase letter, `{1}` does not")]
+    EnumName(Position, Box<str>),
+    #[error("{0}: there is already a struct or an enum called `{1}`")]
+    DuplicateEnum(Position, Box<str>),
+    #[error("{0}: `{1}` has no variants, an enum needs at least one")]
+    EmptyEnum(Position, Box<str>),
+    #[error("{0}: `{1}` has two variants called `{2}`")]
+    DuplicateVariant(Position, Box<str>, Box<str>),
+    #[error("{0}: `{1}` contains itself, so it would be infinitely large")]
+    RecursiveEnum(Position, Box<str>),
+    #[error("{0}: the data of a variant is written `T` or `@T`, which are the same")]
+    VariantDataMode(Position),
+    #[error("{position}: `{name}` has no variant `{variant}`")]
+    UnknownVariant {
+        position: Position,
+        name: Box<str>,
+        variant: Box<str>,
+    },
+    #[error("{position}: `{name}::{variant}` holds {expected} values, found {found}")]
+    VariantData {
+        position: Position,
+        name: Box<str>,
+        variant: Box<str>,
+        expected: usize,
+        found: usize,
+    },
+    #[error("{position}: this `match` does not cover {missing} of `{name}`")]
+    MissingVariants {
+        position: Position,
+        name: Box<str>,
+        missing: String,
+    },
+    #[error("{0}: `{1}::{2}` is matched twice")]
+    DuplicateArm(Position, Box<str>, Box<str>),
+    #[error(
+        "{0}: `match` and `is` look at a variable or a field with `&` or `@`, or at a borrow that was passed in; `&mut` and `@mut` are not supported yet"
+    )]
+    MatchValue(Position),
+    #[error(
+        "{0}: `{1}` is borrowed by the `match` or `is` it is in, so it cannot be moved or written to here"
+    )]
+    BorrowedByMatch(Position, Box<str>),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -324,6 +366,18 @@ impl Error {
             Self::NotPureData { .. } => Code::NotPureData,
             Self::FreezeNeedsOwner(..) => Code::FreezeNeedsOwner,
             Self::FrozenUse(..) => Code::FrozenUse,
+            Self::EnumName(..) => Code::EnumName,
+            Self::DuplicateEnum(..) => Code::DuplicateEnum,
+            Self::EmptyEnum(..) => Code::EmptyEnum,
+            Self::DuplicateVariant(..) => Code::DuplicateVariant,
+            Self::RecursiveEnum(..) => Code::RecursiveEnum,
+            Self::VariantDataMode(..) => Code::VariantDataMode,
+            Self::UnknownVariant { .. } => Code::UnknownVariant,
+            Self::VariantData { .. } => Code::VariantData,
+            Self::MissingVariants { .. } => Code::MissingVariants,
+            Self::DuplicateArm(..) => Code::DuplicateArm,
+            Self::MatchValue(..) => Code::MatchValue,
+            Self::BorrowedByMatch(..) => Code::BorrowedByMatch,
         }
     }
 
@@ -346,6 +400,9 @@ impl Error {
             | Self::PrivateField { position, .. }
             | Self::PrivateTypeInPublic { position, .. }
             | Self::UnknownField { position, .. }
+            | Self::UnknownVariant { position, .. }
+            | Self::VariantData { position, .. }
+            | Self::MissingVariants { position, .. }
             | Self::MainSignature(position, ..)
             | Self::DuplicateProc(position, ..)
             | Self::DuplicateVariable(position, ..)
@@ -404,7 +461,16 @@ impl Error {
             | Self::FuncMutBorrow(position, ..)
             | Self::MainNotProc(position, ..)
             | Self::FreezeNeedsOwner(position, ..)
-            | Self::FrozenUse(position, ..) => *position,
+            | Self::FrozenUse(position, ..)
+            | Self::EnumName(position, ..)
+            | Self::DuplicateEnum(position, ..)
+            | Self::EmptyEnum(position, ..)
+            | Self::DuplicateVariant(position, ..)
+            | Self::RecursiveEnum(position, ..)
+            | Self::VariantDataMode(position, ..)
+            | Self::DuplicateArm(position, ..)
+            | Self::MatchValue(position, ..)
+            | Self::BorrowedByMatch(position, ..) => *position,
         }
     }
 

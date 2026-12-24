@@ -131,6 +131,18 @@ codes! {
     NotPureData = "E0370", "A type that holds a pointer is asked to have `Copy` or to be frozen, and only pure data can.";
     FreezeNeedsOwner = "E0371", "`#` is applied to something that is not an owned variable or a fresh value.";
     FrozenUse = "E0372", "A frozen value is moved or borrowed, and it is only passed by its name.";
+    EnumName = "E0373", "An enum or one of its variants has a name that does not start with an uppercase letter.";
+    DuplicateEnum = "E0374", "Two types of a file, an enum and a struct or two enums, have the same name.";
+    EmptyEnum = "E0375", "An enum has no variants.";
+    DuplicateVariant = "E0376", "An enum has two variants with the same name.";
+    RecursiveEnum = "E0377", "An enum contains itself, so it would be infinitely large.";
+    VariantDataMode = "E0378", "The data of a variant is written with `@mut` or `#`.";
+    UnknownVariant = "E0379", "An enum has no variant with this name.";
+    VariantData = "E0380", "A variant is made or matched with a different number of values than it holds.";
+    MissingVariants = "E0381", "A `match` does not cover every variant of the enum.";
+    DuplicateArm = "E0382", "A `match` has two arms for the same variant.";
+    MatchValue = "E0383", "A `match` or `is` looks at something it cannot yet: `&mut`, `@mut` or a value that is not a variable or a field.";
+    BorrowedByMatch = "E0384", "A value is moved or written to inside the `match` or `is` that borrows it.";
 }
 
 #[cfg(test)]

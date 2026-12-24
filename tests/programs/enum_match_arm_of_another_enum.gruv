@@ -1,0 +1,18 @@
+// error: expected `Shape`, found `Other`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+enum Other {
+    Thing,
+}
+
+proc main() i32 {
+    let a = Shape::Empty;
+    if &a is Other::Thing {
+        return 1;
+    }
+    return 0;
+}

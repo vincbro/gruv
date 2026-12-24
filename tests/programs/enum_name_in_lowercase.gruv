@@ -1,0 +1,8 @@
+// error: enum and variant names start with an uppercase letter, `shape` does not
+enum shape {
+    Empty,
+}
+
+proc main() i32 {
+    return 0;
+}

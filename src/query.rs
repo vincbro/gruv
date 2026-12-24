@@ -272,7 +272,7 @@ pub(crate) fn c_for(
         .modules
         .split_first()
         .expect("loading always yields the entry module first");
-    let emitted = emit::emit(first, rest, analysis.declarations.structs());
+    let emitted = emit::emit(first, rest, analysis.declarations.types());
     let entry_path = entry_file.display().to_string();
     let mut parts: Vec<_> = emitted
         .parts
@@ -380,11 +380,32 @@ pub(crate) struct StructSignature {
     pub(crate) lines: Lines,
 }
 
-/// The procs and structs that were asked for.
+/// One variant of an enum, and the types of the data it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VariantSignature {
+    pub(crate) name: Box<str>,
+    pub(crate) data: Box<[Box<str>]>,
+}
+
+/// An enum as a caller sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EnumSignature {
+    pub(crate) module: Box<str>,
+    pub(crate) name: Box<str>,
+    pub(crate) visibility: Visibility,
+    /// Whether it `has Copy`.
+    pub(crate) copy: bool,
+    pub(crate) variants: Box<[VariantSignature]>,
+    pub(crate) file: Box<str>,
+    pub(crate) lines: Lines,
+}
+
+/// The procs, structs and enums that were asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Signatures {
     pub(crate) procs: Box<[ProcSignature]>,
     pub(crate) structs: Box<[StructSignature]>,
+    pub(crate) enums: Box<[EnumSignature]>,
 }
 
 /// The signatures of a program that has no errors, or the errors it has. With no `name`
@@ -411,6 +432,7 @@ pub(crate) fn signatures(
     };
     let mut procs = Vec::new();
     let mut structs = Vec::new();
+    let mut enums = Vec::new();
     for module in &analysis.modules {
         for proc in module
             .procs
@@ -426,17 +448,23 @@ pub(crate) fn signatures(
         }
         structs.push(struct_signature(item, declarations));
     }
-    if procs.is_empty() && structs.is_empty() {
+    for item in declarations.enums() {
+        if wanted_here(&item.module, &item.name) {
+            enums.push(enum_signature(item, declarations));
+        }
+    }
+    if procs.is_empty() && structs.is_empty() && enums.is_empty() {
         let start = Position { line: 1, col: 1 };
         let message = name.map_or_else(
-            || "the file has no procs or structs".to_owned(),
-            |name| format!("there is no function or struct called `{name}`"),
+            || "the file has no procs, structs or enums".to_owned(),
+            |name| format!("there is no function, struct or enum called `{name}`"),
         );
         return Err(vec![simple(Code::NoSuchItem, &entry_file, start, &message)]);
     }
     Ok(Signatures {
         procs: procs.into(),
         structs: structs.into(),
+        enums: enums.into(),
     })
 }
 
@@ -451,12 +479,19 @@ fn proc_signature(proc: &ir::Proc, module: &str, declarations: &Declarations) ->
             mode: param.mode,
         })
         .collect();
-    let method_of = proc.params.first().and_then(|param| match param.ty {
-        ir::Type::Struct(id) => {
-            let owner = &declarations.structs()[id.0];
-            (&*owner.module == module).then(|| owner.name.clone())
-        }
-        _ => None,
+    let method_of = proc.params.first().and_then(|param| {
+        let (owner, name) = match param.ty {
+            ir::Type::Struct(id) => {
+                let owner = &declarations.structs()[id.0];
+                (&owner.module, &owner.name)
+            }
+            ir::Type::Enum(id) => {
+                let owner = &declarations.enums()[id.0];
+                (&owner.module, &owner.name)
+            }
+            _ => return None,
+        };
+        (&**owner == module).then(|| name.clone())
     });
     ProcSignature {
         module: module.into(),
@@ -485,6 +520,29 @@ fn struct_signature(item: &ir::Struct, declarations: &Declarations) -> StructSig
                 name: field.name.clone(),
                 ty: declarations.name_of(field.ty).into(),
                 mutable: field.mutable,
+            })
+            .collect(),
+        file: format!("{}.gruv", item.module).into(),
+        lines: item.lines,
+    }
+}
+
+fn enum_signature(item: &ir::Enum, declarations: &Declarations) -> EnumSignature {
+    EnumSignature {
+        module: item.module.clone(),
+        name: item.name.clone(),
+        visibility: item.visibility,
+        copy: item.copy,
+        variants: item
+            .variants
+            .iter()
+            .map(|variant| VariantSignature {
+                name: variant.name.clone(),
+                data: variant
+                    .data
+                    .iter()
+                    .map(|ty| declarations.name_of(*ty).into())
+                    .collect(),
             })
             .collect(),
         file: format!("{}.gruv", item.module).into(),
@@ -999,5 +1057,81 @@ proc main() i32 {
         assert_eq!(find_code("E0344"), Some(Code::UseAfterMove));
         assert_eq!(find_code("e0344"), Some(Code::UseAfterMove));
         assert_eq!(find_code("E9999"), None);
+    }
+
+    const ENUMS: &str = "\
+pub enum Shape {
+    Circle(i32),
+    Rect(i32, i32),
+    Empty,
+}
+Shape has Copy;
+
+pub func area(shape: &Shape) i32 {
+    match shape {
+        Shape::Circle(r) => { return r.copy(); }
+        Shape::Rect(w, h) => { return w.copy() * h.copy(); }
+        Shape::Empty => { return 0; }
+    }
+}
+
+proc main() i32 {
+    return 0;
+}";
+
+    #[test]
+    fn signatures_say_what_an_enum_holds() {
+        let source = Source {
+            name: "main",
+            text: ENUMS,
+        };
+        let found = signatures(source, &[], None).unwrap();
+        let [shape] = &*found.enums else {
+            panic!("one enum, got {:?}", found.enums);
+        };
+        assert_eq!(shape.visibility, Visibility::Public);
+        assert!(shape.copy);
+        let variants: Vec<_> = shape
+            .variants
+            .iter()
+            .map(|variant| (&*variant.name, variant.data.len()))
+            .collect();
+        assert_eq!(variants, [("Circle", 1), ("Rect", 2), ("Empty", 0)]);
+        assert_eq!(&*shape.variants[1].data[1], "i32");
+        assert_eq!(shape.lines, Lines { first: 1, last: 5 });
+        assert_eq!(
+            found.procs[0].method_of.as_deref(),
+            Some("Shape"),
+            "a proc that takes an enum first is its method"
+        );
+        let named = signatures(source, &[], Some("Shape")).unwrap();
+        assert_eq!(named.enums.len(), 1, "an enum is found by its name");
+    }
+
+    #[test]
+    fn the_c_of_an_enum_is_a_tag_and_a_union() {
+        let source = Source {
+            name: "main",
+            text: ENUMS,
+        };
+        let code = c_for(source, &[], &Selection::Item("Shape")).unwrap();
+        let [part] = &code.parts[..] else {
+            panic!("one part, got {code:?}");
+        };
+        assert_eq!(part.kind, PartKind::Enum);
+        assert_eq!(part.gruv_lines, Lines { first: 1, last: 5 });
+        assert!(
+            part.text.contains(
+                "enum { gt_main__Shape__Circle, gt_main__Shape__Rect, gt_main__Shape__Empty } tag;"
+            ),
+            "{}",
+            part.text
+        );
+        assert!(
+            part.text
+                .contains("struct { int32_t _0; int32_t _1; } Rect;"),
+            "{}",
+            part.text
+        );
     }
 }

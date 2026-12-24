@@ -1,0 +1,11 @@
+// error: `Shape` has no variant `Triangle`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let a = Shape::Triangle(1);
+    return 0;
+}

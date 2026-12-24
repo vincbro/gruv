@@ -59,6 +59,7 @@ pub(crate) fn json_of(answer: &result::Result<Inspection, Vec<Diagnostic>>) -> S
             "variables": found.variables.iter().map(variable).collect::<Vec<_>>(),
             "procs": found.procs.iter().map(proc).collect::<Vec<_>>(),
             "structs": found.structs.iter().map(signature::struct_json).collect::<Vec<_>>(),
+            "enums": found.enums.iter().map(signature::enum_json).collect::<Vec<_>>(),
         })),
         Err(diagnostics) => tools::diagnostics_json(diagnostics),
     }

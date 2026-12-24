@@ -10,8 +10,8 @@ use crate::{
     check::ir::Mode,
     driver,
     query::{
-        self, Diagnostic, FieldSignature, ParamSignature, ProcSignature, Signatures,
-        StructSignature,
+        self, Diagnostic, EnumSignature, FieldSignature, ParamSignature, ProcSignature, Signatures,
+        StructSignature, VariantSignature,
     },
 };
 
@@ -35,6 +35,7 @@ pub(crate) fn json_of(answer: &result::Result<Signatures, Vec<Diagnostic>>) -> S
             "ok": true,
             "procs": found.procs.iter().map(proc_json).collect::<Vec<_>>(),
             "structs": found.structs.iter().map(struct_json).collect::<Vec<_>>(),
+            "enums": found.enums.iter().map(enum_json).collect::<Vec<_>>(),
         })),
         Err(diagnostics) => tools::diagnostics_json(diagnostics),
     }
@@ -85,6 +86,24 @@ pub(super) fn struct_json(item: &StructSignature) -> Value {
         "line": item.lines.first,
         "end_line": item.lines.last,
     })
+}
+
+pub(super) fn enum_json(item: &EnumSignature) -> Value {
+    json!({
+        "name": &*item.name,
+        "module": &*item.module,
+        "visibility": visibility(item.visibility),
+        "abilities": if item.copy { vec!["Copy"] } else { Vec::new() },
+        "variants": item.variants.iter().map(variant).collect::<Vec<_>>(),
+        "file": &*item.file,
+        "line": item.lines.first,
+        "end_line": item.lines.last,
+    })
+}
+
+/// A variant holds its data by value, in order: `data` is the type of each piece.
+fn variant(variant: &VariantSignature) -> Value {
+    json!({"name": &*variant.name, "data": variant.data})
 }
 
 /// A field is held by the struct (`own`), and `mut` when it can be written to. A field that

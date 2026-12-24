@@ -49,6 +49,7 @@ pub(crate) fn json_of(answer: &result::Result<CCode, Vec<Diagnostic>>) -> String
 fn part(part: &CPart) -> Value {
     let kind = match part.kind {
         PartKind::Struct => "struct",
+        PartKind::Enum => "enum",
         PartKind::Proc => "proc",
         PartKind::Raw => "raw",
     };

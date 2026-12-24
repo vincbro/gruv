@@ -1,0 +1,8 @@
+// error: a field cannot hold a borrow yet
+enum Shape {
+    Circle(&i32),
+}
+
+proc main() i32 {
+    return 0;
+}

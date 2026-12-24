@@ -1,0 +1,14 @@
+// error: expected `an enum`, found `i32`
+enum Shape {
+    Circle(i32),
+    Square(i32),
+    Empty,
+}
+
+proc main() i32 {
+    let n = 1;
+    if &n is Shape::Empty {
+        return 1;
+    }
+    return 0;
+}

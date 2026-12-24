@@ -6,7 +6,7 @@ use std::{collections::HashMap, fmt::Write};
 use super::text::{self, Word};
 use crate::{
     ast::{
-        ExprKind, Modifier, Module, Param, Position, Proc, ProcBody, Stmt, StmtKind, Struct,
+        Enum, ExprKind, Modifier, Module, Param, Position, Proc, ProcBody, Stmt, StmtKind, Struct,
         TypeName, Visibility,
     },
     driver::Loaded,
@@ -40,6 +40,7 @@ pub(super) struct Span {
 enum Found<'a> {
     Proc(&'a File, &'a Proc),
     Struct(&'a File, &'a Struct),
+    Enum(&'a File, &'a Enum),
     Module(&'a File),
     Param(&'a File, &'a Proc, &'a Param),
     Local(&'a File, &'a Stmt),
@@ -111,6 +112,7 @@ impl Index {
         Some(match found {
             Found::Proc(file, item) => span_of(file, item.position, &["pub", "raw", "proc"])?,
             Found::Struct(file, item) => span_of(file, item.position, &["pub", "open", "struct"])?,
+            Found::Enum(file, item) => span_of(file, item.position, &["pub", "enum"])?,
             Found::Local(file, stmt) => span_of(file, stmt.position, &["let", "mut"])?,
             Found::Param(file, _, param) => param_span(file, param)?,
             Found::Module(file) => Span {
@@ -148,7 +150,11 @@ impl Index {
                 let other = self.file(&module)?;
                 lookup(other, &word.text)?
             }
-            None if after.starts_with("::") => Found::Module(self.file(&word.text)?),
+            // `shapes::` is a module, and `Shape::` an enum of this file
+            None if after.starts_with("::") => match self.file(&word.text) {
+                Some(module) => Found::Module(module),
+                None => lookup(file, &word.text)?,
+            },
             None => Self::local(file, cursor, &word.text).or_else(|| {
                 lookup(file, &word.text).or_else(|| {
                     let imported = file
@@ -174,10 +180,11 @@ impl Index {
     }
 }
 
-/// The proc or struct called `name` in `file`.
+/// The proc, struct or enum called `name` in `file`.
 fn lookup<'a>(file: &'a File, name: &str) -> Option<Found<'a>> {
     let procs = file.module.procs.iter();
     let structs = file.module.structs.iter();
+    let enums = file.module.enums.iter();
     procs
         .filter(|item| *item.name == *name)
         .map(|item| Found::Proc(file, item))
@@ -185,6 +192,11 @@ fn lookup<'a>(file: &'a File, name: &str) -> Option<Found<'a>> {
             structs
                 .filter(|item| *item.name == *name)
                 .map(|item| Found::Struct(file, item)),
+        )
+        .chain(
+            enums
+                .filter(|item| *item.name == *name)
+                .map(|item| Found::Enum(file, item)),
         )
         .next()
 }
@@ -239,6 +251,17 @@ fn visible<'a>(
             } if inside => {
                 visible(text, then, next, cursor, found);
                 visible(text, otherwise, next, cursor, found);
+            }
+            StmtKind::IfIs {
+                then, otherwise, ..
+            } if inside => {
+                visible(text, then, next, cursor, found);
+                visible(text, otherwise, next, cursor, found);
+            }
+            StmtKind::Match { arms, .. } if inside => {
+                for arm in arms {
+                    visible(text, &arm.body, next, cursor, found);
+                }
             }
             StmtKind::While { body, .. } if inside => visible(text, body, next, cursor, found),
             _ => {}
@@ -354,6 +377,7 @@ fn describe(found: &Found<'_>, scope: &[Binding<'_>], index: &Index) -> String {
     match found {
         Found::Proc(file, item) => describe_proc(file, item),
         Found::Struct(file, item) => describe_struct(file, item),
+        Found::Enum(file, item) => describe_enum(file, item),
         Found::Module(file) => format!(
             "{}\n\nmodule, from `{}.gruv`",
             code_block(&format!("import {};", file.name)),
@@ -432,6 +456,41 @@ fn describe_struct(file: &File, item: &Struct) -> String {
     out
 }
 
+fn describe_enum(file: &File, item: &Enum) -> String {
+    let variants: Vec<_> = item
+        .variants
+        .iter()
+        .map(|variant| {
+            let data: Vec<_> = variant.data.iter().map(type_text).collect();
+            if data.is_empty() {
+                format!("    {},", variant.name)
+            } else {
+                format!("    {}({}),", variant.name, data.join(", "))
+            }
+        })
+        .collect();
+    let mut out = code_block(&format!(
+        "{}enum {} {{\n{}\n}}",
+        visibility(item.visibility),
+        item.name,
+        variants.join("\n")
+    ));
+    let abilities: Vec<_> = file
+        .module
+        .abilities
+        .iter()
+        .filter(|ability| *ability.ty == *item.name)
+        .map(|ability| format!("`{}`", ability.name))
+        .collect();
+    if abilities.is_empty() {
+        out.push_str("\n\nabilities: none");
+    } else {
+        write!(out, "\n\nabilities: {}", abilities.join(", ")).expect(WRITE);
+    }
+    write!(out, "\n\nin `{}.gruv`", file.name).expect(WRITE);
+    out
+}
+
 fn describe_local(file: &File, stmt: &Stmt, scope: &[Binding<'_>], index: &Index) -> String {
     let StmtKind::Let {
         name,
@@ -478,6 +537,10 @@ fn infer(
         ExprKind::Struct(literal) => Some(match &literal.module {
             Some(module) => format!("{module}::{}", literal.name),
             None => literal.name.to_string(),
+        }),
+        ExprKind::Variant(literal) => Some(match &literal.path.module {
+            Some(module) => format!("{module}::{}", literal.path.enum_name),
+            None => literal.path.enum_name.to_string(),
         }),
         ExprKind::Call(callee, _) => {
             let owner = match &callee.module {
@@ -673,6 +736,37 @@ mod tests {
             index()
                 .hover("missing", Position { line: 1, col: 1 }, "x")
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn an_enum_shows_its_variants_and_leads_to_its_declaration() {
+        let text = "pub enum Shape {\n    Circle(i32),\n    Rect(i32, i32),\n    Empty,\n}\n\
+            proc main() {\n    let a = Shape::Empty;\n    match &a {\n        \
+            Shape::Circle(r) => { }\n        Shape::Rect(_, _) => { }\n        \
+            Shape::Empty => { }\n    }\n}\n";
+        let file = driver::parse_file("main", Path::new("main.gruv"), text).unwrap();
+        let index = Index::new(
+            vec![file],
+            &HashMap::from([("main".to_owned(), text.to_owned())]),
+        );
+        let line = "    let a = Shape::Empty;";
+        let position = Position { line: 7, col: 14 };
+        let (shown, _) = index.hover("main", position, line).unwrap();
+        assert!(shown.contains("pub enum Shape {"), "{shown}");
+        assert!(shown.contains("    Rect(i32, i32),"), "{shown}");
+        assert!(shown.contains("    Empty,"), "{shown}");
+        let target = index.definition("main", position, line).unwrap();
+        assert_eq!(target.start, Position { line: 1, col: 10 });
+        let local = index
+            .hover("main", Position { line: 7, col: 9 }, line)
+            .unwrap();
+        assert!(local.0.contains("let a: Shape"), "{}", local.0);
+        let arm = "        Shape::Circle(r) => { }";
+        let on_binding = Position { line: 10, col: 24 };
+        assert!(
+            index.hover("main", on_binding, arm).is_none(),
+            "a name that a pattern binds is not found, and nothing fails"
         );
     }
 }
