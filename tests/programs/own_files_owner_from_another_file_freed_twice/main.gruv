@@ -1,0 +1,8 @@
+// error: used after it was freed
+import store;
+
+proc main() {
+    let b = store::make();
+    @b.free();
+    store::drop(@b);
+}

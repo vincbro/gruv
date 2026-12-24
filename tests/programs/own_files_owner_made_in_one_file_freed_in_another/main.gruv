@@ -1,0 +1,13 @@
+// exit: 4
+import store;
+
+proc main() i32 {
+    let b = store::make();
+    store::set(&b, 4);
+    let got = store::read(&b);
+    store::drop(@b);
+    if got == 4 {
+        return 4;
+    }
+    return 1;
+}

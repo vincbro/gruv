@@ -1,0 +1,7 @@
+// error: `b` owns memory
+import store;
+
+proc main() {
+    let b = store::make();
+    store::set(&b, 1);
+}
