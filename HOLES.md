@@ -313,6 +313,45 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Also not reported:** enums, so an added or removed enum, variant or variant datum gives no change (the counts of `.copy()` and `#x` inside `match` arms, `if ... is` and variant data are counted); a changed body of a `raw` function (the C is not read) and a `raw` item moved from one file to another with the same text (it is `raw_removed` and `raw_added`).
 - **Test:** none yet.
 
+### a mangled C name of a generic instance can clash with a user type
+
+- **Status:** open (a C compile error, and nothing unsafe)
+- **Found:** building generics (slice C6), 2026-12-24.
+- **Hole:** `Pair<i32, i32>` is `gs_main__Pair_Li32_i32_R` in C. A struct called `Pair_Li32_i32_R` in the same file has the same C name, and the C compiler rejects the program (`E0007`) without naming the Gruv names. The same holds for a proc `keep_Li32_R` against the instance `keep<i32>`. Instances of different types whose names flatten alike (`A_B` as one name against `A` and `B` as two arguments) are told apart by the `_L`/`_R` marks only as long as names hold no `__` or `_L`.
+- **Leaning:** reject `_L` and `_R` in a name, or number the instances.
+- **Test:** none yet.
+
+### a generic error is reported where the instance is used, not where it is wrong
+
+- **Status:** open
+- **Found:** building generics (slice C6), 2026-12-24.
+- **Hole:** a generic body is checked once with every `T` standing for an unknown type, and again for each instance. The first check finds what is wrong in the body, so the second finds nothing new in the body. What the second check can find is a type that fails its `has Copy` or purity rule (`Pair<A, B> has Copy;` with `Pair<i32, *c::void>`). That error points at the place where the instance is named, which can be in another file than the generic. It names the instance and the field, but not the argument that caused it.
+- **Leaning:** name the type argument too.
+- **Test:** `tests/programs/generic_has_copy_fails_for_an_instance_with_a_pointer.gruv`.
+
+### a generic that grows its type without end is cut off at a fixed size
+
+- **Status:** open (decided as a cap, and not the best answer)
+- **Found:** building generics (slice C6), 2026-12-24.
+- **Hole:** `proc grow<T>(n: i32) { grow<Pair<T, T>>(n.copy()); }` makes a new instance for each call, for ever. The compiler stops at 48 nested levels or 4096 instances (`E0391`). A program that is right and needs more than 4096 instances, or that nests 48 levels, is rejected, and one that makes a few thousand instances is slow to compile.
+- **Leaning:** the same cap as Rust's recursion limit is fine; make it configurable if it is hit by real code.
+- **Test:** `tests/programs/generic_proc_that_builds_a_bigger_type_each_time.gruv` and `generic_that_builds_a_bigger_type_from_itself.gruv`.
+
+### `Maybe<i32>` is not `Copy`
+
+- **Status:** open (a safe program is rejected)
+- **Found:** building generics (slice C6), 2026-12-24.
+- **Hole:** the spec says `Maybe<i32>` is `Copy` when its data is. `has Copy` is granted for a whole generic type, and the prelude gives `Maybe` none, so `let b = a.copy();` on a `Maybe<i32>` is `E0334`. Giving `Maybe` `has Copy` would grant it to `Maybe<String>` too, which is checked and rejected only where that instance is used.
+- **Leaning:** a `has Copy` that holds when the arguments are pure data, written on the template.
+- **Test:** none yet.
+
+### `T` as a type argument cannot be a borrow
+
+- **Status:** open (a safe program is rejected)
+- **Found:** building generics (slice C6), 2026-12-24.
+- **Hole:** `Maybe<&String>` and `some(&name)` (the spec's example of a borrowed argument) are `E0386`: a type that holds a borrow needs the keys that are not built, and a stored borrow is `E0316` in a field already.
+- **Test:** `tests/programs/generic_borrow_as_a_type_argument.gruv`.
+
 ### a variant that has the name of a C macro and holds data
 - **Status:** open (a C compile error, and nothing unsafe)
 - **Found:** attacking enums, functions and frozen values (slice P3c), 2026-12-24.

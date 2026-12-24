@@ -1,0 +1,11 @@
+// error: has no `Copy`
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: 3, second: 3 };
+    let q = p.copy();
+    return 0;
+}

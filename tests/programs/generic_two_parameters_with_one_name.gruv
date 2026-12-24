@@ -1,0 +1,9 @@
+// error: two type parameters are called `A`
+struct Pair<A, A> {
+    first: A,
+    second: A,
+}
+
+proc main() i32 {
+    return 0;
+}

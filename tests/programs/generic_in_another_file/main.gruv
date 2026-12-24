@@ -1,0 +1,8 @@
+// exit: 9
+import shapes;
+
+proc main() i32 {
+    let p = shapes::Pair { first: 4, second: 5 };
+    let q: shapes::Pair<i32, i32> = shapes::make(4, 5);
+    return p.first + q.second;
+}

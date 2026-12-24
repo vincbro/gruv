@@ -135,6 +135,33 @@ proc main() i32 {
     }
 
     #[test]
+    fn a_generic_proc_is_one_item_however_often_it_is_called() {
+        let dir = folder("generic");
+        let old = "proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    return keep(1);
+}
+";
+        let new = "proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    let b = keep(true);
+    return keep(1);
+}
+";
+        let (old, new) = (write(&dir, "old.gruv", old), write(&dir, "new.gruv", new));
+        let (ok, stdout, stderr) = run(&[&old, &new]);
+        assert!(ok && stderr.is_empty(), "{stderr}");
+        assert_eq!(stdout.trim(), "no changes to the guarantees", "{stdout}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn unchanged_code_gives_no_changes() {
         let dir = folder("same");
         let old = write(&dir, "old.gruv", OLD);

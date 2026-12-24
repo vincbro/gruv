@@ -1,0 +1,13 @@
+// exit: 3
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() i32 {
+    let q: Opt<i32> = Opt::None;
+    match &q {
+        Opt::Some(v) => { return v.copy(); }
+        Opt::None => { return 3; }
+    }
+}

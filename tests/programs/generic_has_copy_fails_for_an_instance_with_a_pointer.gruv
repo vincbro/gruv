@@ -1,0 +1,13 @@
+// error: is not pure data
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair<A, B> has Copy;
+
+proc keep(p: @Pair<i32, *c::void>) {
+}
+
+proc main() i32 {
+    return 0;
+}

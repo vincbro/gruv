@@ -1,0 +1,11 @@
+// exit: 6
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let inner = Pair { first: 1, second: 2 };
+    let outer = Pair { first: @inner, second: 3 };
+    return outer.first.first + outer.first.second + outer.second;
+}

@@ -1,0 +1,13 @@
+// error: is not pure data
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+func sum(p: #Pair<i32, *c::void>) i32 {
+    return 1;
+}
+
+proc main() i32 {
+    return 0;
+}

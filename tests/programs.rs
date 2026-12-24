@@ -197,4 +197,10 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/shapes.gruv");
         assert_eq!(failure(&path), None, "the example runs");
     }
+
+    #[test]
+    fn the_generics_example_does_what_its_first_line_says() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/generics.gruv");
+        assert_eq!(failure(&path), None, "the example runs");
+    }
 }

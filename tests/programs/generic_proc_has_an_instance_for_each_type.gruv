@@ -1,0 +1,14 @@
+// exit: 3
+proc keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    let a = keep(1);
+    let b = keep(true);
+    let c = keep(2);
+    if b {
+        return a + c;
+    }
+    return 0;
+}

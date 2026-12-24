@@ -1623,3 +1623,154 @@ proc main() {
     }
     eat(@a);
 }
+=== E0385
+--- wrong
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() {
+    let p: Pair<i32> = Pair { first: 1, second: 2 };
+}
+--- right
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() {
+    let p: Pair<i32, i32> = Pair { first: 1, second: 2 };
+}
+=== E0386
+--- wrong
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc show(p: &Pair<&i32, i32>) {}
+
+proc main() {}
+--- right
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc show(p: &Pair<i32, i32>) {}
+
+proc main() {}
+=== E0387
+--- wrong
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() {
+    let q = Opt::None;
+}
+--- right
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() {
+    let q: Opt<i32> = Opt::None;
+}
+=== E0388
+--- wrong
+struct Pair<A, A> {
+    first: A,
+    second: A,
+}
+
+proc main() {}
+--- right
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() {}
+=== E0389
+--- wrong
+struct Box<t> {
+    held: t,
+}
+
+proc main() {}
+--- right
+struct Box<T> {
+    held: T,
+}
+
+proc main() {}
+=== E0390
+--- wrong
+struct Box<T has Copy> {
+    held: T,
+}
+
+proc main() {}
+--- right
+struct Box<T> {
+    held: T,
+}
+
+proc main() {}
+=== E0391
+--- wrong
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+struct Grow<T> {
+    deeper: Grow<Pair<T, T>>,
+}
+
+proc main() {}
+--- right
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+struct Grow<T> {
+    here: Pair<T, T>,
+}
+
+proc main() {}
+=== E0392
+--- wrong
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair has Copy;
+
+proc main() {}
+--- right
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair<A, B> has Copy;
+
+proc main() {}
+=== E0393
+--- wrong
+raw bump<T>(a: @T) {
+    return;
+}
+
+proc main() {}
+--- right
+raw bump(a: @i32) {
+    return;
+}
+
+proc main() {}

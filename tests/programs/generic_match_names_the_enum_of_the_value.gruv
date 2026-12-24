@@ -1,0 +1,18 @@
+// error: expected `Opt<i32>`, found `Either`
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+enum Either<L, R> {
+    Left(L),
+    Right(R),
+}
+
+proc main() i32 {
+    let q: Opt<i32> = Opt::None;
+    match &q {
+        Either::Left(n) => { return 1; }
+        Either::Right(b) => { return 2; }
+    }
+}

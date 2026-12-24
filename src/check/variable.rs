@@ -49,6 +49,8 @@ pub(super) struct Variable {
     pub(super) access: Access,
     /// Declared with `let mut`, so it can be assigned a new value.
     pub(super) reassignable: bool,
+    /// A parameter written as a bare type parameter, which is passed on by its name.
+    pub(super) forward: bool,
 }
 
 impl Checker<'_> {
@@ -79,9 +81,17 @@ impl Checker<'_> {
             ty,
             access,
             reassignable,
+            forward: false,
         };
         self.scope_mut().insert(name.into(), variable);
         self.check_invariants();
+    }
+
+    /// Marks the variable `name`, which was just declared, as one that is passed on by its name.
+    pub(super) fn forward(&mut self, name: &str) {
+        if let Some(variable) = self.scope_mut().get_mut(name) {
+            variable.forward = true;
+        }
     }
 
     pub(super) fn scope_mut(&mut self) -> &mut HashMap<Box<str>, Variable> {

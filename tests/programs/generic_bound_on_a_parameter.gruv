@@ -1,0 +1,8 @@
+// error: has a bound with `has`, which is not supported yet
+struct Box<T has Copy> {
+    held: T,
+}
+
+proc main() i32 {
+    return 0;
+}

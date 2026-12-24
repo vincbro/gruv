@@ -134,9 +134,9 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Fixed-size arrays
 - [ ] Methods
 - [ ] Abilities, `has`, generated `Copy` and `Clone`
-- [ ] Generics with monomorphization
+- [x] Generics with monomorphization: structs, enums and procs, with the arguments worked out. The V0 compiler has no bounds, no borrowed type arguments and no `has Copy` for one instance
 - [x] Enums, `match`, `if ... is`: variants with data, exhaustive `match` on `&` and `@`, the C layout and pure data. The V0 compiler has no catch-all arm, `&mut` match or `rest` yet
-- [ ] `Maybe` and `Result`
+- [x] `Maybe` and `Result` as generic enums from a prelude. No methods yet
 - [ ] `?`, handler blocks, `out`, `? (rest)` and narrowed enums
 - [ ] `defer` and `defer (&output)`
 - [ ] Closures

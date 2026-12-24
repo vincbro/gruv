@@ -1,0 +1,12 @@
+// error: a type argument is a plain type
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc take(p: &Pair<&i32, i32>) {
+}
+
+proc main() i32 {
+    return 0;
+}

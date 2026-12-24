@@ -1,0 +1,10 @@
+// error: takes 2 type arguments, found 1
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p: Pair<i32> = Pair { first: 1, second: 2 };
+    return 0;
+}

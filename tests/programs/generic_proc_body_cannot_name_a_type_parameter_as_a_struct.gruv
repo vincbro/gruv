@@ -1,0 +1,8 @@
+// error: unknown type `T`
+proc build<T>(a: @T) T {
+    return T { x: 1 };
+}
+
+proc main() i32 {
+    return 0;
+}

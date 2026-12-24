@@ -1,0 +1,10 @@
+// error: cannot tell what `T` is
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() i32 {
+    let q = Opt::None;
+    return 0;
+}

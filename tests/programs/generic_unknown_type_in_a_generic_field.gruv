@@ -1,0 +1,8 @@
+// error: unknown type `Missing`
+struct Box<T> {
+    held: Missing,
+}
+
+proc main() i32 {
+    return 0;
+}

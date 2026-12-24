@@ -1,0 +1,15 @@
+// error: contains itself
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+struct Node<T> {
+    value: T,
+    next: Opt<Node<T>>,
+}
+
+proc main() i32 {
+    let n: Node<i32> = Node { value: 1, next: Opt::None };
+    return 0;
+}

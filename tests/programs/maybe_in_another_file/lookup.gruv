@@ -1,0 +1,3 @@
+pub proc find(n: i32) Maybe<i32> {
+    return Maybe::Some(n + 3);
+}

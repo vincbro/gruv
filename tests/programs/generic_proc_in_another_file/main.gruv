@@ -1,0 +1,8 @@
+// exit: 7
+import util;
+
+proc main() i32 {
+    let a = util::keep(3);
+    let b = util::keep(4);
+    return a + b;
+}

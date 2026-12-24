@@ -15,7 +15,7 @@ A small systems language that compiles to C23. It keeps C's performance and adds
 - **Pure and effectful are different keywords.** A `func` has no side effects and a `proc` may have any, so a reader can see which is which. The V0 compiler checks that a `func` calls only funcs and `raw` functions and takes no `&mut`.
 - **Frozen data.** `#a` freezes an owned value of pure data (numbers, enums and structs of them), which can then be passed to any thread with no lock. The V0 compiler has `#a` and the type `#T`, for numbers, structs and enums (there are no threads yet).
 - **Checked logic (proposed).** Tags in brackets, such as `@u8[<= 64]`, say what is known about a value, and the compiler rejects code that could break them. See the [trust spec](trust-spec.md).
-- **Plain C output.** The compiler enforces ownership and lifetimes at compile time and emits ordinary C23, with generics monomorphized.
+- **Plain C output.** The compiler enforces ownership and lifetimes at compile time and emits ordinary C23, with generics monomorphized (the V0 compiler has generic structs, enums and procs, and `Maybe` and `Result`).
 
 Rust is still the stronger choice when you want safety. Gruv trusts the developer to manage memory and has the compiler check it.
 

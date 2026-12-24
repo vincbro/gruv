@@ -1,0 +1,15 @@
+// exit: 1
+proc find(wanted: i32) Maybe<i32> {
+    if wanted == 3 {
+        return Maybe::Some(5);
+    }
+    return Maybe::None;
+}
+
+proc main() i32 {
+    let a = find(4);
+    if &a is Maybe::None {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,13 @@
+// error: `a` was moved and cannot be used
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc twin<T>(a: T) Pair<T, T> {
+    return Pair { first: a, second: a };
+}
+
+proc main() i32 {
+    return 0;
+}

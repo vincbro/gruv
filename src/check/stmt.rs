@@ -98,10 +98,8 @@ impl Checker<'_> {
                 ) {
                     return Err(Error::LocalModifier(annotation.position));
                 }
-                let module = self.module;
-                module
-                    .declarations
-                    .resolve_written(module.name, module.imports, annotation)
+                let declarations = self.module.declarations;
+                declarations.resolve_written(self.scope(), annotation)
             })
             .transpose()?;
         // checked before the name is declared, so `let x = x + 1` reads the outer `x`
@@ -142,10 +140,8 @@ impl Checker<'_> {
         position: Position,
     ) -> Result<ir::Stmt> {
         if let Some(annotation) = annotation {
-            let module = self.module;
-            let ty = module
-                .declarations
-                .resolve_type(module.name, module.imports, annotation)?;
+            let declarations = self.module.declarations;
+            let ty = declarations.resolve_type(self.scope(), annotation)?;
             let borrow = ast::Modifier::Borrow { mutable: false };
             if ty != Type::CType(CType::Char) || annotation.modifier != borrow {
                 return Err(Error::StringType(position));
@@ -240,11 +236,11 @@ impl Checker<'_> {
 
     fn expr_stmt(&mut self, expr: &ast::Expr) -> Result<ir::Stmt> {
         let call = if let ExprKind::Call(callee, args) = &expr.kind {
-            self.call(callee, args, expr.position)?
+            self.call(callee, args, None, expr.position)?
         } else if let Some(method) = MethodCall::of(expr) {
-            self.method(&method, false)?
+            self.method(&method, false, None)?
         } else if let Some((method, mutable)) = MethodCall::consumed(expr) {
-            self.consuming_method(&method, mutable)?
+            self.consuming_method(&method, mutable, None)?
         } else {
             return Err(Error::UnusedExpression(expr.position));
         };

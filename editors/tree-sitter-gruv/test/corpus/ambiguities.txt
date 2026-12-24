@@ -143,3 +143,115 @@ proc main() {
           body: (call_expression
             function: (identifier)
             (arguments)))))))
+
+==================
+A less-than and a greater-than are comparisons, not type arguments
+==================
+
+proc main() {
+    let c = a < b && c > d;
+}
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    (parameters)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (binary_expression
+          left: (binary_expression
+            left: (identifier)
+            right: (identifier))
+          right: (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
+
+==================
+Type arguments in a type, a call, a literal and a variant
+==================
+
+struct Pair<A, B> { first: A, second: B }
+enum Opt<T> { Some(T), None }
+Pair<A, B> has Copy;
+
+proc first<T>(p: &Pair<T, T>) Opt<T> {
+    let a = first<i32>(&p);
+    let b = Pair<i32, bool> { first: 1, second: true };
+    let c = Opt<i32>::None;
+    let d = shapes::Opt<i32>::None;
+}
+
+---
+
+(source_file
+  (struct_definition
+    name: (type_identifier)
+    (type_parameters
+      (type_parameter name: (type_identifier))
+      (type_parameter name: (type_identifier)))
+    (field_declaration name: (identifier) type: (type name: (type_identifier)))
+    (field_declaration name: (identifier) type: (type name: (type_identifier))))
+  (enum_definition
+    name: (type_identifier)
+    (type_parameters
+      (type_parameter name: (type_identifier)))
+    (variant_declaration name: (type_identifier) (type name: (type_identifier)))
+    (variant_declaration name: (type_identifier)))
+  (ability_declaration
+    type: (type_identifier)
+    (type_parameters
+      (type_parameter name: (type_identifier))
+      (type_parameter name: (type_identifier)))
+    ability: (type_identifier))
+  (function_definition
+    name: (identifier)
+    (type_parameters
+      (type_parameter name: (type_identifier)))
+    (parameters
+      (parameter
+        name: (identifier)
+        type: (type
+          name: (type_identifier)
+          (type_arguments
+            (type name: (type_identifier))
+            (type name: (type_identifier))))))
+    return_type: (type
+      name: (type_identifier)
+      (type_arguments
+        (type name: (type_identifier))))
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (call_expression
+          function: (identifier)
+          (type_arguments
+            (type name: (type_identifier)))
+          (arguments
+            (unary_expression operand: (identifier)))))
+      (let_statement
+        name: (identifier)
+        value: (struct_literal
+          name: (type_identifier)
+          (type_arguments
+            (type name: (type_identifier))
+            (type name: (type_identifier)))
+          (field_initializer name: (identifier) value: (number))
+          (field_initializer name: (identifier) value: (boolean))))
+      (let_statement
+        name: (identifier)
+        value: (scoped_identifier
+          module: (identifier)
+          (type_arguments
+            (type name: (type_identifier)))
+          name: (identifier)))
+      (let_statement
+        name: (identifier)
+        value: (scoped_identifier
+          module: (identifier)
+          enum: (identifier)
+          (type_arguments
+            (type name: (type_identifier)))
+          variant: (identifier))))))

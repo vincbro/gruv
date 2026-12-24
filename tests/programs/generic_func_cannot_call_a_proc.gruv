@@ -1,0 +1,12 @@
+// error: a `func` cannot call the proc `shout`
+proc shout() {
+}
+
+func keep<T>(a: @T) T {
+    shout();
+    return @a;
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -30,6 +30,8 @@ pub(super) struct PlaceInfo {
     pub(super) fields: Vec<Box<str>>,
     pub(super) ty: Type,
     pub(super) access: Access,
+    /// Whether it is a variable written as a bare type parameter, which is passed on by name.
+    pub(super) forward: bool,
     /// The first field on the way that is not `mut`: the struct and the field.
     pub(super) frozen: Option<(Box<str>, Box<str>)>,
 }
@@ -65,6 +67,7 @@ impl Checker<'_> {
                     fields: Vec::new(),
                     ty: variable.ty,
                     access: variable.access,
+                    forward: variable.forward,
                     frozen: None,
                 })
             }
@@ -97,6 +100,7 @@ impl Checker<'_> {
                     info.frozen = Some((definition.name.clone(), field.clone()));
                 }
                 info.fields.push(field.clone());
+                info.forward = false;
                 info.ty = found.ty;
                 if inside_frozen {
                     // what is inside a frozen value is frozen too, and cannot be written

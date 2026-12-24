@@ -1,0 +1,16 @@
+// error: shows the private type
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+struct Secret {
+    code: i32,
+}
+
+pub proc show(p: &Pair<Secret, i32>) {
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,10 @@
+// exit: 9
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p: Pair<u8, u8> = Pair { first: 4, second: 5 };
+    return 9;
+}

@@ -1,0 +1,12 @@
+// What every file can use without importing it: `Maybe` and `Result`, which are ordinary
+// generic enums.
+
+pub enum Maybe<T> {
+    Some(T),
+    None,
+}
+
+pub enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}

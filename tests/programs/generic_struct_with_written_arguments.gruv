@@ -1,0 +1,13 @@
+// exit: 5
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair<u8, bool> { first: 5, second: true };
+    if p.second {
+        return 5;
+    }
+    return 0;
+}

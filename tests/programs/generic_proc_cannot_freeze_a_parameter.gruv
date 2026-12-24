@@ -1,0 +1,9 @@
+// error: is not pure data
+proc freeze<T>(a: @T) i32 {
+    let f = #a;
+    return 1;
+}
+
+proc main() i32 {
+    return 0;
+}

@@ -1,0 +1,8 @@
+// error: `T` has no field `x`
+proc get<T>(a: &T) i32 {
+    return a.x;
+}
+
+proc main() i32 {
+    return 0;
+}

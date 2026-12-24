@@ -1,0 +1,13 @@
+// exit: 12
+enum Either<L, R> {
+    Left(L),
+    Right(R),
+}
+
+proc main() i32 {
+    let a: Either<i32, bool> = Either::Left(12);
+    match &a {
+        Either::Left(n) => { return n.copy(); }
+        Either::Right(b) => { return 0; }
+    }
+}

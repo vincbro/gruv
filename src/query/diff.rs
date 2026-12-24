@@ -196,7 +196,7 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
     for module in &analysis.modules {
         let written = loaded.iter().find(|file| file.name == module.name);
         let file = format!("{}.gruv", module.name);
-        for proc in &module.procs {
+        for proc in module.procs.iter().filter(|proc| proc.args.is_empty()) {
             let signature = super::proc_signature(proc, &module.name, declarations);
             let source = written.and_then(|file| {
                 file.module
@@ -240,8 +240,8 @@ fn collect(loaded: &[Loaded], analysis: &Analysis, names: &Names<'_>) -> Facts {
             });
         }
     }
-    for item in declarations.structs() {
-        let signature = super::struct_signature(item, declarations);
+    for item in declarations.written_structs() {
+        let signature = super::struct_signature(&item, declarations);
         facts.structs.insert(
             format!("{}::{}", names.key(&item.module), item.name),
             StructFacts {

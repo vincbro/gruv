@@ -1,0 +1,9 @@
+// error: `T` has no `Copy`
+proc dup<T>(a: &T) i32 {
+    let b = a.copy();
+    return 1;
+}
+
+proc main() i32 {
+    return 0;
+}

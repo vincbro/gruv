@@ -1,0 +1,8 @@
+// error: expected `i32`, found `bool`
+proc same<T>(a: @T, b: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    return same(1, true);
+}

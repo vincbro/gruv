@@ -259,6 +259,52 @@ proc main() i32 {
 }
 ";
 
+    const GENERIC: &str = "\
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc wrap<A, B>(a: @A, b: @B) Pair<A, B> {
+    return Pair { first: @a, second: @b };
+}
+
+proc main() i32 {
+    let p = wrap(1, true);
+    return 0;
+}
+";
+
+    #[test]
+    fn generic_items_are_reported_with_their_type_parameters() {
+        let answers = session(&[
+            call(1, "signature", &json!({"source": GENERIC})),
+            call(2, "c", &json!({"source": GENERIC, "item": "wrap"})),
+            call(3, "inspect", &json!({"source": GENERIC, "name": "wrap"})),
+        ]);
+        let signature: Value = serde_json::from_str(text(&answers[0])).unwrap();
+        let names: Vec<_> = signature["procs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|proc| proc["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["wrap", "main"], "an instance is not listed");
+        assert_eq!(signature["procs"][0]["generics"], json!(["A", "B"]));
+        assert_eq!(signature["procs"][1]["generics"], json!([]));
+        assert_eq!(signature["structs"][0]["generics"], json!(["A", "B"]));
+        assert_eq!(signature["enums"][0]["generics"], json!(["T"]));
+        assert!(text(&answers[1]).contains("g_main__wrap_Li32_bool_R"));
+        let inspect: Value = serde_json::from_str(text(&answers[2])).unwrap();
+        assert_eq!(inspect["procs"].as_array().unwrap().len(), 1);
+        assert_eq!(inspect["procs"][0]["generics"], json!(["A", "B"]));
+    }
+
     #[test]
     fn a_frozen_value_is_reported_as_frozen() {
         let answers = session(&[

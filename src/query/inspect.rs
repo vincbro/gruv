@@ -278,18 +278,18 @@ fn by_name(analysis: &Analysis, name: &str) -> Inspection {
             }
         }
     }
-    for item in declarations.structs() {
+    for item in declarations.written_structs() {
         let here = wanted_module.is_none_or(|module| module == &*item.module);
         if here && *item.name == *wanted {
             found
                 .structs
-                .push(query::struct_signature(item, declarations));
+                .push(query::struct_signature(&item, declarations));
         }
     }
-    for item in declarations.enums() {
+    for item in declarations.written_enums() {
         let here = wanted_module.is_none_or(|module| module == &*item.module);
         if here && *item.name == *wanted {
-            found.enums.push(query::enum_signature(item, declarations));
+            found.enums.push(query::enum_signature(&item, declarations));
         }
     }
     found

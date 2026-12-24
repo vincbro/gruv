@@ -1,0 +1,85 @@
+// exit: 0
+// Generic structs, enums and procs, and `Maybe` and `Result`, which are in the language.
+// Exits with 0 if every answer is the one expected.
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+// the type is worked out from the argument, and `T` is passed on by its name
+proc keep<T>(a: T) T {
+    return a;
+}
+
+// `Pair<T, T>` is a type made of a parameter
+proc same<T>(p: &Pair<T, T>) i32 {
+    return 1;
+}
+
+// `Maybe<i32>` is a generic enum from the prelude: a lookup that can miss
+proc find(key: i32) Maybe<i32> {
+    if key == 1 {
+        return Maybe::Some(10);
+    }
+    if key == 2 {
+        return Maybe::Some(20);
+    }
+    return Maybe::None;
+}
+
+proc halve(n: i32) Result<i32, i32> {
+    if n % 2 == 0 {
+        return Result::Ok(n / 2);
+    }
+    return Result::Err(n.copy());
+}
+
+// a chain of two steps by hand: the first error ends it (there is no `?` yet)
+proc quarter(n: i32) Result<i32, i32> {
+    let first = halve(n.copy());
+    match @first {
+        Result::Ok(h) => { return halve(h.copy()); }
+        Result::Err(e) => { return Result::Err(@e); }
+    }
+}
+
+proc main() i32 {
+    let p = Pair { first: 3, second: 4 };
+    let q = Pair { first: true, second: false };
+    let total = keep(same(&p) + same(&q));
+    if total != 2 {
+        return 1;
+    }
+    let hit = find(2);
+    match &hit {
+        Maybe::Some(n) => {
+            if n.copy() != 20 {
+                return 2;
+            }
+        }
+        Maybe::None => { return 3; }
+    }
+    let miss = find(9);
+    if &miss is Maybe::Some(n) {
+        return 4;
+    }
+    let good = quarter(12);
+    match &good {
+        Result::Ok(n) => {
+            if n.copy() != 3 {
+                return 5;
+            }
+        }
+        Result::Err(e) => { return 6; }
+    }
+    let bad = quarter(6);
+    match &bad {
+        Result::Ok(n) => { return 7; }
+        Result::Err(e) => {
+            if e.copy() != 3 {
+                return 8;
+            }
+        }
+    }
+    return 0;
+}

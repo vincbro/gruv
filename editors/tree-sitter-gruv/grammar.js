@@ -35,6 +35,10 @@ export default grammar({
     [$.scoped_identifier, $._type_identifier],
     // `return` ends an arm, or it is followed by a value that an arm can start with
     [$.arm_return],
+    // `a < b` compares, and `f<i32>(x)`, `Pair<i32, i32> { .. }` and `Opt<i32>::None` give type
+    // arguments: only what follows the `>` tells them apart
+    [$._expression, $._type_identifier, $.scoped_identifier, $.call_expression],
+    [$._expression, $.call_expression],
   ],
 
   rules: {
@@ -63,6 +67,7 @@ export default grammar({
         optional("open"),
         "struct",
         field("name", $._type_identifier),
+        optional($.type_parameters),
         "{",
         optional(commaSeparated($.field_declaration)),
         "}",
@@ -73,6 +78,7 @@ export default grammar({
         optional("pub"),
         "enum",
         field("name", $._type_identifier),
+        optional($.type_parameters),
         "{",
         optional(commaSeparated($.variant_declaration)),
         "}",
@@ -87,7 +93,25 @@ export default grammar({
     field_declaration: ($) => seq(field("name", $.identifier), ":", field("type", $.type)),
 
     ability_declaration: ($) =>
-      seq(field("type", $._type_identifier), "has", field("ability", $._type_identifier), ";"),
+      seq(
+        field("type", $._type_identifier),
+        optional($.type_parameters),
+        "has",
+        field("ability", $._type_identifier),
+        ";",
+      ),
+
+    // `<T, U has Copy>`, and the `<A, B>` of a `has` clause
+    type_parameters: ($) => seq("<", commaSeparated($.type_parameter), ">"),
+
+    type_parameter: ($) =>
+      seq(
+        field("name", $._type_identifier),
+        optional(seq("has", field("bound", $._type_identifier), repeat(seq("+", $._type_identifier)))),
+      ),
+
+    // `<i32, @Name>`, written after a type or a name in an expression
+    type_arguments: ($) => seq("<", commaSeparated($.type), ">"),
 
     function_definition: ($) =>
       seq(optional("pub"), choice("proc", "func"), $._signature, field("body", $.block)),
@@ -96,7 +120,7 @@ export default grammar({
       seq(optional("pub"), "raw", $._signature, $._c_body),
 
     _signature: ($) =>
-      seq(field("name", $.identifier), $.parameters, optional(field("return_type", $.type))),
+      seq(field("name", $.identifier), optional($.type_parameters), $.parameters, optional(field("return_type", $.type))),
 
     parameters: ($) => seq("(", optional(commaSeparated($.parameter)), ")"),
 
@@ -108,6 +132,7 @@ export default grammar({
         optional("*"),
         optional(seq(field("module", $.identifier), "::")),
         field("name", $._type_identifier),
+        optional($.type_arguments),
       ),
 
     _type_identifier: ($) => alias($.identifier, $.type_identifier),
@@ -224,18 +249,39 @@ export default grammar({
         $.binary_expression,
       ),
 
+    // `shapes::Pair`, `Shape::Circle`, `Opt<i32>::None`, `shapes::Opt<i32>::None`
     scoped_identifier: ($) =>
-      seq(
-        field("module", $.identifier),
-        "::",
-        field("name", $.identifier),
-        optional(seq("::", field("variant", $.identifier))),
+      choice(
+        seq(
+          field("module", $.identifier),
+          "::",
+          field("name", $.identifier),
+          optional(seq("::", field("variant", $.identifier))),
+        ),
+        seq(
+          field("module", $.identifier),
+          $.type_arguments,
+          "::",
+          field("name", $.identifier),
+        ),
+        seq(
+          field("module", $.identifier),
+          "::",
+          field("enum", $.identifier),
+          $.type_arguments,
+          "::",
+          field("variant", $.identifier),
+        ),
       ),
 
     call_expression: ($) =>
-      prec(
-        PRECEDENCE.postfix,
-        seq(field("function", choice($.identifier, $.scoped_identifier)), $.arguments),
+      prec.dynamic(
+        1,
+        seq(
+          field("function", choice($.identifier, $.scoped_identifier)),
+          optional($.type_arguments),
+          $.arguments,
+        ),
       ),
 
     method_call_expression: ($) =>
@@ -261,6 +307,7 @@ export default grammar({
       seq(
         optional(seq(field("module", $.identifier), "::")),
         field("name", $._type_identifier),
+        optional($.type_arguments),
         "{",
         commaSeparated($.field_initializer),
         "}",

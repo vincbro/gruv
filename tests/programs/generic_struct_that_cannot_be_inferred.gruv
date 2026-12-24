@@ -1,0 +1,10 @@
+// error: cannot tell what `B` is
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: 1 };
+    return 0;
+}

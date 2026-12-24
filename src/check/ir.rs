@@ -1,5 +1,7 @@
 //! A checked program: every name is resolved and every expression has a type.
 
+use std::rc::Rc;
+
 use crate::ast::{BinaryOp, Position, RawText, UnaryOp, Visibility};
 
 /// A range of lines of a file, both ends included.
@@ -9,10 +11,15 @@ pub(crate) struct Lines {
     pub(crate) last: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Struct {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
+    /// The type arguments of an instance of a generic struct, in the order of its parameters.
+    /// Empty for a struct that is not generic.
+    pub(crate) args: Box<[Type]>,
+    pub(crate) origin: Option<usize>,
+    pub(crate) generic: Generic,
     pub(crate) visibility: Visibility,
     pub(crate) open: bool,
     pub(crate) fields: Box<[StructField]>,
@@ -28,7 +35,7 @@ impl Struct {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct StructField {
     pub(crate) name: Box<str>,
     pub(crate) ty: Type,
@@ -36,17 +43,40 @@ pub(crate) struct StructField {
     pub(crate) mutable: bool,
 }
 
+/// What a struct or an enum stands for in a generic item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Generic {
+    /// A type that is not made of type parameters: it exists in the program.
+    Concrete,
+    /// A type parameter inside the body of a generic item, which nothing is known about.
+    Parameter,
+    /// An instance with a type parameter among its arguments, such as `Pair<T, T>` in a generic
+    /// proc. It is checked and never built.
+    Open,
+}
+
+impl Generic {
+    /// Whether the type is part of the program, so it is defined in C and can be listed.
+    pub(crate) fn is_concrete(self) -> bool {
+        self == Self::Concrete
+    }
+}
+
 /// The structs and enums of the whole program, which the emitter needs to name and define.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Types<'a> {
-    pub(crate) structs: &'a [Struct],
-    pub(crate) enums: &'a [Enum],
+    pub(crate) structs: &'a [Rc<Struct>],
+    pub(crate) enums: &'a [Rc<Enum>],
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Enum {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
+    /// The type arguments of an instance of a generic enum. Empty for any other enum.
+    pub(crate) args: Box<[Type]>,
+    pub(crate) origin: Option<usize>,
+    pub(crate) generic: Generic,
     pub(crate) visibility: Visibility,
     pub(crate) variants: Box<[EnumVariant]>,
     /// Whether it `has Copy`.
@@ -67,7 +97,7 @@ impl Enum {
 
 /// One way a value of an enum can be: a name and the types of the data it holds, which are
 /// held by value and in order.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct EnumVariant {
     pub(crate) name: Box<str>,
     pub(crate) data: Box<[Type]>,
@@ -112,6 +142,8 @@ pub(crate) struct Module {
 pub(crate) struct ProcName {
     pub(crate) module: Box<str>,
     pub(crate) name: Box<str>,
+    /// The type arguments of a call to an instance of a generic proc.
+    pub(crate) args: Box<[Type]>,
 }
 
 /// Which struct, as an index into the structs of the whole program.
@@ -494,6 +526,10 @@ pub(crate) struct Param {
 pub(crate) struct Proc {
     pub(crate) visibility: Visibility,
     pub(crate) name: Box<str>,
+    /// The names of the type parameters of a generic proc, which is checked and not built.
+    pub(crate) generics: Box<[Box<str>]>,
+    /// The type arguments of an instance of a generic proc, which is built.
+    pub(crate) args: Box<[Type]>,
     pub(crate) params: Box<[Param]>,
     pub(crate) returns: Option<Type>,
     pub(crate) body: Body,

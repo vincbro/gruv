@@ -1,0 +1,8 @@
+// exit: 3
+func keep<T>(a: @T) T {
+    return @a;
+}
+
+proc main() i32 {
+    return keep(3);
+}

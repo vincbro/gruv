@@ -1,0 +1,8 @@
+proc double_it(n: i32) i32 {
+    return n + n;
+}
+
+pub proc keep<T>(a: @T) T {
+    let unused = double_it(1);
+    return @a;
+}

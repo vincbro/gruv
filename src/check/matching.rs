@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use super::{
     Checker, Error, Result,
+    declare::{Bindings, EnumRef},
     ir::{self, EnumId, Type},
     place::{self, PlaceInfo},
     variable::{self, Access},
@@ -31,19 +32,34 @@ struct Subject {
 }
 
 impl Checker<'_> {
-    /// `Shape::Circle(1.5)` or `Shape::Empty`.
+    /// `Shape::Circle(1.5)` or `Shape::Empty`. For a generic enum, its type arguments are
+    /// written, or worked out from the values and from the type the surroundings expect.
     pub(super) fn variant_literal(
         &mut self,
         literal: &ast::VariantLiteral,
         expected: Option<Type>,
         position: Position,
     ) -> Result<ir::Expr> {
-        let module = self.module;
-        let declarations = module.declarations;
-        let id = declarations.resolve_enum(module.name, module.imports, &literal.path, position)?;
-        let ty = Type::Enum(id);
-        self.expect(ty, expected, position)?;
-        let definition = declarations.enum_def(id);
+        let declarations = self.module.declarations;
+        let found = declarations.resolve_enum(self.scope(), &literal.path, position)?;
+        let (shape, mut bindings, template) = match found {
+            EnumRef::Plain(id) => {
+                self.expect(Type::Enum(id), expected, position)?;
+                (id, Bindings::new(&[]), None)
+            }
+            EnumRef::Template(index) => {
+                let (placeholders, own) = declarations.enum_template_self(index);
+                let mut bindings = Bindings::new(placeholders);
+                let name = &literal.path.enum_name;
+                self.bind_written(&mut bindings, &literal.path.args, name, position)?;
+                declarations.bind_expected(expected, index, &mut bindings);
+                let Type::Enum(own) = own else {
+                    unreachable!("the type of a generic enum is an enum")
+                };
+                (own, bindings, Some(index))
+            }
+        };
+        let definition = declarations.enum_def(shape);
         let (index, variant) =
             definition
                 .variant(&literal.path.name)
@@ -66,11 +82,31 @@ impl Checker<'_> {
         let mut moves = Vec::with_capacity(written.len());
         for (arg, datum) in written.iter().zip(&variant.data) {
             let mark = self.graph.mark();
-            values.push(self.expr(arg, Some(*datum))?);
+            let wanted = self.worked_out(*datum, &bindings, position)?;
+            let value = self.expr(arg, wanted)?;
+            if let Some(found) = value.ty
+                && !declarations.unify(*datum, found, &mut bindings)
+            {
+                return Err(Error::Mismatch {
+                    position: value.position,
+                    expected: self.name_of(wanted.unwrap_or(*datum)),
+                    found: self.name_of(found),
+                });
+            }
+            values.push(value);
             moves.push(self.graph.moved_since(mark));
         }
         let operands: Vec<&ir::Expr> = values.iter().collect();
         Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        let id = match template {
+            None => shape,
+            Some(index) => {
+                let name = &definition.name;
+                declarations.enum_for(self.scope(), index, &bindings, name, position)?
+            }
+        };
+        let ty = Type::Enum(id);
+        self.expect(ty, expected, position)?;
         Ok(ir::Expr {
             kind: ir::ExprKind::Variant(id, index, values.into_iter().collect()),
             ty: Some(ty),
@@ -226,17 +262,22 @@ impl Checker<'_> {
         pattern: &ast::Pattern,
         body: &[ast::Stmt],
     ) -> Result<ir::Arm> {
-        let module = self.module;
-        let declarations = module.declarations;
+        let declarations = self.module.declarations;
         let position = pattern.position;
-        let id = declarations.resolve_enum(module.name, module.imports, &pattern.path, position)?;
-        let definition = declarations.enum_def(id);
-        if id != subject.enum_id {
-            let found = definition.name.to_string();
-            let wanted = declarations.enum_def(subject.enum_id).name.to_string();
+        let named = declarations.resolve_enum(self.scope(), &pattern.path, position)?;
+        let definition = declarations.enum_def(subject.enum_id);
+        let same = match named {
+            EnumRef::Plain(id) => id == subject.enum_id,
+            EnumRef::Template(index) => definition.origin == Some(index),
+        };
+        if !same {
+            let found = match named {
+                EnumRef::Plain(id) => declarations.enum_def(id).name.to_string(),
+                EnumRef::Template(_) => pattern.path.enum_name.to_string(),
+            };
             return Err(Error::Mismatch {
                 position,
-                expected: wanted,
+                expected: self.name_of(Type::Enum(subject.enum_id)),
                 found,
             });
         }

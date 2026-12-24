@@ -1,0 +1,13 @@
+// exit: 8
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc main() i32 {
+    let q = Opt<i32>::None;
+    if &q is Opt::None {
+        return 8;
+    }
+    return 0;
+}
