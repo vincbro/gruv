@@ -128,6 +128,7 @@ codes! {
     FuncCallsProc = "E0367", "A `func` calls a `proc`, which may have effects.";
     FuncMutBorrow = "E0368", "A `func` takes a `&mut` parameter.";
     MainNotProc = "E0369", "`main` is written as a `func`, and it has to be a `proc`.";
+    NotPureData = "E0370", "A type that holds a pointer is asked to have `Copy` or to be frozen, and only pure data can.";
 }
 
 #[cfg(test)]

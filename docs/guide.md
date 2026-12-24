@@ -81,7 +81,7 @@ pub struct User {
 
 A struct is made with a literal that names every field once, as in `Stats { level: 1, strength: 10 }`, and another file's struct is named `player::Stats`. Struct names start with an uppercase letter, and a struct needs at least one field. In the header of an `if` or `while` a literal needs parentheses. A literal can only be written where all fields are visible, so a struct that isn't `open` is made by a `pub` function of its own file.
 
-**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers, `bool`, enums of pure data and structs whose fields are all pure data are pure data, with nothing to opt into. A pointer or a borrow in a field makes a struct not pure. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen.
+**Pure data** is stored entirely by value, with no owned heap memory, resources or cleanup duty. It needs no `free`. Numbers, `bool`, enums of pure data and structs whose fields are all pure data are pure data, with nothing to opt into. A pointer or a borrow in a field makes a struct not pure. Only pure data may have `Copy`, and it must opt in with `has Copy`. Only pure data can be frozen. The V0 compiler rejects `has Copy` on a struct that holds a pointer (`E0370`), and counts a `c::` type as pure data for now.
 
 ## Ownership and borrowing
 

@@ -36,7 +36,8 @@ struct ModuleDecls {
 ///
 /// Invariants, after [`declare`] succeeds: a [`StructId`] is an index into `structs`, every id
 /// in `modules` names a struct of that module and of that name, every struct field of struct type
-/// holds a valid id, and a struct that has `Copy` holds only numbers and structs that have it.
+/// holds a valid id, and a struct that has `Copy` is pure data: it holds only numbers and structs
+/// that have `Copy`, and no pointer.
 #[derive(Debug, Default)]
 pub(crate) struct Declarations {
     structs: Vec<Struct>,
@@ -98,7 +99,11 @@ impl Declarations {
                 );
             }
         }
-        for definition in &self.structs {
+        for (index, definition) in self.structs.iter().enumerate() {
+            assert!(
+                !definition.copy || self.pointer_in(Type::Struct(StructId(index))).is_none(),
+                "a struct that has Copy is pure data, so it holds no pointer"
+            );
             for field in &definition.fields {
                 let held = match field.ty {
                     Type::Struct(inner) => Some(inner),
@@ -359,10 +364,44 @@ impl Declarations {
         Ok(())
     }
 
-    /// Only pure data has `Copy`: every field has to be a number, or a struct that has it.
+    /// The way to a pointer that `ty` holds, by the names of the fields on the way, or `None`
+    /// if `ty` is pure data. A number, a `bool` and a `c::` type are pure data, and so is a
+    /// struct whose fields all are. A pointer is not, and neither is a struct that holds one.
+    pub(super) fn pointer_in(&self, ty: Type) -> Option<Vec<Box<str>>> {
+        match ty {
+            Type::Ptr(_) => Some(Vec::new()),
+            Type::Struct(id) => self.struct_def(id).fields.iter().find_map(|field| {
+                let mut path = self.pointer_in(field.ty)?;
+                path.insert(0, field.name.clone());
+                Some(path)
+            }),
+            _ => None,
+        }
+    }
+
+    /// Fails if `ty` is not pure data, which is what `Copy` and freezing both ask for.
+    pub(super) fn require_pure_data(&self, ty: Type, position: Position) -> Result<()> {
+        let Some(path) = self.pointer_in(ty) else {
+            return Ok(());
+        };
+        let why = if path.is_empty() {
+            "it is a pointer".to_owned()
+        } else {
+            format!("its field `{}` is a pointer", path.join("."))
+        };
+        Err(Error::NotPureData {
+            position,
+            ty: self.name_of(ty).into(),
+            why,
+        })
+    }
+
+    /// Only pure data has `Copy`: no pointer anywhere in it, and every field has to be a
+    /// number, or a struct that has `Copy`.
     fn verify_abilities(&self, module: &str, ast: &ast::Module) -> Result<()> {
         for clause in &ast.abilities {
             let id = self.ability_target(module, clause)?;
+            self.require_pure_data(Type::Struct(id), clause.position)?;
             let uncopyable = self.struct_def(id).fields.iter().find(
                 |field| matches!(field.ty, Type::Struct(inner) if !self.struct_def(inner).copy),
             );

@@ -1311,3 +1311,25 @@ proc main() {}
 func main() {}
 --- right
 proc main() {}
+=== E0370
+--- wrong
+raw alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+
+struct Handle {
+    p: @*c::void,
+}
+Handle has Copy;
+
+proc main() {}
+--- right
+raw alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+
+struct Handle {
+    p: @*c::void,
+}
+
+proc main() {}

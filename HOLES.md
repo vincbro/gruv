@@ -152,7 +152,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### `has Copy` is accepted on a struct with a pointer field
 
-- **Status:** open (accepts an unsafe program)
+- **Status:** closed
 - **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
 - **Hole:** the spec says every field of a `Copy` struct must be a number or a struct that has `Copy`, and that a pointer in a field makes a struct not pure data. The V0 compiler treats `*c::void` like a number, so `Handle has Copy;` is accepted with a `@*c::void` field. `.copy()` then duplicates the pointer, and releasing both copies is a double free. It is the same root as "`*c::void` can be copied, leaked and freed twice", reached through a struct that the `has Copy` rule should stop even while that hole is open.
 
@@ -179,7 +179,8 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 - **Observed:** it compiles, and the program is stopped by a signal (double free). **Expected:** an error on `Handle has Copy;`, as for a non-`Copy` field (`structs_copy_of_non_copy_field`).
 - **Leaning:** reject `has Copy` when a field is a pointer, whatever is decided about `*c::void` itself.
-- **Test:** none, since the suite cannot hold a program that must be rejected and is accepted.
+- **Decision:** `has Copy` is an error on a struct that is not pure data, whatever is decided about `*c::void` itself (`E0370`).
+- **Test:** `pure_data_copy_on_a_pointer_field` is the program above, and `pure_data_copy_on_a_char_pointer_field` and `pure_data_copy_on_a_struct_that_holds_a_pointer` cover a `*c::char` and a pointer inside a nested struct. The bare pointer can still be copied: see the entry above.
 
 ### `MIN % -1` panics
 

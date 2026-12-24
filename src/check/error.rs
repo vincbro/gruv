@@ -212,6 +212,14 @@ pub(crate) enum Error {
     FuncMutBorrow(Position),
     #[error("{0}: `main` is a `proc`, not a `func`")]
     MainNotProc(Position),
+    #[error(
+        "{position}: `{ty}` is not pure data, {why}, and only pure data can have `Copy` or be frozen"
+    )]
+    NotPureData {
+        position: Position,
+        ty: Box<str>,
+        why: String,
+    },
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -295,6 +303,7 @@ impl Error {
             Self::FuncCallsProc(..) => Code::FuncCallsProc,
             Self::FuncMutBorrow(..) => Code::FuncMutBorrow,
             Self::MainNotProc(..) => Code::MainNotProc,
+            Self::NotPureData { .. } => Code::NotPureData,
         }
     }
 
@@ -306,6 +315,7 @@ impl Error {
             Self::ArgumentCount { position, .. }
             | Self::FieldNotMutable { position, .. }
             | Self::InvalidOperand { position, .. }
+            | Self::NotPureData { position, .. }
             | Self::Mismatch { position, .. }
             | Self::NeedsBorrow { position, .. }
             | Self::NeedsMode { position, .. }

@@ -422,7 +422,7 @@ proc main() i32 {
 
 For plain data, a move and a copy look the same in the C code. The difference is only in what the compiler lets you do afterwards.
 
-To keep using a value, copy it. That needs `has Copy`, written after the struct. It is allowed only for pure data: every field must be a number or another struct that has `Copy`.
+To keep using a value, copy it. That needs `has Copy`, written after the struct. It is allowed only for pure data: every field must be a number, a `bool`, a `c::` type or another struct that has `Copy`, and a pointer anywhere inside is an error (`E0370`, flag 24). Pure data is worked out from the fields, so there is nothing to declare.
 
 ```gruv
 // exit: 8
@@ -890,7 +890,7 @@ proc main() i32 {
 
 > **⚑ Flag 15 (open): the shape of the standard library on top of this.** This is my reading of your plan; tell me where it is wrong. (1) The bottom layer is raw functions that each wrap one C function: `malloc`, `free`, `realloc`, `memcpy`, `write`. (2) On top of that, `Box`, `List` and `String` are written in Gruv with no `raw` in them, with the API of Rust's `std`. `str` and `String` wrap a `*c::char` and a length, since a `&` can't live in a field yet. (3) What (2) still needs: an owning type for the raw pointer, so that a `Box` frees what it holds once, and a `&` view of data on the heap that carries a tag (flag 10). The next step would be `Box` and `List` of `u8`, which will show what is missing.
 
-> **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. Until then it is an open hole (`HOLES.md`).
+> **⚑ Flag 16 (open): `*c::void` can be copied.** `p.copy()` gives a second pointer to the same memory, as it does for a number, so `release(p.copy()); release(p.copy());` is a double free the compiler accepts. In the test above `p` is moved on the last use, which is how it should read, but nothing makes you. The fix is that a `*c::void` is not `Copy` and has to be moved, with `Box` as the owner. A struct that holds a pointer can no longer be given `Copy` (flag 24), so only the pointer on its own can still be copied. Until then it is an open hole (`HOLES.md`).
 
 > **⚑ Flag 17 (decided): short names for a file's structs in raw text.** Raw text can write `Point`, because the compiler adds `typedef gs_shapes__Point Point;` for the file's structs. A clash with a header is a loud C error. Open: structs of other files still need the long name, `gs_other__Point`.
 
@@ -918,6 +918,7 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | Reading a struct as a bare value | `structs_bare_struct_value` | Say `@`, `&` or `.copy()`. |
 | `.copy()` without `has Copy` | `structs_no_copy` | Copying is opt-in. |
 | `has Copy` with a field that isn't | `structs_copy_of_non_copy_field` | Only pure data. |
+| `has Copy` on a struct that holds a pointer | `pure_data_copy_on_a_pointer_field`, `pure_data_copy_on_a_struct_that_holds_a_pointer` | A pointer is not pure data: both copies would free it. |
 | A bare number variable where a value is passed | `numbers_bare_variable_in_a_value_position` | Say `@n` or `n.copy()`. |
 | Moving a number, then using it | `numbers_move_gives_the_number_away` | It is gone. |
 | `raw` inside a proc, or `pub raw { }` | `raw_inside_a_proc_is_not_allowed`, `raw_block_cannot_be_pub` | It is a top-level item, and only procs are public. |
@@ -934,6 +935,8 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 > **⚑ Flag 22 (open): the form of an error code.** A code is `E` and four digits, one per kind of error, never changed or reused: `E00xx` files, `E01xx` the lexer, `E02xx` the parser and `E03xx` the checker. Open: whether a code should be a short name instead, whether a message that changes keeps its code, and how a code that stops existing is marked.
 
 > **⚑ Flag 23 (open): what `gruv c` maps.** Each function, struct and `raw` item is a part with its Gruv lines and the lines of C it landed in. Not mapped: a function's prototype, the `#include` lines, the runtime, the `main` that starts the program, and single statements. Lines that touch nothing are an error (`E0010`), and a name that is not there is `E0009`. A struct comes out of `gruv.h`, where all the structs are.
+
+> **⚑ Flag 24 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure, and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
 
 ## 15. Not yet
 
@@ -975,5 +978,6 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
+| 24 | Is a `c::` type pure data? | **Default taken:** yes, like a number. Open. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).
