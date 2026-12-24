@@ -600,6 +600,52 @@ mod tests {
     }
 
     #[test]
+    fn a_module_used_with_a_dot_says_to_use_two_colons() {
+        let imported = check_sources(
+            Source {
+                name: "main",
+                text: "import shapes;\nproc main() i32 { return shapes.area(); }",
+            },
+            &[Source {
+                name: "shapes",
+                text: "pub proc area() i32 { return 1; }",
+            }],
+        );
+        assert_eq!(imported[0].code.as_str(), "E0307");
+        assert!(
+            imported[0].message.starts_with("unknown variable `shapes`"),
+            "the first part is unchanged: {}",
+            imported[0].message
+        );
+        assert!(
+            imported[0].message.contains("`shapes::item`"),
+            "{}",
+            imported[0].message
+        );
+
+        let not_imported = check_one("proc main() i32 { return shapes.area(); }");
+        assert_eq!(not_imported[0].code.as_str(), "E0307");
+        assert!(
+            not_imported[0].message.contains("import shapes;"),
+            "{}",
+            not_imported[0].message
+        );
+
+        let field = check_one("proc main() i32 { return shapes.width; }");
+        assert!(
+            field[0].message.contains("`shapes::item`"),
+            "{}",
+            field[0].message
+        );
+
+        let plain = check_one("proc main() i32 { return nothing; }");
+        assert_eq!(
+            plain[0].message, "unknown variable `nothing`",
+            "a name that is not before a dot gets no hint"
+        );
+    }
+
+    #[test]
     fn two_broken_procs_give_two_errors_with_codes() {
         let diagnostics = check_one(
             "proc first() { let x = nothing; }

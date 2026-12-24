@@ -89,8 +89,17 @@ impl Checker<'_> {
 
     pub(super) fn lookup(&self, name: &str, position: Position) -> Result<Variable> {
         let found = self.scopes.iter().rev().find_map(|scope| scope.get(name));
-        found
-            .cloned()
-            .ok_or_else(|| Error::UnknownVariable(position, name.into()))
+        found.cloned().ok_or_else(|| {
+            let is_module = self
+                .module
+                .imports
+                .iter()
+                .any(|import| &*import.name == name);
+            if is_module {
+                Error::ModuleAsVariable(position, name.into())
+            } else {
+                Error::UnknownVariable(position, name.into())
+            }
+        })
     }
 }

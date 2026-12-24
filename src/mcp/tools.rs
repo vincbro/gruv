@@ -338,19 +338,53 @@ mod tests {
     #[test]
     fn primer_examples_are_programs_that_check() {
         let mut blocks = 0;
+        let mut files: Vec<(String, String)> = Vec::new();
         for block in book::primer().split("```gruv\n").skip(1) {
             let program = block.split("```").next().unwrap();
+            // `// file NAME.gruv` on the first line: a module that the next program imports
+            if let Some(name) = program
+                .strip_prefix("// file ")
+                .and_then(|rest| rest.lines().next())
+                .and_then(|line| line.strip_suffix(".gruv"))
+            {
+                files.push((name.to_owned(), program.to_owned()));
+                continue;
+            }
+            let imports: Vec<_> = files
+                .iter()
+                .map(|(name, text)| Source { name, text })
+                .collect();
             let found = query::check_sources(
                 Source {
                     name: "main",
                     text: program,
                 },
-                &[],
+                &imports,
             );
             assert!(found.is_empty(), "{program}\n{found:?}");
             blocks += 1;
         }
-        assert!(blocks >= 2);
+        assert!(blocks >= 3);
+        assert!(
+            !files.is_empty(),
+            "the primer shows a file that is imported"
+        );
+    }
+
+    #[test]
+    fn primer_teaches_the_module_path_and_the_number_patterns() {
+        let primer = book::primer();
+        for needed in [
+            "shapes::item",
+            "never `.`",
+            "return n.copy();",
+            "x = x + 1;",
+            "no `@`",
+            "ok: no errors in FILE",
+            "## Mistakes to expect",
+        ] {
+            assert!(primer.contains(needed), "the primer says `{needed}`");
+        }
     }
 
     #[test]
