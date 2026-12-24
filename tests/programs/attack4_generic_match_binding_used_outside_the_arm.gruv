@@ -1,0 +1,9 @@
+// error: `n`
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::Some(1);
+    match &m {
+        Maybe::Some(n) => { let k = 1; }
+        Maybe::None => { let k = 2; }
+    }
+    return n.copy();
+}

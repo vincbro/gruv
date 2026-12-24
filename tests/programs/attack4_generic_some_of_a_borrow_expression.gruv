@@ -1,0 +1,6 @@
+// error: a borrow can only be passed straight to a call
+proc main() i32 {
+    let x = 5;
+    let k = Maybe::Some(&x);
+    return 0;
+}
