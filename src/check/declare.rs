@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::{
     Error, Result,
-    ir::{CType, Mode, Struct, StructField, StructId, Type},
+    ir::{CType, Lines, Mode, Struct, StructField, StructId, Type},
 };
 use crate::ast::{self, Modifier, Position, Visibility};
 
@@ -170,6 +170,10 @@ impl Declarations {
                 open: item.open,
                 fields: Box::default(),
                 copy: false,
+                lines: Lines {
+                    first: item.position.line,
+                    last: item.end_line,
+                },
             });
         }
         Ok(())

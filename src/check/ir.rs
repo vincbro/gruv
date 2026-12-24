@@ -2,6 +2,13 @@
 
 use crate::ast::{BinaryOp, Position, RawText, UnaryOp, Visibility};
 
+/// A range of lines of a file, both ends included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Lines {
+    pub(crate) first: u32,
+    pub(crate) last: u32,
+}
+
 #[derive(Debug)]
 pub(crate) struct Struct {
     pub(crate) module: Box<str>,
@@ -11,6 +18,8 @@ pub(crate) struct Struct {
     pub(crate) fields: Box<[StructField]>,
     /// Whether it `has Copy`.
     pub(crate) copy: bool,
+    /// The lines of the Gruv file that it is written on.
+    pub(crate) lines: Lines,
 }
 
 impl Struct {
@@ -358,6 +367,8 @@ pub(crate) struct Proc {
     pub(crate) params: Box<[Param]>,
     pub(crate) returns: Option<Type>,
     pub(crate) body: Body,
+    /// The lines of the Gruv file that it is written on.
+    pub(crate) lines: Lines,
 }
 
 #[derive(Debug)]

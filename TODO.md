@@ -202,7 +202,7 @@ Decided: the API of `String`, `List`, maps and the rest takes its shape from Rus
 The tools for coding agents are described in `toolchain-spec.md`, and the current run builds them early (`GOAL.md`).
 
 - [ ] Errors as data: a code, and a source location for each link in the chain
-- [ ] A source map from Gruv lines to the generated C
+- [x] A source map from Gruv lines to the generated C (functions, structs and `raw` items; `gruv c FILE [--lines A-B | --item NAME]`)
 - [x] `gruv mcp` with `learn`, `search`, `check` and `explain`, each also a command, and a wrong and a right program for every code a program can give
 - [ ] `gruv mcp`: `inspect`, `signature`, `c`
 - [ ] `gruv diff`: what a change did to the guarantees

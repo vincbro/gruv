@@ -44,6 +44,8 @@ codes! {
     CompilerMissing = "E0006", "The C compiler could not be started.";
     CompilerFailed = "E0007", "The C compiler rejected the generated code.";
     Run = "E0008", "The built program could not be run.";
+    NoSuchItem = "E0009", "A function or struct asked for by name is not in the program.";
+    NothingInLines = "E0010", "No function, struct or `raw` item of the file is on the lines asked for.";
 
     UnterminatedCBlock = "E0101", "The C text of a `raw` block never ends: its closing `}` is missing.";
     UnterminatedString = "E0102", "A string never ends: its closing quote is missing on the same line.";

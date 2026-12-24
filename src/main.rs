@@ -60,6 +60,20 @@ enum Command {
     },
     /// Serve the tools to a coding agent over the Model Context Protocol, on stdin and stdout.
     Mcp,
+    /// Print the C generated for the whole file, some lines of it or one function or struct,
+    /// with a `// from file.gruv:LINES` line before each part. Nothing is built.
+    #[command(name = "c")]
+    ShowC {
+        /// The .gruv file the program starts in.
+        file: PathBuf,
+        /// The items on these lines, such as `3-9` or `4`: an item that is touched at all comes
+        /// out whole.
+        #[arg(long, value_name = "A-B", value_parser = parse_lines, conflicts_with = "item")]
+        lines: Option<(u32, u32)>,
+        /// The function or struct with this name.
+        #[arg(long)]
+        item: Option<String>,
+    },
     /// Compile a program into build/NAME/, with the generated C next to the executable.
     Build {
         /// The .gruv file the program starts in.
@@ -78,6 +92,14 @@ fn main() -> anyhow::Result<ExitCode> {
         Command::Learn { topic } => learn(topic.as_deref()),
         Command::Search { query } => Ok(search(&query.join(" "))),
         Command::Mcp => serve(),
+        Command::ShowC { file, lines, item } => {
+            let selection = match (lines, &item) {
+                (Some((first, last)), _) => query::Selection::Lines { first, last },
+                (None, Some(name)) => query::Selection::Item(name),
+                (None, None) => query::Selection::Whole,
+            };
+            show_c(&file, &selection)
+        }
         Command::Build { file, emit_c: true } => emit_c(&file),
         Command::Build {
             file,
@@ -112,6 +134,41 @@ const fn exit_code(success: bool) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+/// `A-B`, or `A` for one line.
+fn parse_lines(text: &str) -> Result<(u32, u32), String> {
+    let (first, last) = text.split_once('-').unwrap_or((text, text));
+    let number = |digits: &str| {
+        digits
+            .parse::<u32>()
+            .ok()
+            .filter(|line| *line > 0)
+            .ok_or_else(|| format!("`{digits}` is not a line number"))
+    };
+    let (first, last) = (number(first)?, number(last)?);
+    if first > last {
+        return Err(format!("{first} is after {last}"));
+    }
+    Ok((first, last))
+}
+
+fn show_c(file: &Path, selection: &query::Selection<'_>) -> anyhow::Result<ExitCode> {
+    match driver::c_for(file, selection)? {
+        Ok(code) => {
+            io::stdout()
+                .write_all(code.render().as_bytes())
+                .context("could not write to stdout")?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(diagnostics) => {
+            let mut stderr = io::stderr().lock();
+            for diagnostic in &diagnostics {
+                writeln!(stderr, "{}", diagnostic.report()).context("could not write to stderr")?;
+            }
+            Ok(ExitCode::FAILURE)
+        }
     }
 }
 

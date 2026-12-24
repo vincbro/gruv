@@ -4,6 +4,7 @@ use std::{
     env, fs,
     path::{Path, PathBuf},
     process::{self, Command, ExitStatus},
+    result,
 };
 
 pub(crate) use error::{Error, Result};
@@ -26,12 +27,50 @@ pub(crate) fn to_c(path: &Path) -> Result<Vec<emit::File>> {
         .modules
         .split_first()
         .expect("loading always yields the entry module first");
-    Ok(emit::emit(entry, imported, analysis.declarations.structs()))
+    Ok(emit::emit(entry, imported, analysis.declarations.structs()).files)
+}
+
+/// A program as text: the entry file and the `.gruv` files in its folder.
+struct Program {
+    name: String,
+    text: String,
+    siblings: Vec<(String, String)>,
+}
+
+impl Program {
+    fn entry(&self) -> query::Source<'_> {
+        query::Source {
+            name: &self.name,
+            text: &self.text,
+        }
+    }
+
+    fn imports(&self) -> Vec<query::Source<'_>> {
+        self.siblings
+            .iter()
+            .map(|(name, text)| query::Source { name, text })
+            .collect()
+    }
 }
 
 /// Checks the Gruv file at `path` and returns all of its errors, none for a program that is
 /// fine. The files that it imports are the `.gruv` files in its folder.
 pub(crate) fn check(path: &Path) -> Result<Vec<query::Diagnostic>> {
+    let program = read_program(path)?;
+    Ok(query::check_sources(program.entry(), &program.imports()))
+}
+
+/// The C of the part of the program in the Gruv file at `path` that `selection` names, or
+/// the errors of the program. The files that it imports are the `.gruv` files in its folder.
+pub(crate) fn c_for(
+    path: &Path,
+    selection: &query::Selection<'_>,
+) -> Result<result::Result<query::CCode, Vec<query::Diagnostic>>> {
+    let program = read_program(path)?;
+    Ok(query::c_for(program.entry(), &program.imports(), selection))
+}
+
+fn read_program(path: &Path) -> Result<Program> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let folder = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
@@ -51,15 +90,11 @@ pub(crate) fn check(path: &Path) -> Result<Vec<query::Diagnostic>> {
         }
     }
     let text = fs::read_to_string(path).map_err(|err| Error::Read(path.to_owned(), err))?;
-    let imports: Vec<_> = texts
-        .iter()
-        .map(|(name, text)| query::Source { name, text })
-        .collect();
-    let entry = query::Source {
-        name: &stem,
-        text: &text,
-    };
-    Ok(query::check_sources(entry, &imports))
+    Ok(Program {
+        name: stem.into_owned(),
+        text,
+        siblings: texts,
+    })
 }
 
 pub(crate) fn at(path: &Path, error: Error) -> Error {
