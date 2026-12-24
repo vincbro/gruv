@@ -1,0 +1,17 @@
+// prints: 2
+raw {
+    #include <stdio.h>
+}
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+raw show(s: &Shape) {
+    if (s->tag == gt_attack3_raw_reads_an_enum_borrowed_in_c__Shape__Empty) { printf("empty\n"); }
+    else { printf("%d\n", s->as.Circle._0); }
+}
+
+proc main() {
+    let s = Shape::Circle(2);
+    show(&s);
+}

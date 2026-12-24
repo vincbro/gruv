@@ -1,0 +1,24 @@
+// prints: 4
+raw {
+    #include <stdio.h>
+}
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+raw make() @Shape {
+    Shape s;
+    s.tag = gt_attack3_raw_returns_an_enum__Shape__Circle;
+    s.as.Circle._0 = 4;
+    return s;
+}
+
+proc main() i32 {
+    let s = make();
+    match @s {
+        Shape::Circle(n) => { raw_print(n.copy()); }
+        Shape::Empty => { }
+    }
+    return 0;
+}
+raw raw_print(n: i32) { printf("%d\n", n); }

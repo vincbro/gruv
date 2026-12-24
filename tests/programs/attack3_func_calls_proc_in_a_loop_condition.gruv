@@ -1,0 +1,8 @@
+// error: a `func` cannot call the proc `more`
+proc more() bool { return false; }
+
+func spin() {
+    while more() { }
+}
+
+proc main() { spin(); }

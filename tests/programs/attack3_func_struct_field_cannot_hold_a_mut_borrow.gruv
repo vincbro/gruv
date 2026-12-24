@@ -1,0 +1,10 @@
+// error: cannot hold a borrow yet
+struct Slot {
+    r: &mut i32,
+}
+
+func look(s: &Slot) i32 {
+    return 1;
+}
+
+proc main() { }

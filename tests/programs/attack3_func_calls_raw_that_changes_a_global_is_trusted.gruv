@@ -1,0 +1,15 @@
+// prints: 12
+raw {
+    #include <stdio.h>
+    static int counter = 0;
+}
+raw next() i32 { counter += 1; return counter; }
+raw show(a: i32, b: i32) { printf("%d%d\n", a, b); }
+
+func tick() i32 { return next(); }
+
+proc main() {
+    let a = tick();
+    let b = tick();
+    show(a.copy(), b.copy());
+}

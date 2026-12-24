@@ -1,0 +1,29 @@
+// prints: 321
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum Step {
+    Down(i32),
+    Done,
+}
+func step(s: @Step) Step {
+    match @s {
+        Step::Down(n) => {
+            t(n + 0);
+            if n == 1 { return Step::Done; }
+            return Step::Down(n - 1);
+        }
+        Step::Done => { return Step::Done; }
+    }
+}
+
+proc main() {
+    let mut s = Step::Down(3);
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        s = step(@s);
+    }
+    end();
+}
