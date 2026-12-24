@@ -21,7 +21,9 @@ struct Binding {
 impl Checker<'_> {
     pub(super) fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Box<[ir::Stmt]>> {
         self.scopes.push(HashMap::new());
-        let checked = stmts.iter().map(|stmt| self.stmt(stmt)).collect();
+        self.open_facts_scope();
+        let checked = stmts.iter().map(|stmt| self.recorded_stmt(stmt)).collect();
+        self.close_facts_scope();
         self.scopes.pop();
         self.check_invariants();
         checked

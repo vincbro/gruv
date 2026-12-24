@@ -923,6 +923,10 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 24 (open): what `gruv signature` says.** It reports what the checker knows about a declaration and nothing it would have to guess: the mode of each parameter, the types as written, `pub`, `raw`, the lines, and for a struct the fields (held `own`, or `mut` if declared `@mut`), `open` and `has Copy`. A proc whose first parameter is a struct of its own file is marked a method of it. A `name` matches a proc and a struct of that name alike. What a proc changes and whether it reaches `raw` are not reported yet.
 
+`gruv inspect file.gruv 12` (or `12:5`) prints, as JSON, what the compiler knows at line 12: the variables in scope at the statement that starts there, each with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path or not) and where it was moved, and its last use. `--name x` gives the same for a variable called `x`, and for a proc, what it calls and what calls it, and for a struct its fields. A program with errors prints them instead.
+
+> **⚑ Flag 25 (open): what `gruv inspect` says.** The state at a line is the state at the last statement that starts at or before it (and the column), so a line that continues a statement or closes a block gets that statement's. "Moved" is read from the same graph as the move errors, and a move on only some of the paths that reach a point is `some_path`. What a variable owes is said only as "still owned" or "moved", because nothing is freed automatically yet, and a struct is not said to be pure data, because the compiler does not know. A parameter is declared at its type. With errors, a line gets the errors at or before it.
+
 ## 15. Not yet
 
 Things the spec has and the compiler doesn't, roughly in the order I'd do them:
@@ -965,5 +969,6 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 | 24 | What `gruv signature` says and how it is asked. | Open. Plain data from the checked program; a `name` matches procs and structs; a field is `own` or `mut`, there is no borrowing field yet. |
+| 25 | What `gruv inspect` says and how it is asked. | Open. The last statement that starts at or before the line; moved on every path or some path; owner only "still owned" or "moved". |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

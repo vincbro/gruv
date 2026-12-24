@@ -59,6 +59,7 @@ impl Checker<'_> {
     ) -> Box<str> {
         let local = self.fresh_local(name);
         self.bind(name, &local, ty, access, reassignable);
+        self.record_local(&local, name, ty, access, reassignable);
         local
     }
 

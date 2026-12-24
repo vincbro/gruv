@@ -2,6 +2,7 @@ mod call;
 mod declare;
 mod error;
 mod expr;
+mod facts;
 mod flow;
 #[cfg(test)]
 mod fuzz;
@@ -17,7 +18,9 @@ use std::{collections::HashMap, result};
 use declare::Signature;
 pub(crate) use declare::{Declarations, declare};
 pub(crate) use error::{Error, Result};
+pub(crate) use facts::{Held, LocalFact, ProcFacts};
 use graph::Graph;
+pub(crate) use graph::MovedLocal;
 use ir::Type;
 use variable::{Access, Variable};
 
@@ -34,6 +37,29 @@ pub(crate) fn procs(
     module: &ast::Module,
     declarations: &Declarations,
 ) -> result::Result<Box<[ir::Proc]>, Vec<Error>> {
+    check_procs(name, module, declarations, false).0
+}
+
+/// The checked procs, or the errors, and what the checker knew in each proc.
+type Checked = (result::Result<Box<[ir::Proc]>, Vec<Error>>, Vec<ProcFacts>);
+
+/// Checks the bodies as [`procs`] does, and also returns what the checker knew at each
+/// statement of each proc, in the order of the procs. The facts are empty for a proc that has
+/// an error.
+pub(crate) fn procs_with_facts(
+    name: &str,
+    module: &ast::Module,
+    declarations: &Declarations,
+) -> Checked {
+    check_procs(name, module, declarations, true)
+}
+
+fn check_procs(
+    name: &str,
+    module: &ast::Module,
+    declarations: &Declarations,
+    record: bool,
+) -> Checked {
     let scope = ModuleScope {
         name,
         imports: &module.imports,
@@ -41,17 +67,26 @@ pub(crate) fn procs(
     };
     let mut procs = Vec::with_capacity(module.procs.len());
     let mut errors = Vec::new();
+    let mut facts = Vec::new();
     for proc in &module.procs {
-        match Checker::new(scope).proc(proc) {
-            Ok(checked) => procs.push(checked),
+        let mut checker = Checker::new(scope);
+        if record {
+            checker.facts = Some(facts::Recorder::default());
+        }
+        match checker.proc(proc) {
+            Ok(done) => procs.push(done),
             Err(error) => errors.push(error),
         }
+        if record {
+            facts.push(checker.take_facts());
+        }
     }
-    if errors.is_empty() {
+    let checked = if errors.is_empty() {
         Ok(procs.into_iter().collect())
     } else {
         Err(errors)
-    }
+    };
+    (checked, facts)
 }
 
 /// What code in one module can call and name.
@@ -99,6 +134,8 @@ struct Checker<'a> {
     /// worked out from it once the body is walked.
     graph: Graph,
     returns: Option<Type>,
+    /// What is recorded for the `inspect` tool, if it asked.
+    facts: Option<facts::Recorder>,
 }
 
 impl<'a> Checker<'a> {
@@ -109,10 +146,11 @@ impl<'a> Checker<'a> {
             locals: 0,
             graph: Graph::new(),
             returns: None,
+            facts: None,
         }
     }
 
-    fn proc(mut self, proc: &ast::Proc) -> Result<ir::Proc> {
+    fn proc(&mut self, proc: &ast::Proc) -> Result<ir::Proc> {
         let signature = self
             .module
             .declarations
@@ -131,6 +169,7 @@ impl<'a> Checker<'a> {
                 mode: declared.mode,
             });
         }
+        self.record_params(proc);
         let statements = match &proc.body {
             ast::ProcBody::Gruv(statements) => statements,
             ast::ProcBody::Raw(text) => return self.raw_proc(proc, params, text),
