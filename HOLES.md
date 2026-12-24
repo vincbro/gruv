@@ -96,7 +96,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Observed:** exit 0, nothing on stderr. Under macOS `leaks --atExit` the program above reports `2 leaks for 32 total leaked bytes`. **Expected:** `E0402` at `p = alloc(4)` (a pass can start with `p` still owned), and `E0400` at the end of `main`.
 - **Reading of the cause:** `src/check/graph.rs` walks a loop as its first pass and compares only what is moved at the back edge with what was moved at the entry (`ClosedLoop::again`). Where an owner stands at the back edge is not compared, and the first pass never joins it into the loop's exit, so "owned again at the end of the body" reaches neither the overwrite check nor the exit of the scope.
 - **Leaning:** compare the owned set at the back edge with the owned set at the entry as well: an owner that is gone at the entry and owned at the back edge is `E0402`, and the owned set at the back edge joins the loop's exit.
-- **Test:** none: the suite cannot hold a program that is accepted and leaks. The two seeds are skipped in `tests/own_stress.rs`, which points here.
+- **Test:** none: the suite cannot hold a program that is accepted and leaks. The two seeds are skipped in `tests/own_stress.rs`, which points here. `attack5_loop_renews_a_freed_owner_and_frees_it_in_the_same_pass`, `attack5_loop_renews_a_freed_owner_and_the_zero_pass_path_frees_it_twice` and `attack5_loop_frees_and_renews_each_pass_and_frees_after` pin the forms around it.
 
 ### a `while true` that leaves through `break` after freeing is rejected
 
