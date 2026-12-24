@@ -176,14 +176,14 @@ mod tests {
     /// gate parses every program of `tests/programs/`, so these are here.
     const PARSE_ERRORS: [(&str, &str, &str); 2] = [
         (
-            "try_operator_is_not_built",
-            "proc f() Maybe<i32> {\n    return Maybe::None;\n}\nproc g() Maybe<i32> {\n    let n = f()?;\n    return Maybe::Some(n);\n}\nproc main() i32 { return 0; }\n",
-            "unexpected character '?'",
+            "ternary_is_not_in_the_language",
+            "proc main() i32 {\n    let n = true ? 1 : 2;\n    return 0;\n}\n",
+            "expected `;`, found `1`",
         ),
         (
-            "try_operator_on_a_result",
-            "proc f() Result<i32, i32> {\n    return Result::Ok(1);\n}\nproc main() i32 {\n    let n = f()?;\n    return 0;\n}\n",
-            "unexpected character '?'",
+            "is_as_a_statement_with_a_handler_is_not_built",
+            "enum S { A(@i32), B }\nproc main() i32 {\n    let s = S::A(1);\n    &s is S::A(r)? (rest) {\n        return 1;\n    }\n    return 0;\n}\n",
+            "expected `;`, found `is`",
         ),
     ];
 

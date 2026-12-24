@@ -138,8 +138,9 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [x] Generics with monomorphization: structs, enums and procs, with the arguments worked out. The V0 compiler has no bounds, no borrowed type arguments and no `has Copy` for one instance
 - [x] Enums, `match`, `if ... is`: variants with data, exhaustive `match` on `&` and `@`, the C layout and pure data. The V0 compiler has no catch-all arm, `&mut` match or `rest` yet
 - [x] `Maybe` and `Result` as generic enums from a prelude. No methods yet
-- [ ] `?`, handler blocks, `out`, `? (rest)` and narrowed enums
-- [x] `defer` and `defer (&output)` (replayed at every exit; `?` still needs to join in)
+- [x] `?`, handler blocks, `out` and `? (name)` for `Maybe` and `Result`: the same kind and error type, an exit like `return` with the `defer`s, and `E0412` for a held owner (flags 50 to 55)
+- [ ] `? (rest)` after `is` and after a loop, narrowed enums, `?` on an enum of your own and on a borrow
+- [x] `defer` and `defer (&output)` (replayed at every exit, `?` included)
 - [ ] Closures
 - [ ] `for` loops, including the error for leaving a loop over `@` early
 - [ ] `assert`

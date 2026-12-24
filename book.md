@@ -950,9 +950,97 @@ A bigger program with a lookup and a chain of two steps is `examples/generics.gr
 
 > **⚑ Flag 42 (default taken): `Maybe` and `Result` have no methods.** `.is_some()`, `.is_none()`, `.is_ok()`, `.is_err()` and `.map` are not built: they need a closure (`map`), and the rest are written with `match` or `if ... is`.
 
-> **⚑ Flag 43 (left open): `?`, handler blocks, `out`, `? (rest)` and narrowed enums are not built.** The spec describes the forms but not what they need to be built safely: how a `?` in the middle of an expression gives up the values that are still owned, which type of error `?` accepts on a `Result` (the same one, or one that converts), what a handler block gives (`out` as a value in the middle of an expression) and what the type of what is left of an enum is when more than one variant remains. `match` on `Maybe` and `Result` does all of it today, and the examples use that. `?` is still left for a step of its own.
+> **⚑ Flag 43 (built in part): `?`, handler blocks and `out` are built for `Maybe` and `Result`; `? (rest)` on a loop or an `is`, narrowed enums and `?` on an enum of your own are not.** The pieces that the spec left to the builder are flags 50 to 55. Still open, and what is missing for each: (1) `value is Shape::Circle(radius)? (rest) { .. }` and a custom enum with `?`: the spec has `is` as a statement that binds `radius` for the code after it, and nothing says where `radius` lives, what the block gives (it has no `out`) or what "success" is for an enum with three variants. (2) A narrowed enum, the type of what is left when more than one variant remains: the spec says it is inferred and cannot be written, but nothing says how `match rest` is checked against the variants it was narrowed to, or what widening it back does to the ownership of the data. (3) `? (rest)` after a `for` over `@`: loops over collections are not built. (4) `&user.manager?`, a borrow of the data inside a value: it waits for borrows that last. `E0410` says so for a value that is not a `Maybe` or a `Result`. `match` on `Maybe` and `Result` does everything that is not built.
 
 > **⚑ Flag 44 (default taken): type arguments are worked out, and `Maybe::None` alone is `E0387`.** The spec's `let a = Maybe::None;` has nothing to work `T` out from. It is written `let a: Maybe<i32> = Maybe::None;` or `Maybe<i32>::None`.
+
+### `?`: passing a failure up
+
+`value?` is the data of the `Some` or the `Ok` of `value`, and if `value` is a `None` or an `Err` it ends the proc right there with the same `None` or the same `Err`. So the proc has to return a `Maybe` (for a `Maybe`) or a `Result` with the same error type (for a `Result`). The success type does not have to be the same.
+
+```gruv
+// exit: 0
+proc half(n: i32) @Result<i32, i32> {
+    if n % 2 == 1 {
+        return Result::Err(n.copy());
+    }
+    return Result::Ok(n / 2);
+}
+
+proc quarter(n: i32) @Result<i32, i32> {
+    let h = half(n.copy())?;
+    let q = half(h.copy())?;
+    return Result::Ok(q.copy());
+}
+
+proc code(r: @Result<i32, i32>) i32 {
+    match @r {
+        Result::Ok(v) => {
+            return v.copy();
+        }
+        Result::Err(e) => {
+            return e + 100;
+        }
+    }
+}
+
+proc main() i32 {
+    if code(quarter(12)) != 3 {
+        return 1;
+    }
+    return code(quarter(6)) - 103;
+}
+```
+
+A `?` is a way out of the proc like `return` is, so everything the proc still owns there has to be freed, moved or leaked on that path, and the `defer`s run (flag 51). A `?` can be in the middle of an expression: `f(g()?, h()?)` runs `g`, then `h`, then `f`, as always from left to right, and stops at the first failure. If a value that was built earlier in the same expression is still held when a `?` could return, nobody would free it, so that is `E0412` (flag 52).
+
+`value? { .. }` handles the failure in a block of your own instead. The block ends with `out value;`, which is the value of the whole `?`, or it leaves with `return`, `break` or `continue`. `value? (name) { .. }` also gives the block the failure, which it owns (flag 53).
+
+```gruv
+// exit: 0
+proc lookup(key: i32) @Maybe<i32> {
+    if key == 1 {
+        return Maybe::Some(10);
+    }
+    return Maybe<i32>::None;
+}
+
+proc failing(n: i32) @Result<i32, i32> {
+    return Result::Err(n.copy());
+}
+
+proc main() i32 {
+    let a = lookup(1)? {
+        out 0;
+    };
+    let b = lookup(2)? {
+        out 20;
+    };
+    let c = failing(5)? (reason) {
+        out reason + 100;
+    };
+    let mut i = 0;
+    while i < 3 {
+        let n = lookup(i.copy())? {
+            break;
+        };
+        i += 1;
+    }
+    return a + b + c - 135 + i - 0;
+}
+```
+
+> **⚑ Flag 50 (default taken): `?` is for `Maybe` and `Result`, and the proc returns the same kind with the same error.** `?` on a `Maybe` needs a proc that returns a `Maybe`, on a `Result` one that returns a `Result` whose error type is the very same type: nothing is converted (`E0411` otherwise, and the message says which). The spec says "a compatible error", and conversion between errors needs an ability to convert, which is not built. `?` on a number or on an enum of your own is `E0410`.
+
+> **⚑ Flag 51 (default taken): `?` is one more exit, checked like a `return`.** The checker splits the path at the `?` into the failure and the success. On the failure path every owner that is still owned is an error (`E0400`, naming the `?` as the exit), unless it was freed, moved or leaked before it or a `defer` does it, and the `defer`s run in reverse order exactly as for a `return` (flag 49), with `defer (&output)` knowing that the value is the `Err` or the `None`. The failure itself moves into the returned value. A `?` in a `func` follows the rules of a `func`. A `?` (or a handler block) inside a deferred block is `E0407`, which is stricter than the spec asks for a handler that only gives a value.
+
+> **⚑ Flag 52 (default taken): a `?` after a held owner in the same expression is `E0412`.** In `take(make(), count()?)` the `Buf` that `make()` built is held by nobody while `count()` runs, so if it fails the `Buf` leaks. The simplest safe rule: when a later operand of a call, a struct literal or a variant has a `?` in it, no earlier operand may be of a type that owes a free. Bind the earlier value to a variable with `let` and the exit knows about it. Operands that are numbers or other pure data are fine, and the order of evaluation is kept (an earlier operand that calls runs first, and its value is stored before the `?` can return).
+
+> **⚑ Flag 53 (default taken): the handler block.** `out` is a statement of the block, written `out value;`, and it is a word only when a value follows (a variable called `out` still works). The block must end every path in `out`, `return`, `break` or `continue` (`E0413`), and what it owns when it ends is freed, moved or leaked as for any block. `out` runs the `defer`s written inside the block, like a `break` does. `(name)` binds the failure as an owner of the block, so `? (b) { @b.free(); out 0; }` frees it, and leaving it out for a failure that owes a free is `E0403`. `(name)` on a `Maybe`, whose `None` holds nothing, is `E0416`, and `_` throws the failure away only if it owes nothing. `out` outside a handler is `E0414`. A handler block in the header of a `while` is `E0415`, because the header is run on every pass and a `break` there is not the loop's of the body. Where a `{` after a `?` in an `if`, `while` or `match` header would be the body, the handler is written in parentheses, as the spec says.
+
+> **⚑ Flag 54 (default taken): `?` takes a value, so a variable is written `@r?`.** The prefix of `@r?` applies to the whole `r?`, and it reads as the move of `r`, as `@x.free()` does. `r?` of an owned variable is `E0341` like any other use of a name without its mode, and a `?` on a call needs nothing. A `?` as a whole statement (`check()?;`) throws the success away, which is `E0403` if it owes a free.
+
+> **⚑ Flag 55 (default taken): `gruv diff` counts the `?` of a body.** A body that gains or loses a `?` (with or without a handler block) is `try_added` or `try_removed`, since each one is a way out of the proc that is not a `return`.
 
 ## 14. More than one file
 
@@ -1320,7 +1408,7 @@ Every kind of error has a code, `E0344` for a use after a move, and `gruv explai
 
 > **⚑ Flag 26 (default taken): pure data is worked out from the fields, and a `c::` type counts as pure.** Numbers and `bool` are pure data, and so is a struct whose fields all are. A pointer (`*T`, `@*T`) in a field, however deep, makes a struct not pure and an owner (flag 45), and only pure data may have `Copy` (`E0370`) or be frozen. The `c::` types (`c::char`, `c::int32_t`) hold no pointer and no cleanup, so I counted them as pure, although the spec calls them "not numbers". Open: whether that is right, and how a generic type is pure (`Maybe<u32>` is, `Maybe<String>` is not). A struct still needs `has Copy` on every struct field that it holds, as before.
 
-`gruv diff old.gruv new.gruv` says what a change did to the guarantees, one line per change: `file:line: kind item: detail`, or `no changes to the guarantees`. Both programs must pass `check`, otherwise it prints their errors and no diff. It reports a `raw` function or `raw { }` block that is new or gone (`raw_added`, `raw_removed`), more or fewer `.copy()` calls in a body and `has Copy` on a struct (`copy_added`, `copy_removed`), a `func` that became a `proc` and back (`func_became_proc`, `proc_became_func`), more or fewer `#x` freezes in a body and a parameter or field that gained or lost `#` (`freeze_added`, `freeze_removed`), more or fewer `.leak()` calls (`leak_added`, `leak_removed`), a parameter that now moves or borrows differently, such as `&` to `&mut` (`param_changed`), a changed return type, parameter types or fields (`signature_changed`), procs, funcs and structs that are new or gone (`item_added`, `item_removed`) and `pub` or `open` changes (`visibility_changed`). Layout and comments are no change. `--json` prints what the `diff` tool of `gruv mcp` returns, with `old` and `new` as source or `old_path` and `new_path`. More or fewer `.leak()` calls in a body, including inside a `defer`, are `leak_added` and `leak_removed`.
+`gruv diff old.gruv new.gruv` says what a change did to the guarantees, one line per change: `file:line: kind item: detail`, or `no changes to the guarantees`. Both programs must pass `check`, otherwise it prints their errors and no diff. It reports a `raw` function or `raw { }` block that is new or gone (`raw_added`, `raw_removed`), more or fewer `.copy()` calls in a body and `has Copy` on a struct (`copy_added`, `copy_removed`), a `func` that became a `proc` and back (`func_became_proc`, `proc_became_func`), more or fewer `#x` freezes in a body and a parameter or field that gained or lost `#` (`freeze_added`, `freeze_removed`), more or fewer `.leak()` calls (`leak_added`, `leak_removed`), more or fewer `?` in a body (`try_added`, `try_removed`), a parameter that now moves or borrows differently, such as `&` to `&mut` (`param_changed`), a changed return type, parameter types or fields (`signature_changed`), procs, funcs and structs that are new or gone (`item_added`, `item_removed`) and `pub` or `open` changes (`visibility_changed`). Layout and comments are no change. `--json` prints what the `diff` tool of `gruv mcp` returns, with `old` and `new` as source or `old_path` and `new_path`. More or fewer `.leak()` calls in a body, including inside a `defer`, are `leak_added` and `leak_removed`.
 
 > **⚑ Flag 34 (default taken): what `gruv diff` compares.** Items are matched by `module::name`, and the entry file of each program is one module whatever it is called, so `old.gruv` and `new.gruv` are compared by their items. Parameters are matched by position, an unnamed `raw { }` block by its text (and shown as `module::raw#N`, its place in the file), and `.copy()` and `#x` are counted per body, so moving one inside a body is no change. If a program has errors, the answer is its errors (the old program's if both) and no diff. The command exits with 0 whenever it could compare. Open: whether a changed `raw` function body should be a change, whether an argument can be a folder or an ore, and whether the old and the new program should be told apart when both have errors.
 
@@ -1331,7 +1419,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 - **Strings, `List`, the heap, `io`**, shaped after Rust's `std`. See flag 15.
 - **Borrows that live longer than a call** (`let view = &p`, returned borrows, borrowed fields) and the keys that make them safe. See flag 10 and `trust-spec.md`.
 - **Anything on the heap in Gruv itself.** `Box`, `List` and `String` over the owners of flag 45. `free`, `leak`, the check on every path and `defer` are built.
-- **`?`**, handler blocks, `out`, and the parts of enums that need them: a catch-all arm, `? (rest)`, narrowed enums. `Maybe` and `Result` exist, see flags 41 to 44.
+- **`?` on a loop over `@`, on `is` and on an enum of your own, narrowed enums, and a catch-all arm.** `?`, handler blocks and `out` are built for `Maybe` and `Result` (flags 43 and 50 to 55).
 - **Bounds (`<T has Clone>`) and abilities beyond `Copy`, closures.** Generic structs, enums and procs are built, see flags 35 to 40.
 - **`for` loops, arrays and slices.**
 - **Threads**, which freezing is for.
@@ -1382,12 +1470,18 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 40 | C names of instances. | **Default taken:** `gs_mod__Pair_Li32_bool_R`. Open. |
 | 41 | Where `Maybe` and `Result` are written. | **Default taken:** Gruv source inside the compiler, module `gruv`. Open. |
 | 42 | Methods of `Maybe` and `Result`. | **Default taken:** none, `match` instead. |
-| 43 | `?`, handler blocks, `out`, `? (rest)`, narrowed enums. | **Open:** not built. |
+| 43 | `?`, handler blocks, `out`, `? (rest)`, narrowed enums. | **Built in part** for `Maybe` and `Result`: see 50 to 55. Open: `is`, loops, enums of your own, narrowed enums. |
 | 44 | `Maybe::None` with nothing to give `T`. | **Default taken:** `E0387`. |
 | 45 | Which values owe a free. | **Default taken:** every pointer, and what holds one; no non-owning raw pointer. Open. |
 | 46 | What `free` and `leak` are. | **Default taken:** built-in methods; a user `free` wins for an explicit call; `leak` keeps the pointer reachable; `E0409`. Open. |
 | 47 | Partial moves, overwriting owners, discarded owners. | **Default taken:** all errors (`E0348`, `E0402`, `E0403`). Open. |
 | 48 | The `else` of `if @x is ..` over an owning enum. | **Default taken:** owns the value again. Open. |
 | 49 | How `defer` is checked. | **Default taken:** replayed at every exit; `defer (&output)` knows a literal variant only. Open. |
+| 50 | What `?` accepts and what the proc returns. | **Default taken:** `Maybe` and `Result`, the same kind and the same error type, no conversion. Open. |
+| 51 | `?` as an exit. | **Default taken:** checked like a `return`, with the `defer`s; not in a deferred block. Open. |
+| 52 | A `?` after a held owner in one expression. | **Default taken:** `E0412`. Open. |
+| 53 | The handler block. | **Default taken:** `out value;`, must leave on every path, `(name)` owns the failure. Open. |
+| 54 | `?` on a variable. | **Default taken:** `@r?`. Open. |
+| 55 | `gruv diff` and `?`. | **Default taken:** `try_added`, `try_removed`. Open. |
 
 Also open, and only in the spec and `HOLES.md` so far: what assigning through a `&mut` parameter means (`p = Point { .. }` in a proc that took `&mut Point`).

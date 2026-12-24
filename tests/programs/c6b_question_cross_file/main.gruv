@@ -1,0 +1,22 @@
+// exit: 0
+import util;
+
+proc run(n: i32) @Result<i32, i32> {
+    let h = util::half(n.copy())?;
+    return Result::Ok(h + 1);
+}
+
+proc main() i32 {
+    let r = run(8);
+    match @r {
+        Result::Ok(v) => {
+            if v != 5 {
+                return 1;
+            }
+        }
+        Result::Err(e) => {
+            return 2;
+        }
+    }
+    return 0;
+}

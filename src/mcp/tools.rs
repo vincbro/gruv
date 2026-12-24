@@ -124,7 +124,7 @@ fn diff_tool() -> Value {
          to pass `check` (otherwise you get the errors of the old one, or of the new one, \
          and no diff). Returns the changes, each with its `kind`, `item`, `file`, `line` \
          and `detail`: raw_added, raw_removed, copy_added, copy_removed, func_became_proc, \
-         proc_became_func, freeze_added, freeze_removed, leak_added, leak_removed, param_changed, signature_changed, \
+         proc_became_func, freeze_added, freeze_removed, leak_added, leak_removed, try_added, try_removed, param_changed, signature_changed, \
          item_added, item_removed, visibility_changed. Empty for code that only changed \
          in layout or comments.",
         &json!({
@@ -617,6 +617,38 @@ mod tests {
         assert_eq!(leaked["variables"][3]["due"]["state"], "every_path");
         assert_eq!(leaked["variables"][3]["due_after"]["state"], "no");
         assert_eq!(leaked["variables"][3]["disposal"], "leaked");
+    }
+
+    const TRIED: &str = "proc half(n: i32) @Result<i32, i32> {\n    return Result::Ok(n / 2);\n}\n\nproc run() @Result<i32, i32> {\n    let a = half(8)?;\n    let b = half(a.copy())? {\n        out 0;\n    };\n    return Result::Ok(b.copy());\n}\n\nproc main() {\n}\n";
+
+    #[test]
+    fn inspect_shows_what_is_declared_by_a_question_mark_and_its_handler() {
+        let report = json_call("inspect", &json!({"source": TRIED, "line": 10}));
+        assert_eq!(report["ok"], true, "{report}");
+        assert_eq!(report["proc"], "run");
+        let names: Vec<&str> = report["variables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|variable| variable["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["a", "b"], "the values of the two `?`");
+        assert_eq!(report["variables"][0]["type"], "i32");
+        let calls = json_call("inspect", &json!({"source": TRIED, "name": "half"}));
+        assert_eq!(calls["procs"][0]["called_by"][0], "main::run", "{calls}");
+        let run = json_call("inspect", &json!({"source": TRIED, "name": "run"}));
+        assert_eq!(run["procs"][0]["calls"][0], "main::half", "{run}");
+    }
+
+    #[test]
+    fn c_of_a_question_mark_returns_the_failure_from_the_proc() {
+        let report = json_call("c", &json!({"source": TRIED, "item": "run"}));
+        assert_eq!(report["ok"], true, "{report}");
+        let c = report["c"].as_str().unwrap();
+        assert!(c.contains("_try = "), "the value is kept: {c}");
+        assert!(c.contains(".tag == "), "its variant is looked at: {c}");
+        assert!(c.contains("return (("), "the failure is returned: {c}");
+        assert!(c.contains("goto "), "`out` leaves the handler block: {c}");
     }
 
     #[test]

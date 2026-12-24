@@ -99,6 +99,24 @@ pub(crate) enum ExprKind {
     Freeze(Box<Expr>),
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
+    /// `value?`, or `value? { .. }`, or `value? (rest) { .. }`.
+    Try(Box<Try>),
+}
+
+/// `value?` passes failure up. With a handler block, the block runs on failure instead.
+#[derive(Debug, Clone)]
+pub(crate) struct Try {
+    pub(crate) value: Expr,
+    /// The handler block of `value? { .. }`, if there is one.
+    pub(crate) handler: Option<Handler>,
+}
+
+/// The block of `value? (rest) { .. }`: it runs when `value` is a failure.
+#[derive(Debug, Clone)]
+pub(crate) struct Handler {
+    /// The name the failure is bound to, in `? (rest) { .. }`.
+    pub(crate) rest: Option<Binding>,
+    pub(crate) body: Box<[Stmt]>,
 }
 
 /// `Point { x: 1, y: 2 }`, or `player::Player { .. }` from another file.
@@ -195,6 +213,9 @@ pub(crate) enum StmtKind {
     Break,
     Continue,
     Return(Option<Expr>),
+    /// `out value;`: the value of the `?` whose handler block this is in, and the end of the
+    /// block.
+    Out(Expr),
     /// `defer @x.free();`, `defer { .. }` or `defer (&output) { .. }`: the body runs on every
     /// exit from the scope it is in, if execution got that far.
     Defer {

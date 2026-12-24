@@ -8,10 +8,10 @@ pub(crate) use error::{Error, Result};
 
 use crate::{
     ast::{
-        Ability, Arm, BinaryOp, Binding, Callee, Enum, Expr, ExprKind, Field, FieldInit, Import,
-        Kind, Modifier, Module, Param, Pattern, Position, Proc, ProcBody, RawText, Stmt, StmtKind,
-        Struct, StructLiteral, TypeName, TypeParam, UnaryOp, Variant, VariantLiteral, VariantPath,
-        Visibility,
+        Ability, Arm, BinaryOp, Binding, Callee, Enum, Expr, ExprKind, Field, FieldInit, Handler,
+        Import, Kind, Modifier, Module, Param, Pattern, Position, Proc, ProcBody, RawText, Stmt,
+        StmtKind, Struct, StructLiteral, Try, TypeName, TypeParam, UnaryOp, Variant,
+        VariantLiteral, VariantPath, Visibility,
     },
     lexer::{Token, TokenKind},
 };
@@ -542,6 +542,7 @@ impl Parser<'_> {
             TokenKind::Defer => return self.defer_stmt(),
             TokenKind::Let => self.let_stmt()?,
             TokenKind::Return => self.return_stmt()?,
+            TokenKind::Name(_) if self.out_follows() => self.out_stmt()?,
             TokenKind::Break => {
                 self.advance();
                 StmtKind::Break
@@ -614,6 +615,29 @@ impl Parser<'_> {
             return Ok(StmtKind::Return(None));
         }
         Ok(StmtKind::Return(Some(self.expr()?)))
+    }
+
+    /// Whether the statement is `out value;`: the word `out` and then something that starts a
+    /// value, which a variable called `out` is never followed by.
+    fn out_follows(&self) -> bool {
+        self.is_word("out")
+            && matches!(
+                self.tokens.get(self.index + 1).map(|token| &token.kind),
+                Some(
+                    TokenKind::Name(_)
+                        | TokenKind::Integer(_)
+                        | TokenKind::Float(_)
+                        | TokenKind::Str(_)
+                        | TokenKind::True
+                        | TokenKind::False
+                        | TokenKind::Symbol("@" | "#" | "!")
+                )
+            )
+    }
+
+    fn out_stmt(&mut self) -> Result<StmtKind> {
+        self.advance();
+        Ok(StmtKind::Out(self.expr()?))
     }
 
     /// An assignment or an expression, without the `;`.
@@ -887,11 +911,15 @@ impl Parser<'_> {
         })
     }
 
-    /// A primary expression followed by any number of `.field` and `.method(args)`.
+    /// A primary expression followed by any number of `.field`, `.method(args)` and `?`.
     fn postfix(&mut self) -> Result<Expr> {
         let depth = self.depth;
         let mut expr = self.primary()?;
-        while self.eat(&TokenKind::Symbol(".")) {
+        loop {
+            let question = *self.peek() == TokenKind::Symbol("?");
+            if !question && *self.peek() != TokenKind::Symbol(".") {
+                break;
+            }
             // a long chain builds a deep tree too, and later passes recurse over it
             if self.depth == MAX_DEPTH {
                 return Err(Error::TooDeep(self.position()));
@@ -899,22 +927,80 @@ impl Parser<'_> {
             self.depth += 1;
             self.check_invariants();
             let position = self.position();
-            let name = self.name("a field or method name")?;
-            let receiver = Box::new(expr);
-            let kind = if *self.peek() == TokenKind::Symbol("(") {
-                let args = self.list(Self::expr)?;
-                ExprKind::Method {
-                    receiver,
-                    name,
-                    args,
-                }
+            self.advance();
+            expr = if question {
+                self.question(expr, position)?
             } else {
-                ExprKind::Field(receiver, name)
+                self.member(expr, position)?
             };
-            expr = Expr { kind, position };
         }
         self.depth = depth;
         Ok(expr)
+    }
+
+    /// `.field` or `.method(args)` after `receiver`, with the `.` read.
+    fn member(&mut self, receiver: Expr, position: Position) -> Result<Expr> {
+        let name = self.name("a field or method name")?;
+        let receiver = Box::new(receiver);
+        let kind = if *self.peek() == TokenKind::Symbol("(") {
+            let args = self.list(Self::expr)?;
+            ExprKind::Method {
+                receiver,
+                name,
+                args,
+            }
+        } else {
+            ExprKind::Field(receiver, name)
+        };
+        Ok(Expr { kind, position })
+    }
+
+    /// What follows a `?` after `value`: nothing, or a handler block, with a name for the
+    /// failure or without. Where a `{` starts the body of an `if` or a `while`, a handler is
+    /// written in parentheses.
+    fn question(&mut self, value: Expr, position: Position) -> Result<Expr> {
+        let handler = if self.struct_literals {
+            self.handler()?
+        } else {
+            None
+        };
+        let kind = ExprKind::Try(Box::new(Try { value, handler }));
+        Ok(Expr { kind, position })
+    }
+
+    fn handler(&mut self) -> Result<Option<Handler>> {
+        let rest = if *self.peek() == TokenKind::Symbol("(") && self.name_in_parentheses_follows() {
+            self.advance();
+            let position = self.position();
+            let name = self.name("a name for what is left")?;
+            self.symbol(")")?;
+            Some(Binding { name, position })
+        } else {
+            None
+        };
+        if rest.is_none() && *self.peek() != TokenKind::Symbol("{") {
+            return Ok(None);
+        }
+        let body = self.block()?;
+        Ok(Some(Handler { rest, body }))
+    }
+
+    /// Whether the tokens are `( name ) {`, the binding of a handler block.
+    fn name_in_parentheses_follows(&self) -> bool {
+        let kinds: Vec<_> = self.tokens[self.index..]
+            .iter()
+            .take(4)
+            .map(|token| &token.kind)
+            .collect();
+        matches!(
+            kinds.as_slice(),
+            [
+                TokenKind::Symbol("("),
+                TokenKind::Name(_),
+                TokenKind::Symbol(")"),
+                TokenKind::Symbol("{")
+            ]
+        )
     }
 
     fn primary(&mut self) -> Result<Expr> {
@@ -1230,6 +1316,104 @@ mod tests {
             arms[0].body.len(),
             1,
             "an arm without braces is one statement"
+        );
+    }
+
+    /// The value of the first `let` of the first proc.
+    fn first_let_value(module: &Module) -> &Expr {
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        let StmtKind::Let { value, .. } = &body[0].kind else {
+            panic!("a `let`");
+        };
+        value
+    }
+
+    #[test]
+    fn a_question_mark_follows_a_call_and_may_be_followed_by_more() {
+        let module = parse(&tokens("proc f() { let a = g(1)?.h(); }")).unwrap();
+        let ExprKind::Method { receiver, name, .. } = &first_let_value(&module).kind else {
+            panic!("a method call on the result of `?`");
+        };
+        assert_eq!(&**name, "h");
+        assert!(
+            matches!(&receiver.kind, ExprKind::Try(node) if node.handler.is_none()),
+            "`?` alone has no handler"
+        );
+    }
+
+    #[test]
+    fn a_handler_block_has_a_name_for_the_failure_or_none() {
+        let module = parse(&tokens(
+            "proc f() { let a = g()? { out 1; }; let b = g()? (e) { out e; }; }",
+        ))
+        .unwrap();
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        let handlers: Vec<Option<&str>> = body
+            .iter()
+            .map(|stmt| {
+                let StmtKind::Let { value, .. } = &stmt.kind else {
+                    panic!("a `let`");
+                };
+                let ExprKind::Try(node) = &value.kind else {
+                    panic!("a `?`");
+                };
+                let handler = node.handler.as_ref().expect("a handler block");
+                assert!(
+                    matches!(handler.body[0].kind, StmtKind::Out(_)),
+                    "`out` is a statement"
+                );
+                handler.rest.as_ref().map(|rest| &*rest.name)
+            })
+            .collect();
+        assert_eq!(handlers, [None, Some("e")], "the names of the failure");
+    }
+
+    #[test]
+    fn the_brace_after_a_question_mark_in_a_condition_is_the_body() {
+        let module = parse(&tokens(
+            "proc f() { if g()? { return; } while (g()? { out true; }) { } }",
+        ))
+        .unwrap();
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        let StmtKind::If {
+            condition, then, ..
+        } = &body[0].kind
+        else {
+            panic!("an `if`");
+        };
+        assert!(
+            matches!(&condition.kind, ExprKind::Try(node) if node.handler.is_none()),
+            "no handler: the brace is the body"
+        );
+        assert_eq!(then.len(), 1, "the body is the `return`");
+        let StmtKind::While { condition, .. } = &body[1].kind else {
+            panic!("a `while`");
+        };
+        assert!(
+            matches!(&condition.kind, ExprKind::Try(node) if node.handler.is_some()),
+            "in parentheses the brace is a handler"
+        );
+    }
+
+    #[test]
+    fn out_is_a_statement_only_before_a_value() {
+        let module = parse(&tokens(
+            "proc f() { let mut out = 1; out = 2; out += out; }",
+        ))
+        .unwrap();
+        let ProcBody::Gruv(body) = &module.procs[0].body else {
+            panic!("the proc is written in Gruv");
+        };
+        assert!(
+            body.iter()
+                .all(|stmt| !matches!(stmt.kind, StmtKind::Out(_))),
+            "a variable called `out` is still a variable"
         );
     }
 

@@ -39,6 +39,9 @@ export default grammar({
     // arguments: only what follows the `>` tells them apart
     [$._expression, $._type_identifier, $.scoped_identifier, $.call_expression],
     [$._expression, $.call_expression],
+    // `if f()? {` is a condition and a body, and `let n = f()? {` a handler block: only what
+    // comes after the `{` tells them apart
+    [$.try_expression],
   ],
 
   rules: {
@@ -143,6 +146,7 @@ export default grammar({
       choice(
         $.let_statement,
         $.return_statement,
+        $.out_statement,
         $.break_statement,
         $.continue_statement,
         $.if_statement,
@@ -166,6 +170,9 @@ export default grammar({
       ),
 
     return_statement: ($) => seq("return", optional($._expression), ";"),
+
+    // the end of a handler block, which gives the value of the `?`
+    out_statement: ($) => seq("out", $._expression, ";"),
 
     break_statement: (_) => seq("break", ";"),
 
@@ -251,6 +258,7 @@ export default grammar({
         $.call_expression,
         $.method_call_expression,
         $.field_expression,
+        $.try_expression,
         $.struct_literal,
         $.parenthesized_expression,
         $.unary_expression,
@@ -308,6 +316,15 @@ export default grammar({
         PRECEDENCE.postfix,
         seq(field("value", $._expression), ".", field("field", $.identifier)),
       ),
+
+    // `value?`, `value? { .. }` and `value? (rest) { .. }`
+    try_expression: ($) =>
+      prec(
+        PRECEDENCE.postfix,
+        seq(field("value", $._expression), "?", optional(field("handler", $.handler))),
+      ),
+
+    handler: ($) => seq(optional(seq("(", field("rest", $.identifier), ")")), field("body", $.block)),
 
     arguments: ($) => seq("(", optional(commaSeparated($._expression)), ")"),
 

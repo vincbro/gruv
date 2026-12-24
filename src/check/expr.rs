@@ -122,7 +122,11 @@ impl Checker<'_> {
             ExprKind::Struct(literal) => self.struct_literal(literal, expected, position),
             ExprKind::Variant(literal) => self.variant_literal(literal, expected, position),
             ExprKind::Borrow { .. } => Err(Error::BorrowPlacement(position)),
+            ExprKind::Try(node) => self.try_expr(node, None, expected, position),
             ExprKind::Move { inner, mutable } => {
+                if let ExprKind::Try(node) = &inner.kind {
+                    return self.try_expr(node, Some(*mutable), expected, position);
+                }
                 if let Some(method) = MethodCall::of(inner) {
                     let call = self.consuming_method(&method, *mutable, expected)?;
                     return self.call_value(call, method.name, expected, position);
@@ -321,7 +325,7 @@ impl Checker<'_> {
             ));
         }
         let operands: Vec<&ir::Expr> = values.iter().map(|(_, value)| value).collect();
-        Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        self.reject_ambiguous_moves(&operands, &moves, position)?;
         Ok(ir::Expr {
             kind: ir::ExprKind::Struct(id, values.into_iter().collect()),
             ty: Some(ty),
@@ -406,7 +410,7 @@ impl Checker<'_> {
             let right_moves = self.graph.moved_since(mid);
             (left, right, [left_moves, right_moves])
         };
-        Self::reject_ambiguous_moves(&[&left, &right], &moves, position)?;
+        self.reject_ambiguous_moves(&[&left, &right], &moves, position)?;
         let operands = left
             .ty
             .expect("`expr` only returns expressions that have a value");

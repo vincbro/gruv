@@ -82,6 +82,7 @@
   "pub"
   "raw"
   "return"
+  "out"
   "defer"
   "struct"
   "while"
