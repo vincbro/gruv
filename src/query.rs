@@ -11,10 +11,10 @@ use std::{
 };
 
 use crate::{
-    ast::Position,
+    ast::{Position, Visibility},
     check::{
         self, Declarations,
-        ir::{self, Lines},
+        ir::{self, Lines, Mode},
     },
     code::Code,
     driver::{self, Error, Loaded},
@@ -302,6 +302,188 @@ pub(crate) fn c_for(
         })
         .collect();
     Ok(CCode { parts })
+}
+
+/// How a proc takes one of its parameters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ParamSignature {
+    pub(crate) name: Box<str>,
+    /// The type as it is written, such as `Point` or `c::char`.
+    pub(crate) ty: Box<str>,
+    pub(crate) mode: Mode,
+}
+
+/// A proc as a caller sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ProcSignature {
+    pub(crate) module: Box<str>,
+    pub(crate) name: Box<str>,
+    pub(crate) visibility: Visibility,
+    /// Whether it is a `raw proc`, whose body is C that the compiler does not check.
+    pub(crate) raw: bool,
+    /// The struct it is a method of: the struct of its own file that its first parameter is.
+    pub(crate) method_of: Option<Box<str>>,
+    pub(crate) params: Box<[ParamSignature]>,
+    pub(crate) returns: Option<Box<str>>,
+    pub(crate) file: Box<str>,
+    pub(crate) lines: Lines,
+}
+
+/// A field of a struct.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FieldSignature {
+    pub(crate) name: Box<str>,
+    pub(crate) ty: Box<str>,
+    /// Whether the field was declared `@mut`, so it can be written to.
+    pub(crate) mutable: bool,
+}
+
+/// A struct as a caller sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct StructSignature {
+    pub(crate) module: Box<str>,
+    pub(crate) name: Box<str>,
+    pub(crate) visibility: Visibility,
+    /// Whether it is `open`, so other files can build it and read its fields.
+    pub(crate) open: bool,
+    /// Whether it `has Copy`.
+    pub(crate) copy: bool,
+    pub(crate) fields: Box<[FieldSignature]>,
+    pub(crate) file: Box<str>,
+    pub(crate) lines: Lines,
+}
+
+/// The procs and structs that were asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Signatures {
+    pub(crate) procs: Box<[ProcSignature]>,
+    pub(crate) structs: Box<[StructSignature]>,
+}
+
+/// The signatures of a program that has no errors, or the errors it has. With no `name`
+/// they are every proc and struct of the entry file. With one, `name` or `module::name`,
+/// they are the procs and structs of that name in any file of the program.
+pub(crate) fn signatures(
+    entry: Source<'_>,
+    imports: &[Source<'_>],
+    name: Option<&str>,
+) -> Result<Signatures, Vec<Diagnostic>> {
+    let entry_file = file_name(entry.name);
+    let loaded =
+        load_sources(entry, imports).map_err(|error| diagnostics_of(&error, &entry_file))?;
+    let analysis = analyze(&loaded)?;
+    let declarations = &analysis.declarations;
+    let (wanted_module, wanted) = match name.map(|name| name.split_once("::")) {
+        Some(Some((module, name))) => (Some(module), Some(name)),
+        Some(None) => (None, name),
+        None => (Some(entry.name), None),
+    };
+    let wanted_here = |module: &str, name: &str| {
+        wanted_module.is_none_or(|found| found == module)
+            && wanted.is_none_or(|found| found == name)
+    };
+    let mut procs = Vec::new();
+    let mut structs = Vec::new();
+    for module in &analysis.modules {
+        let file = format!("{}.gruv", module.name);
+        for proc in module
+            .procs
+            .iter()
+            .filter(|proc| wanted_here(&module.name, &proc.name))
+        {
+            let params: Vec<_> = proc
+                .params
+                .iter()
+                .map(|param| ParamSignature {
+                    name: source_name(&param.local).into(),
+                    ty: declarations.name_of(param.ty).into(),
+                    mode: param.mode,
+                })
+                .collect();
+            let method_of = proc.params.first().and_then(|param| match param.ty {
+                ir::Type::Struct(id) => {
+                    let owner = &declarations.structs()[id.0];
+                    (owner.module == module.name).then(|| owner.name.clone())
+                }
+                _ => None,
+            });
+            procs.push(ProcSignature {
+                module: module.name.clone(),
+                name: proc.name.clone(),
+                visibility: proc.visibility,
+                raw: matches!(proc.body, ir::Body::Raw(_)),
+                method_of,
+                params: params.into(),
+                returns: proc.returns.map(|ty| declarations.name_of(ty).into()),
+                file: file.as_str().into(),
+                lines: proc.lines,
+            });
+        }
+    }
+    for item in declarations.structs() {
+        if !wanted_here(&item.module, &item.name) {
+            continue;
+        }
+        structs.push(StructSignature {
+            module: item.module.clone(),
+            name: item.name.clone(),
+            visibility: item.visibility,
+            open: item.open,
+            copy: item.copy,
+            fields: item
+                .fields
+                .iter()
+                .map(|field| FieldSignature {
+                    name: field.name.clone(),
+                    ty: declarations.name_of(field.ty).into(),
+                    mutable: field.mutable,
+                })
+                .collect(),
+            file: format!("{}.gruv", item.module).into(),
+            lines: item.lines,
+        });
+    }
+    if procs.is_empty() && structs.is_empty() {
+        let start = Position { line: 1, col: 1 };
+        let message = name.map_or_else(
+            || "the file has no procs or structs".to_owned(),
+            |name| format!("there is no function or struct called `{name}`"),
+        );
+        return Err(vec![simple(Code::NoSuchItem, &entry_file, start, &message)]);
+    }
+    Ok(Signatures {
+        procs: procs.into(),
+        structs: structs.into(),
+    })
+}
+
+/// The name a variable was written with: the checker numbers each one, as `v0_p`.
+fn source_name(local: &str) -> &str {
+    local
+        .strip_prefix('v')
+        .and_then(|rest| rest.split_once('_'))
+        .filter(|(number, _)| {
+            !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+        })
+        .map_or(local, |(_, name)| name)
+}
+
+/// `A-B`, or `A` for one line, as the lines of a file.
+pub(crate) fn parse_lines(text: &str) -> Result<(u32, u32), String> {
+    let (first, last) = text.split_once('-').unwrap_or((text, text));
+    let number = |digits: &str| {
+        digits
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|line| *line > 0)
+            .ok_or_else(|| format!("`{digits}` is not a line number"))
+    };
+    let (first, last) = (number(first)?, number(last)?);
+    if first > last {
+        return Err(format!("{first} is after {last}"));
+    }
+    Ok((first, last))
 }
 
 /// The code with this text, such as `E0344`, if there is one.
@@ -613,6 +795,122 @@ proc main() {
         assert_eq!(missing[0].code, Code::NoSuchItem);
         let blank = c_of(Selection::Lines { first: 2, last: 2 }).unwrap_err();
         assert_eq!(blank[0].code, Code::NothingInLines);
+    }
+
+    const SHAPES: &str = "import util;\npub open struct Point {
+    x: @mut i32,
+    y: @i32,
+}
+Point has Copy;
+
+struct Counter { n: @mut u32 }
+
+pub proc sum(p: &Point) i32 {
+    return p.x + p.y;
+}
+
+proc bump(c: &mut Counter, by: u32) {
+    c.n = c.n + by;
+}
+
+proc finish(c: @Counter) u32 {
+    return c.n.copy();
+}
+
+raw proc show(n: i32) {
+    printf(\"%d\\n\", n);
+}
+
+proc main() i32 {
+    return 0;
+}";
+
+    fn signatures_of(name: Option<&str>) -> Result<Signatures, Vec<Diagnostic>> {
+        let source = Source {
+            name: "main",
+            text: SHAPES,
+        };
+        let other = Source {
+            name: "util",
+            text: "pub proc sum(a: i32, b: i32) i32 { return a + b; }",
+        };
+        signatures(source, &[other], name)
+    }
+
+    #[test]
+    fn signatures_say_how_each_proc_takes_and_returns_its_values() {
+        let found = signatures_of(None).unwrap();
+        let names: Vec<_> = found.procs.iter().map(|proc| &*proc.name).collect();
+        assert_eq!(names, ["sum", "bump", "finish", "show", "main"]);
+        let sum = &found.procs[0];
+        assert_eq!(sum.visibility, Visibility::Public);
+        assert_eq!(sum.method_of.as_deref(), Some("Point"));
+        assert_eq!(sum.returns.as_deref(), Some("i32"));
+        assert_eq!(
+            sum.lines,
+            Lines {
+                first: 10,
+                last: 12
+            }
+        );
+        assert_eq!(
+            *sum.params,
+            [ParamSignature {
+                name: "p".into(),
+                ty: "Point".into(),
+                mode: Mode::Ref
+            }]
+        );
+        let bump = &found.procs[1];
+        let modes: Vec<_> = bump.params.iter().map(|param| param.mode).collect();
+        assert_eq!(modes, [Mode::RefMut, Mode::Own]);
+        assert_eq!(bump.returns, None);
+        assert_eq!(found.procs[2].params[0].mode, Mode::Own);
+        assert!(
+            !found.procs[0].raw && found.procs[3].raw,
+            "only `show` is raw"
+        );
+        assert_eq!(found.procs[3].method_of, None, "a number is no receiver");
+    }
+
+    #[test]
+    fn signatures_say_what_a_struct_holds() {
+        let found = signatures_of(None).unwrap();
+        let [point, counter] = &*found.structs else {
+            panic!("two structs: {:?}", found.structs);
+        };
+        assert!(point.open && point.copy);
+        assert_eq!(point.visibility, Visibility::Public);
+        let held: Vec<_> = point.fields.iter().map(|f| (&*f.name, f.mutable)).collect();
+        assert_eq!(held, [("x", true), ("y", false)]);
+        assert!(!counter.open && !counter.copy);
+        assert_eq!(counter.visibility, Visibility::Private);
+        assert_eq!(counter.lines, Lines { first: 8, last: 8 });
+    }
+
+    #[test]
+    fn signatures_by_name_reach_other_files() {
+        let both = signatures_of(Some("sum")).unwrap();
+        let modules: Vec<_> = both.procs.iter().map(|proc| &*proc.module).collect();
+        assert_eq!(modules, ["main", "util"]);
+        let util = signatures_of(Some("util::sum")).unwrap();
+        assert_eq!(util.procs.len(), 1);
+        assert_eq!(&*util.procs[0].file, "util.gruv");
+        assert_eq!(util.procs[0].params.len(), 2);
+        let strukt = signatures_of(Some("Counter")).unwrap();
+        assert!(strukt.procs.is_empty() && strukt.structs.len() == 1);
+        let missing = signatures_of(Some("nope")).unwrap_err();
+        assert_eq!(missing[0].code, Code::NoSuchItem);
+    }
+
+    #[test]
+    fn signatures_are_only_for_a_program_without_errors() {
+        let broken = Source {
+            name: "main",
+            text: "proc main() { let x: i32 = true; }",
+        };
+        let errors = signatures(broken, &[], None).unwrap_err();
+        assert_eq!(errors[0].code, Code::Mismatch);
     }
 
     #[test]

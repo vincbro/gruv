@@ -6,6 +6,7 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 
 - `gruv check FILE` prints every error with a code (`E0344`) and the places that led to it. `gruv explain E0344` says what a code means, with a wrong and a right program. In this server: the `check` and `explain` tools.
 - `gruv run FILE` compiles and runs, `gruv build FILE` writes the C to `build/NAME/`.
+- `gruv signature FILE [NAME]` says how each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), what it returns, whether it is `pub` or `raw`, and what the structs hold, as JSON. `gruv c FILE [--lines A-B | --item NAME]` prints the C that part became, with the Gruv lines it came from. In this server: the `signature` and `c` tools. Use `signature` before calling a proc you did not write, and `c` to see what `raw` or a borrow turned into.
 - Write the program, check it, read the codes, fix, repeat. Don't guess a fix for an error you don't understand: call `explain`.
 
 ## What a program looks like
