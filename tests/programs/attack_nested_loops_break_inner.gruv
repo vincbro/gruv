@@ -1,0 +1,13 @@
+// exit: 6
+proc main() i32 {
+    let mut i = 0;
+    let mut n = 0;
+    while i < 3 : (i += 1) {
+        let mut j = 0;
+        while true : (j += 1) {
+            if j == 2 { break; }
+            n += 1;
+        }
+    }
+    return n.copy();
+}

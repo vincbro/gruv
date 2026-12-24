@@ -1,0 +1,4 @@
+// exit: 4
+proc main() i32 {
+    return 4;
+}

@@ -1,0 +1,8 @@
+// exit: 9
+import shape;
+
+proc main() i32 {
+    let a = shape::Size { w: 2, h: 3 };
+    let b = a.copy();
+    return shape::area(&a) + shape::area(&b) - 3;
+}

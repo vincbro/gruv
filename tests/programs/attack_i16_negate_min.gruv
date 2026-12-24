@@ -1,0 +1,6 @@
+// panic: integer overflow
+proc main() i32 {
+    let a: i16 = -32768;
+    let b = -a;
+    return 0;
+}

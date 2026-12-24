@@ -1,0 +1,22 @@
+// exit: 15
+struct Inner {
+    v: @mut i32,
+}
+Inner has Copy;
+
+struct Outer {
+    inner: @mut Inner,
+    tag: @i32,
+}
+Outer has Copy;
+
+proc bump(o: &mut Outer) {
+    o.inner.v += 10;
+}
+
+proc main() i32 {
+    let a = mut Outer { inner: Inner { v: 1 }, tag: 3 };
+    let b = mut a.copy();
+    bump(&mut b);
+    return a.inner.v + b.inner.v + a.tag;
+}

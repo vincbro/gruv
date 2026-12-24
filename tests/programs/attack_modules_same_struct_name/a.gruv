@@ -1,0 +1,3 @@
+pub struct Item { v: @i32, }
+pub proc make() @Item { return Item { v: 1 }; }
+pub proc get(i: &Item) i32 { return i.v.copy(); }

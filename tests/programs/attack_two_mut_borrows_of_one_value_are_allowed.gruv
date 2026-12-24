@@ -1,0 +1,8 @@
+// exit: 11
+struct C { n: @mut i32, }
+proc two(a: &mut C, b: &mut C) { a.n += 1; b.n += 10; }
+proc main() i32 {
+    let c = mut C { n: 0 };
+    two(&mut c, &mut c);
+    return c.n.copy();
+}

@@ -1,0 +1,15 @@
+pub struct Token {
+    value: @i32,
+}
+
+pub proc make(n: i32) @Token {
+    return Token { value: n.copy() };
+}
+
+pub proc spend(t: @Token) i32 {
+    return t.value.copy();
+}
+
+pub proc peek(t: &Token) i32 {
+    return t.value.copy();
+}

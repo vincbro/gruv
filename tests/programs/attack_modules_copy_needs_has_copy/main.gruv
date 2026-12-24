@@ -1,0 +1,8 @@
+// error: has no `Copy`
+import token;
+
+proc main() i32 {
+    let t = token::make(4);
+    let u = t.copy();
+    return token::peek(&u);
+}

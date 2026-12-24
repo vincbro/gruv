@@ -1,0 +1,19 @@
+// error: is moved in a loop
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc peek(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    while eat(@p) > 5 {
+    }
+    return 0;
+}

@@ -1,0 +1,9 @@
+// panic: division by zero or overflow
+proc main() i32 {
+    let a: i64 = -9223372036854775808;
+    let b: i64 = -1;
+    if a % b == 0 {
+        return 0;
+    }
+    return 1;
+}

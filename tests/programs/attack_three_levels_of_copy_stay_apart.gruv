@@ -1,0 +1,16 @@
+// exit: 10
+struct A { v: @mut i64, }
+struct B { a: @mut A, w: @u8, }
+struct C { b: @mut B, a: @A, }
+C has Copy;
+B has Copy;
+A has Copy;
+proc main() i32 {
+    let c = mut C { b: B { a: A { v: 5 }, w: 2 }, a: A { v: 3 } };
+    let d = c.copy();
+    c.b.a.v = 100;
+    if d.b.a.v == 5 && d.b.w == 2 && d.a.v == 3 && c.b.a.v == 100 {
+        return 10;
+    }
+    return 0;
+}

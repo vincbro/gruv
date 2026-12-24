@@ -1,0 +1,18 @@
+// exit: 9
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 4 };
+    let mut a = 0;
+    if true {
+        let p = Point { x: 1 };
+        a = eat(@p);
+    }
+    return a + eat(@p) + 4;
+}

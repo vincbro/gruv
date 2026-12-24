@@ -1,0 +1,14 @@
+// exit: 6
+struct Odd {
+    typeof: @i32,
+    constexpr: @i32,
+    nullptr: @i32,
+    signed: @i32,
+    volatile: @i32,
+    register: @i32,
+}
+
+proc main() i32 {
+    let o = Odd { typeof: 1, constexpr: 1, nullptr: 1, signed: 1, volatile: 1, register: 1 };
+    return o.typeof + o.constexpr + o.nullptr + o.signed + o.volatile + o.register;
+}
