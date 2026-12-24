@@ -6,15 +6,19 @@
 //! told is what a person reads.
 
 use std::{
-    fmt,
+    fmt::{self, Write},
     path::{Path, PathBuf},
 };
 
 use crate::{
     ast::Position,
-    check::{self, Declarations, ir},
+    check::{
+        self, Declarations,
+        ir::{self, Lines},
+    },
     code::Code,
     driver::{self, Error, Loaded},
+    emit::{self, PartKind},
 };
 
 /// A place in a file.
@@ -168,6 +172,136 @@ fn module(file: &Loaded, procs: Box<[ir::Proc]>) -> ir::Module {
         raws: file.module.raws.clone(),
         procs,
     }
+}
+
+/// Which part of a program to get the C of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Selection<'a> {
+    /// Everything in the entry file.
+    Whole,
+    /// The items of the entry file that touch these lines, whole: a line in the middle of a
+    /// function gives the function.
+    Lines { first: u32, last: u32 },
+    /// The function or struct with this name, in any file of the program.
+    Item(&'a str),
+}
+
+/// One item of a Gruv file, as the C it became.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CPart {
+    pub(crate) kind: PartKind,
+    /// The name of the function or struct, empty for a `raw` item.
+    pub(crate) name: Box<str>,
+    /// The Gruv file it came from, such as `main.gruv`.
+    pub(crate) gruv_file: Box<str>,
+    pub(crate) gruv_lines: Lines,
+    /// The generated file it is in, such as `main.c`, or `gruv.h` for a struct.
+    pub(crate) c_file: Box<str>,
+    pub(crate) c_lines: Lines,
+    /// The C text of the lines.
+    pub(crate) text: String,
+}
+
+/// The C of the parts of a program that were asked for, in the order of their Gruv lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CCode {
+    pub(crate) parts: Vec<CPart>,
+}
+
+impl CCode {
+    /// The C with a `// from file.gruv:LINES` line in front of each part.
+    pub(crate) fn render(&self) -> String {
+        let mut out = String::new();
+        for part in &self.parts {
+            let Lines { first, last } = part.gruv_lines;
+            let lines = if first == last {
+                first.to_string()
+            } else {
+                format!("{first}-{last}")
+            };
+            let (file, text) = (&part.gruv_file, &part.text);
+            writeln!(out, "// from {file}:{lines}\n{text}")
+                .expect("writing to a String cannot fail");
+        }
+        out
+    }
+}
+
+/// The C of the part of a program that `selection` names, for a program with no errors, or
+/// the errors it has. The program is given as in [`check_sources`].
+///
+/// Only whole items come out. Prototypes, `#include` lines, the runtime and the `main` that
+/// starts the program are not part of any item, and so are not returned.
+pub(crate) fn c_for(
+    entry: Source<'_>,
+    imports: &[Source<'_>],
+    selection: &Selection<'_>,
+) -> Result<CCode, Vec<Diagnostic>> {
+    let entry_file = file_name(entry.name);
+    let loaded =
+        load_sources(entry, imports).map_err(|error| diagnostics_of(&error, &entry_file))?;
+    let analysis = analyze(&loaded)?;
+    let (first, rest) = analysis
+        .modules
+        .split_first()
+        .expect("loading always yields the entry module first");
+    let emitted = emit::emit(first, rest, analysis.declarations.structs());
+    let entry_path = entry_file.display().to_string();
+    let mut parts: Vec<_> = emitted
+        .parts
+        .iter()
+        .filter(|part| match selection {
+            Selection::Whole => *part.gruv_file == *entry_path,
+            Selection::Lines { first, last } => {
+                *part.gruv_file == *entry_path
+                    && part.gruv_lines.first <= *last
+                    && part.gruv_lines.last >= *first
+            }
+            Selection::Item(name) => part.kind != PartKind::Raw && *part.name == **name,
+        })
+        .collect();
+    let start = Position { line: 1, col: 1 };
+    if parts.is_empty() {
+        let (code, message) = match selection {
+            Selection::Item(name) => (
+                Code::NoSuchItem,
+                format!("there is no function or struct called `{name}`"),
+            ),
+            Selection::Lines { first, last } => (
+                Code::NothingInLines,
+                format!("no function, struct or `raw` item is on lines {first}-{last}"),
+            ),
+            Selection::Whole => (Code::NothingInLines, "the file has no items".to_owned()),
+        };
+        return Err(vec![simple(code, &entry_file, start, &message)]);
+    }
+    parts.sort_by(|left, right| {
+        (&left.gruv_file, left.gruv_lines.first).cmp(&(&right.gruv_file, right.gruv_lines.first))
+    });
+    let parts = parts
+        .into_iter()
+        .map(|part| {
+            let contents = emitted
+                .files
+                .iter()
+                .find(|file| *file.name == *part.c_file)
+                .map_or("", |file| &*file.contents);
+            let skip = usize::try_from(part.c_lines.first - 1).unwrap_or(usize::MAX);
+            let count =
+                usize::try_from(part.c_lines.last - part.c_lines.first + 1).unwrap_or(usize::MAX);
+            let text: Vec<_> = contents.lines().skip(skip).take(count).collect();
+            CPart {
+                kind: part.kind,
+                name: part.name.clone(),
+                gruv_file: part.gruv_file.clone(),
+                gruv_lines: part.gruv_lines,
+                c_file: part.c_file.clone(),
+                c_lines: part.c_lines,
+                text: text.join("\n"),
+            }
+        })
+        .collect();
+    Ok(CCode { parts })
 }
 
 /// The code with this text, such as `E0344`, if there is one.
@@ -367,6 +501,118 @@ mod tests {
     fn a_missing_import_has_a_code() {
         let diagnostics = check_one("import nowhere; proc main() { }");
         assert_eq!(diagnostics[0].code, Code::ModuleNotFound);
+    }
+
+    const TWO_ITEMS: &str = "\
+struct P { x: i32 }
+
+proc twice(a: i32) i32 {
+    return a * 2;
+}
+
+proc main() {
+    let p = P { x: 1 };
+}";
+
+    fn c_of(selection: Selection<'_>) -> Result<CCode, Vec<Diagnostic>> {
+        c_for(
+            Source {
+                name: "main",
+                text: TWO_ITEMS,
+            },
+            &[],
+            &selection,
+        )
+    }
+
+    fn names(code: &CCode) -> Vec<&str> {
+        code.parts.iter().map(|part| &*part.name).collect()
+    }
+
+    #[test]
+    fn the_c_of_a_function_comes_by_its_lines_and_by_its_name() {
+        let by_name = c_of(Selection::Item("twice")).unwrap();
+        let [part] = &by_name.parts[..] else {
+            panic!("one part, got {by_name:?}");
+        };
+        assert_eq!(part.gruv_lines, Lines { first: 3, last: 5 });
+        assert_eq!(&*part.gruv_file, "main.gruv");
+        assert_eq!(&*part.c_file, "main.c");
+        assert!(
+            part.text.starts_with("static int32_t g_main__twice("),
+            "{}",
+            part.text
+        );
+        assert!(
+            part.text.ends_with('}'),
+            "the whole function: {}",
+            part.text
+        );
+        let by_lines = c_of(Selection::Lines { first: 4, last: 4 }).unwrap();
+        assert_eq!(
+            by_lines, by_name,
+            "a line inside the function gives all of it"
+        );
+    }
+
+    #[test]
+    fn the_c_of_a_struct_is_its_definition() {
+        let code = c_of(Selection::Item("P")).unwrap();
+        let [part] = &code.parts[..] else {
+            panic!("one part, got {code:?}");
+        };
+        assert_eq!(part.kind, PartKind::Struct);
+        assert_eq!(part.gruv_lines, Lines { first: 1, last: 1 });
+        assert_eq!(&*part.c_file, "gruv.h");
+        assert_eq!(
+            part.text,
+            "typedef struct gs_main__P {\n    int32_t x;\n} gs_main__P;"
+        );
+    }
+
+    #[test]
+    fn a_range_that_touches_two_items_gives_both_whole() {
+        let code = c_of(Selection::Lines { first: 5, last: 7 }).unwrap();
+        assert_eq!(
+            names(&code),
+            ["twice", "main"],
+            "in the order of the Gruv lines"
+        );
+        assert!(
+            code.parts[1].text.contains("gs_main__P v0_p"),
+            "{}",
+            code.parts[1].text
+        );
+        let rendered = code.render();
+        assert!(
+            rendered.starts_with("// from main.gruv:3-5\nstatic "),
+            "{rendered}"
+        );
+        assert!(rendered.contains("// from main.gruv:7-9\n"), "{rendered}");
+        let whole = c_of(Selection::Whole).unwrap();
+        assert_eq!(
+            names(&whole),
+            ["P", "twice", "main"],
+            "the struct is in the header"
+        );
+    }
+
+    #[test]
+    fn c_is_only_for_a_program_without_errors() {
+        let broken = Source {
+            name: "main",
+            text: "proc main() { let x: i32 = true; }",
+        };
+        let errors = c_for(broken, &[], &Selection::Whole).unwrap_err();
+        assert_eq!(errors[0].code, Code::Mismatch);
+    }
+
+    #[test]
+    fn asking_for_nothing_is_an_error_with_a_code() {
+        let missing = c_of(Selection::Item("nope")).unwrap_err();
+        assert_eq!(missing[0].code, Code::NoSuchItem);
+        let blank = c_of(Selection::Lines { first: 2, last: 2 }).unwrap_err();
+        assert_eq!(blank[0].code, Code::NothingInLines);
     }
 
     #[test]

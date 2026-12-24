@@ -204,6 +204,8 @@ pub(crate) struct Struct {
     pub(crate) name: Box<str>,
     pub(crate) fields: Box<[Field]>,
     pub(crate) position: Position,
+    /// The line of the closing `}`.
+    pub(crate) end_line: u32,
 }
 
 #[derive(Debug)]
@@ -241,6 +243,8 @@ pub(crate) struct Proc {
     pub(crate) returns: Option<TypeName>,
     pub(crate) body: ProcBody,
     pub(crate) position: Position,
+    /// The line of the closing `}`.
+    pub(crate) end_line: u32,
 }
 
 #[derive(Debug)]

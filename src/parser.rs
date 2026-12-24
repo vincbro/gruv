@@ -96,6 +96,11 @@ impl Parser<'_> {
         self.tokens[self.index].position
     }
 
+    /// The line of the token that was read last.
+    fn last_line(&self) -> u32 {
+        self.tokens[self.index.saturating_sub(1)].position.line
+    }
+
     fn advance(&mut self) {
         if self.index + 1 < self.tokens.len() {
             self.index += 1;
@@ -269,6 +274,7 @@ impl Parser<'_> {
             name,
             fields: fields.into_iter().collect(),
             position,
+            end_line: self.last_line(),
         })
     }
 
@@ -317,6 +323,7 @@ impl Parser<'_> {
             returns,
             body,
             position,
+            end_line: self.last_line(),
         })
     }
 
