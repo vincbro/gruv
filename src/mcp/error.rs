@@ -23,6 +23,10 @@ pub(crate) enum Error {
     BadLines(String),
     #[error("give `lines` or `item`, not both")]
     BothLinesAndItem,
+    #[error("give `line` (and maybe `column`) or `name`, not both")]
+    BothLineAndName,
+    #[error("give `line` (and maybe `column`), or `name`")]
+    NothingToInspect,
     #[error(transparent)]
     Driver(#[from] driver::Error),
 }

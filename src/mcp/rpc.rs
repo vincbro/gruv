@@ -168,7 +168,15 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["learn", "search", "check", "explain", "c", "signature"]
+            [
+                "learn",
+                "search",
+                "check",
+                "explain",
+                "c",
+                "signature",
+                "inspect"
+            ]
         );
         for tool in reply["result"]["tools"].as_array().unwrap() {
             assert_eq!(tool["inputSchema"]["type"], "object");

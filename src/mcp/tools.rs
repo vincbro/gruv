@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use super::{Error, Result, book, c, examples, search, signature};
+use super::{Error, Result, book, c, examples, inspect, search, signature};
 use crate::{
     driver,
     query::{self, Diagnostic, Source},
@@ -89,6 +89,28 @@ pub(crate) fn list() -> Vec<Value> {
             }),
             &[],
         ),
+        tool(
+            "inspect",
+            "What the compiler knows at a `line` of the entry file (with a `column`, if the line \
+             has several statements) or about a `name`. For a line: the variables in scope with \
+             their type, how each is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether \
+             it can be reassigned or written to, where it is declared, whether it is moved \
+             before and after that statement (on every path, on some path, or not) and where, \
+             and its last use. For a name: the variable (in each proc that has one), the proc \
+             with its signature, what it calls and what calls it, or the struct with its \
+             fields and abilities. A program with errors gets the errors at or before the \
+             line. Give `source` or `path` as for `check`.",
+            &json!({
+                "source": text("The text of the entry file."),
+                "module": text("The module name of `source`, default `main`."),
+                "path": text("The path of a .gruv file, instead of `source`."),
+                "imports": imports_property(),
+                "line": json!({"type": "integer", "description": "A line of the entry file, from 1."}),
+                "column": json!({"type": "integer", "description": "A column on that line, from 1."}),
+                "name": text("A variable, proc or struct name, or `module::name`, instead of `line`."),
+            }),
+            &[],
+        ),
     ]
 }
 
@@ -128,6 +150,7 @@ pub(crate) fn call(name: &str, arguments: &Map<String, Value>) -> Result<String>
         "explain" => explain(required_string(arguments, "code")?),
         "c" => c::call(arguments),
         "signature" => signature::call(arguments),
+        "inspect" => inspect::call(arguments),
         other => Err(Error::UnknownTool(other.to_owned())),
     }
 }
@@ -454,6 +477,67 @@ mod tests {
             call("signature", &Map::new()),
             Err(Error::NothingToCheck)
         ));
+    }
+
+    const MOVED: &str = "struct P { x: @i32 }\n\nproc eat(p: @P) {\n}\n\nproc main() {\n    let a = P { x: 1 };\n    eat(@a);\n    let n = 1;\n}\n";
+
+    #[test]
+    fn inspect_a_line_says_what_is_moved_there() {
+        let report = json_call("inspect", &json!({"source": MOVED, "line": 9}));
+        assert_eq!(report["ok"], true);
+        assert_eq!(report["proc"], "main");
+        let first = &report["variables"][0];
+        assert_eq!(first["name"], "a");
+        assert_eq!(first["type"], "P");
+        assert_eq!(first["how"], "own");
+        assert_eq!(first["moved"]["state"], "every_path");
+        assert_eq!(first["moved"]["at"]["line"], 8);
+        assert_eq!(first["owner"], "moved");
+        assert_eq!(first["declared"]["line"], 7);
+        assert_eq!(report["variables"][1]["name"], "n");
+        let before = json_call("inspect", &json!({"source": MOVED, "line": 8}));
+        assert_eq!(before["variables"][0]["moved"]["state"], "no");
+        assert_eq!(before["variables"][0]["moved_after"]["state"], "every_path");
+        assert_eq!(before["variables"][0]["owner"], "still owned");
+    }
+
+    #[test]
+    fn inspect_a_name_gives_the_proc_and_its_callers() {
+        let report = json_call("inspect", &json!({"source": MOVED, "name": "eat"}));
+        assert_eq!(report["procs"][0]["name"], "eat");
+        assert_eq!(report["procs"][0]["called_by"], json!(["main::main"]));
+        assert_eq!(report["procs"][0]["params"][0]["how"], "own");
+        let item = json_call("inspect", &json!({"source": MOVED, "name": "P"}));
+        assert_eq!(item["structs"][0]["fields"][0]["name"], "x");
+    }
+
+    #[test]
+    fn inspect_with_errors_gives_diagnostics_and_bad_input_is_refused() {
+        let broken = "proc main() {\n    let x: i32 = true;\n}\n";
+        let report = json_call("inspect", &json!({"source": broken, "line": 2}));
+        assert_eq!(report["ok"], false);
+        assert_eq!(report["errors"][0]["code"], "E0312");
+        let outside = json_call("inspect", &json!({"source": MOVED, "line": 1}));
+        assert_eq!(outside["errors"][0]["code"], "E0009");
+        for arguments in [
+            json!({"source": MOVED}),
+            json!({"source": MOVED, "column": 3}),
+        ] {
+            let none = call("inspect", &args(&arguments));
+            assert!(matches!(none, Err(Error::NothingToInspect)), "{arguments}");
+        }
+        let both = args(&json!({"source": MOVED, "line": 1, "name": "main"}));
+        assert!(matches!(
+            call("inspect", &both),
+            Err(Error::BothLineAndName)
+        ));
+        for line in [json!(0), json!("3"), json!(-1)] {
+            let bad = args(&json!({"source": MOVED, "line": line}));
+            assert!(matches!(
+                call("inspect", &bad),
+                Err(Error::WrongType("line", _))
+            ));
+        }
     }
 
     #[test]
