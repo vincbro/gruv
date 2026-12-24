@@ -1,0 +1,214 @@
+// error: `Big::V99` is matched twice
+enum Big {
+    V0(i32),
+    V1(i32),
+    V2(i32),
+    V3(i32),
+    V4(i32),
+    V5(i32),
+    V6(i32),
+    V7(i32),
+    V8(i32),
+    V9(i32),
+    V10(i32),
+    V11(i32),
+    V12(i32),
+    V13(i32),
+    V14(i32),
+    V15(i32),
+    V16(i32),
+    V17(i32),
+    V18(i32),
+    V19(i32),
+    V20(i32),
+    V21(i32),
+    V22(i32),
+    V23(i32),
+    V24(i32),
+    V25(i32),
+    V26(i32),
+    V27(i32),
+    V28(i32),
+    V29(i32),
+    V30(i32),
+    V31(i32),
+    V32(i32),
+    V33(i32),
+    V34(i32),
+    V35(i32),
+    V36(i32),
+    V37(i32),
+    V38(i32),
+    V39(i32),
+    V40(i32),
+    V41(i32),
+    V42(i32),
+    V43(i32),
+    V44(i32),
+    V45(i32),
+    V46(i32),
+    V47(i32),
+    V48(i32),
+    V49(i32),
+    V50(i32),
+    V51(i32),
+    V52(i32),
+    V53(i32),
+    V54(i32),
+    V55(i32),
+    V56(i32),
+    V57(i32),
+    V58(i32),
+    V59(i32),
+    V60(i32),
+    V61(i32),
+    V62(i32),
+    V63(i32),
+    V64(i32),
+    V65(i32),
+    V66(i32),
+    V67(i32),
+    V68(i32),
+    V69(i32),
+    V70(i32),
+    V71(i32),
+    V72(i32),
+    V73(i32),
+    V74(i32),
+    V75(i32),
+    V76(i32),
+    V77(i32),
+    V78(i32),
+    V79(i32),
+    V80(i32),
+    V81(i32),
+    V82(i32),
+    V83(i32),
+    V84(i32),
+    V85(i32),
+    V86(i32),
+    V87(i32),
+    V88(i32),
+    V89(i32),
+    V90(i32),
+    V91(i32),
+    V92(i32),
+    V93(i32),
+    V94(i32),
+    V95(i32),
+    V96(i32),
+    V97(i32),
+    V98(i32),
+    V99(i32),
+}
+
+func f(b: &Big) i32 {
+    match b {
+        Big::V0(n) => { return n + 0; }
+        Big::V1(n) => { return n + 1; }
+        Big::V2(n) => { return n + 2; }
+        Big::V3(n) => { return n + 3; }
+        Big::V4(n) => { return n + 4; }
+        Big::V5(n) => { return n + 5; }
+        Big::V6(n) => { return n + 6; }
+        Big::V7(n) => { return n + 7; }
+        Big::V8(n) => { return n + 8; }
+        Big::V9(n) => { return n + 9; }
+        Big::V10(n) => { return n + 10; }
+        Big::V11(n) => { return n + 11; }
+        Big::V12(n) => { return n + 12; }
+        Big::V13(n) => { return n + 13; }
+        Big::V14(n) => { return n + 14; }
+        Big::V15(n) => { return n + 15; }
+        Big::V16(n) => { return n + 16; }
+        Big::V17(n) => { return n + 17; }
+        Big::V18(n) => { return n + 18; }
+        Big::V19(n) => { return n + 19; }
+        Big::V20(n) => { return n + 20; }
+        Big::V21(n) => { return n + 21; }
+        Big::V22(n) => { return n + 22; }
+        Big::V23(n) => { return n + 23; }
+        Big::V24(n) => { return n + 24; }
+        Big::V25(n) => { return n + 25; }
+        Big::V26(n) => { return n + 26; }
+        Big::V27(n) => { return n + 27; }
+        Big::V28(n) => { return n + 28; }
+        Big::V29(n) => { return n + 29; }
+        Big::V30(n) => { return n + 30; }
+        Big::V31(n) => { return n + 31; }
+        Big::V32(n) => { return n + 32; }
+        Big::V33(n) => { return n + 33; }
+        Big::V34(n) => { return n + 34; }
+        Big::V35(n) => { return n + 35; }
+        Big::V36(n) => { return n + 36; }
+        Big::V37(n) => { return n + 37; }
+        Big::V38(n) => { return n + 38; }
+        Big::V39(n) => { return n + 39; }
+        Big::V40(n) => { return n + 40; }
+        Big::V41(n) => { return n + 41; }
+        Big::V42(n) => { return n + 42; }
+        Big::V43(n) => { return n + 43; }
+        Big::V44(n) => { return n + 44; }
+        Big::V45(n) => { return n + 45; }
+        Big::V46(n) => { return n + 46; }
+        Big::V47(n) => { return n + 47; }
+        Big::V48(n) => { return n + 48; }
+        Big::V49(n) => { return n + 49; }
+        Big::V50(n) => { return n + 50; }
+        Big::V51(n) => { return n + 51; }
+        Big::V52(n) => { return n + 52; }
+        Big::V53(n) => { return n + 53; }
+        Big::V54(n) => { return n + 54; }
+        Big::V55(n) => { return n + 55; }
+        Big::V56(n) => { return n + 56; }
+        Big::V57(n) => { return n + 57; }
+        Big::V58(n) => { return n + 58; }
+        Big::V59(n) => { return n + 59; }
+        Big::V60(n) => { return n + 60; }
+        Big::V61(n) => { return n + 61; }
+        Big::V62(n) => { return n + 62; }
+        Big::V63(n) => { return n + 63; }
+        Big::V64(n) => { return n + 64; }
+        Big::V65(n) => { return n + 65; }
+        Big::V66(n) => { return n + 66; }
+        Big::V67(n) => { return n + 67; }
+        Big::V68(n) => { return n + 68; }
+        Big::V69(n) => { return n + 69; }
+        Big::V70(n) => { return n + 70; }
+        Big::V71(n) => { return n + 71; }
+        Big::V72(n) => { return n + 72; }
+        Big::V73(n) => { return n + 73; }
+        Big::V74(n) => { return n + 74; }
+        Big::V75(n) => { return n + 75; }
+        Big::V76(n) => { return n + 76; }
+        Big::V77(n) => { return n + 77; }
+        Big::V78(n) => { return n + 78; }
+        Big::V79(n) => { return n + 79; }
+        Big::V80(n) => { return n + 80; }
+        Big::V81(n) => { return n + 81; }
+        Big::V82(n) => { return n + 82; }
+        Big::V83(n) => { return n + 83; }
+        Big::V84(n) => { return n + 84; }
+        Big::V85(n) => { return n + 85; }
+        Big::V86(n) => { return n + 86; }
+        Big::V87(n) => { return n + 87; }
+        Big::V88(n) => { return n + 88; }
+        Big::V89(n) => { return n + 89; }
+        Big::V90(n) => { return n + 90; }
+        Big::V91(n) => { return n + 91; }
+        Big::V92(n) => { return n + 92; }
+        Big::V93(n) => { return n + 93; }
+        Big::V94(n) => { return n + 94; }
+        Big::V95(n) => { return n + 95; }
+        Big::V96(n) => { return n + 96; }
+        Big::V97(n) => { return n + 97; }
+        Big::V98(n) => { return n + 98; }
+        Big::V99(n) => { return n + 99; }
+        Big::V99(n) => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let b = Big::V42(100);
+    return f(&b);
+}

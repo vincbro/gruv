@@ -1,0 +1,13 @@
+// error: `n` is not mutable
+enum E {
+    A(i32),
+    B,
+}
+
+proc main() {
+    let e = E::A(1);
+    match @e {
+        E::A(n) => { n += 1; }
+        E::B => { }
+    }
+}

@@ -1,0 +1,16 @@
+// error: `e` is a borrow, so it cannot be moved
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+func look(e: &E) i32 {
+    match @e {
+        E::A(x) => { return 1; }
+        E::B(x) => { return 2; }
+        E::C => { return 0; }
+    }
+}
+
+proc main() { }

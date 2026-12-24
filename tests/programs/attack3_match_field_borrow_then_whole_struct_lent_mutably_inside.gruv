@@ -1,0 +1,17 @@
+// error: is borrowed by the `match` or `is`
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct H { e: @mut E, }
+proc change(h: &mut H) { h.e = E::C; }
+
+proc main() {
+    let h = mut H { e: E::A(1) };
+    match &h.e {
+        E::A(n) => { change(&mut h); }
+        E::B(n) => { }
+        E::C => { }
+    }
+}

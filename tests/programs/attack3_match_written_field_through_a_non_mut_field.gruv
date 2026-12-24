@@ -1,0 +1,12 @@
+// error: 
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct H { e: @E, }
+
+proc main() {
+    let h = mut H { e: E::A(1) };
+    h.e = E::C;
+}

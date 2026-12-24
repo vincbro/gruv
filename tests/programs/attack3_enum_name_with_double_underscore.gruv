@@ -1,0 +1,20 @@
+// prints: 3
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Odd__Name {
+    A__B(i32),
+    C,
+}
+
+proc main() {
+    let a = Odd__Name::A__B(3);
+    match &a {
+        Odd__Name::A__B(n) => { t(n + 0); }
+        Odd__Name::C => { }
+    }
+    end();
+}

@@ -1,0 +1,28 @@
+// prints: 3
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Count {
+    N(i32),
+}
+
+func inc(c: @Count) Count {
+    match @c {
+        Count::N(n) => { return Count::N(n + 1); }
+    }
+}
+
+proc main() {
+    let mut c = Count::N(0);
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        c = inc(@c);
+    }
+    match &c {
+        Count::N(n) => { t(n + 0); }
+    }
+    end();
+}

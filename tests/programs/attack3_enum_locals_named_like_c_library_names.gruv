@@ -1,0 +1,19 @@
+// prints: 3
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum E {
+    A(i32),
+    B,
+}
+
+proc main() {
+    let main = E::A(3);
+    let stdout = 1;
+    let malloc = 2;
+    if &main is E::A(exit) { t(exit + 0); }
+    end();
+}

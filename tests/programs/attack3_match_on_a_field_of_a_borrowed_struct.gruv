@@ -1,0 +1,20 @@
+// exit: 4
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct H { e: @E, }
+
+func look(h: &H) i32 {
+    match &h.e {
+        E::A(x) => { return x.copy(); }
+        E::B(x) => { return x.copy(); }
+        E::C => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let h = H { e: E::B(4) };
+    return look(&h);
+}

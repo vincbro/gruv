@@ -1,0 +1,307 @@
+// exit: 14
+struct S0 { x: @i32, }
+enum E0 { A(S0), B, }
+struct S1 { inner: @E0, }
+enum E1 { A(S1), B, }
+struct S2 { inner: @E1, }
+enum E2 { A(S2), B, }
+struct S3 { inner: @E2, }
+enum E3 { A(S3), B, }
+struct S4 { inner: @E3, }
+enum E4 { A(S4), B, }
+struct S5 { inner: @E4, }
+enum E5 { A(S5), B, }
+struct S6 { inner: @E5, }
+enum E6 { A(S6), B, }
+struct S7 { inner: @E6, }
+enum E7 { A(S7), B, }
+struct S8 { inner: @E7, }
+enum E8 { A(S8), B, }
+struct S9 { inner: @E8, }
+enum E9 { A(S9), B, }
+struct S10 { inner: @E9, }
+enum E10 { A(S10), B, }
+struct S11 { inner: @E10, }
+enum E11 { A(S11), B, }
+struct S12 { inner: @E11, }
+enum E12 { A(S12), B, }
+struct S13 { inner: @E12, }
+enum E13 { A(S13), B, }
+struct S14 { inner: @E13, }
+enum E14 { A(S14), B, }
+struct S15 { inner: @E14, }
+enum E15 { A(S15), B, }
+struct S16 { inner: @E15, }
+enum E16 { A(S16), B, }
+struct S17 { inner: @E16, }
+enum E17 { A(S17), B, }
+struct S18 { inner: @E17, }
+enum E18 { A(S18), B, }
+struct S19 { inner: @E18, }
+enum E19 { A(S19), B, }
+struct S20 { inner: @E19, }
+enum E20 { A(S20), B, }
+struct S21 { inner: @E20, }
+enum E21 { A(S21), B, }
+struct S22 { inner: @E21, }
+enum E22 { A(S22), B, }
+struct S23 { inner: @E22, }
+enum E23 { A(S23), B, }
+struct S24 { inner: @E23, }
+enum E24 { A(S24), B, }
+struct S25 { inner: @E24, }
+enum E25 { A(S25), B, }
+struct S26 { inner: @E25, }
+enum E26 { A(S26), B, }
+struct S27 { inner: @E26, }
+enum E27 { A(S27), B, }
+struct S28 { inner: @E27, }
+enum E28 { A(S28), B, }
+struct S29 { inner: @E28, }
+enum E29 { A(S29), B, }
+S0 has Copy;
+E0 has Copy;
+S1 has Copy;
+E1 has Copy;
+S2 has Copy;
+E2 has Copy;
+S3 has Copy;
+E3 has Copy;
+S4 has Copy;
+E4 has Copy;
+S5 has Copy;
+E5 has Copy;
+S6 has Copy;
+E6 has Copy;
+S7 has Copy;
+E7 has Copy;
+S8 has Copy;
+E8 has Copy;
+S9 has Copy;
+E9 has Copy;
+S10 has Copy;
+E10 has Copy;
+S11 has Copy;
+E11 has Copy;
+S12 has Copy;
+E12 has Copy;
+S13 has Copy;
+E13 has Copy;
+S14 has Copy;
+E14 has Copy;
+S15 has Copy;
+E15 has Copy;
+S16 has Copy;
+E16 has Copy;
+S17 has Copy;
+E17 has Copy;
+S18 has Copy;
+E18 has Copy;
+S19 has Copy;
+E19 has Copy;
+S20 has Copy;
+E20 has Copy;
+S21 has Copy;
+E21 has Copy;
+S22 has Copy;
+E22 has Copy;
+S23 has Copy;
+E23 has Copy;
+S24 has Copy;
+E24 has Copy;
+S25 has Copy;
+E25 has Copy;
+S26 has Copy;
+E26 has Copy;
+S27 has Copy;
+E27 has Copy;
+S28 has Copy;
+E28 has Copy;
+S29 has Copy;
+E29 has Copy;
+func read0(e: &E0) i32 {
+    match e {
+        E0::A(s) => { return s.x.copy(); }
+        E0::B => { return 0; }
+    }
+}
+func read1(e: &E1) i32 {
+    match e {
+        E1::A(s) => { return read0(&s.inner); }
+        E1::B => { return 0; }
+    }
+}
+func read2(e: &E2) i32 {
+    match e {
+        E2::A(s) => { return read1(&s.inner); }
+        E2::B => { return 0; }
+    }
+}
+func read3(e: &E3) i32 {
+    match e {
+        E3::A(s) => { return read2(&s.inner); }
+        E3::B => { return 0; }
+    }
+}
+func read4(e: &E4) i32 {
+    match e {
+        E4::A(s) => { return read3(&s.inner); }
+        E4::B => { return 0; }
+    }
+}
+func read5(e: &E5) i32 {
+    match e {
+        E5::A(s) => { return read4(&s.inner); }
+        E5::B => { return 0; }
+    }
+}
+func read6(e: &E6) i32 {
+    match e {
+        E6::A(s) => { return read5(&s.inner); }
+        E6::B => { return 0; }
+    }
+}
+func read7(e: &E7) i32 {
+    match e {
+        E7::A(s) => { return read6(&s.inner); }
+        E7::B => { return 0; }
+    }
+}
+func read8(e: &E8) i32 {
+    match e {
+        E8::A(s) => { return read7(&s.inner); }
+        E8::B => { return 0; }
+    }
+}
+func read9(e: &E9) i32 {
+    match e {
+        E9::A(s) => { return read8(&s.inner); }
+        E9::B => { return 0; }
+    }
+}
+func read10(e: &E10) i32 {
+    match e {
+        E10::A(s) => { return read9(&s.inner); }
+        E10::B => { return 0; }
+    }
+}
+func read11(e: &E11) i32 {
+    match e {
+        E11::A(s) => { return read10(&s.inner); }
+        E11::B => { return 0; }
+    }
+}
+func read12(e: &E12) i32 {
+    match e {
+        E12::A(s) => { return read11(&s.inner); }
+        E12::B => { return 0; }
+    }
+}
+func read13(e: &E13) i32 {
+    match e {
+        E13::A(s) => { return read12(&s.inner); }
+        E13::B => { return 0; }
+    }
+}
+func read14(e: &E14) i32 {
+    match e {
+        E14::A(s) => { return read13(&s.inner); }
+        E14::B => { return 0; }
+    }
+}
+func read15(e: &E15) i32 {
+    match e {
+        E15::A(s) => { return read14(&s.inner); }
+        E15::B => { return 0; }
+    }
+}
+func read16(e: &E16) i32 {
+    match e {
+        E16::A(s) => { return read15(&s.inner); }
+        E16::B => { return 0; }
+    }
+}
+func read17(e: &E17) i32 {
+    match e {
+        E17::A(s) => { return read16(&s.inner); }
+        E17::B => { return 0; }
+    }
+}
+func read18(e: &E18) i32 {
+    match e {
+        E18::A(s) => { return read17(&s.inner); }
+        E18::B => { return 0; }
+    }
+}
+func read19(e: &E19) i32 {
+    match e {
+        E19::A(s) => { return read18(&s.inner); }
+        E19::B => { return 0; }
+    }
+}
+func read20(e: &E20) i32 {
+    match e {
+        E20::A(s) => { return read19(&s.inner); }
+        E20::B => { return 0; }
+    }
+}
+func read21(e: &E21) i32 {
+    match e {
+        E21::A(s) => { return read20(&s.inner); }
+        E21::B => { return 0; }
+    }
+}
+func read22(e: &E22) i32 {
+    match e {
+        E22::A(s) => { return read21(&s.inner); }
+        E22::B => { return 0; }
+    }
+}
+func read23(e: &E23) i32 {
+    match e {
+        E23::A(s) => { return read22(&s.inner); }
+        E23::B => { return 0; }
+    }
+}
+func read24(e: &E24) i32 {
+    match e {
+        E24::A(s) => { return read23(&s.inner); }
+        E24::B => { return 0; }
+    }
+}
+func read25(e: &E25) i32 {
+    match e {
+        E25::A(s) => { return read24(&s.inner); }
+        E25::B => { return 0; }
+    }
+}
+func read26(e: &E26) i32 {
+    match e {
+        E26::A(s) => { return read25(&s.inner); }
+        E26::B => { return 0; }
+    }
+}
+func read27(e: &E27) i32 {
+    match e {
+        E27::A(s) => { return read26(&s.inner); }
+        E27::B => { return 0; }
+    }
+}
+func read28(e: &E28) i32 {
+    match e {
+        E28::A(s) => { return read27(&s.inner); }
+        E28::B => { return 0; }
+    }
+}
+func read29(e: &E29) i32 {
+    match e {
+        E29::A(s) => { return read28(&s.inner); }
+        E29::B => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let e = E29::A(S29 { inner: E28::A(S28 { inner: E27::A(S27 { inner: E26::A(S26 { inner: E25::A(S25 { inner: E24::A(S24 { inner: E23::A(S23 { inner: E22::A(S22 { inner: E21::A(S21 { inner: E20::A(S20 { inner: E19::A(S19 { inner: E18::A(S18 { inner: E17::A(S17 { inner: E16::A(S16 { inner: E15::A(S15 { inner: E14::A(S14 { inner: E13::A(S13 { inner: E12::A(S12 { inner: E11::A(S11 { inner: E10::A(S10 { inner: E9::A(S9 { inner: E8::A(S8 { inner: E7::A(S7 { inner: E6::A(S6 { inner: E5::A(S5 { inner: E4::A(S4 { inner: E3::A(S3 { inner: E2::A(S2 { inner: E1::A(S1 { inner: E0::A(S0 { x: 7 }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) });
+    let c = e.copy();
+    return read29(&e) + read29(&c);
+}

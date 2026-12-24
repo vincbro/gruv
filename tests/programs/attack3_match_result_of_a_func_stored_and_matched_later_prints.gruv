@@ -1,0 +1,28 @@
+// prints: 52
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+func make(n: i32) E { return E::A(n.copy()); }
+
+proc main() {
+    let a = make(5);
+    let b = make(2);
+    match @a {
+        E::A(n) => { t(n + 0); }
+        E::B(n) => { }
+        E::C => { }
+    }
+    match @b {
+        E::A(n) => { t(n + 0); }
+        E::B(n) => { }
+        E::C => { }
+    }
+    end();
+}

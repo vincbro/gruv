@@ -1,0 +1,22 @@
+// prints: 4
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct H { e: @E, n: @mut i32, }
+
+proc main() {
+    let mut h = H { e: E::B(4), n: 0 };
+    match &h.e {
+        E::A(x) => { }
+        E::B(x) => { t(x + 0); }
+        E::C => { }
+    }
+    end();
+}

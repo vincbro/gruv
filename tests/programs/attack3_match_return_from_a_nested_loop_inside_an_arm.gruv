@@ -1,0 +1,25 @@
+// exit: 9
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc find(e: @E) i32 {
+    match @e {
+        E::A(n) => {
+            let mut j = 0;
+            while true : (j += 1) {
+                if j == 4 { return n + j; }
+            }
+        }
+        E::B(n) => { return 1; }
+        E::C => { return 2; }
+    }
+    return 0;
+}
+
+proc main() i32 {
+    let e = E::A(5);
+    return find(@e);
+}

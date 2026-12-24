@@ -1,0 +1,10 @@
+// panic: integer overflow
+enum E {
+    A(i32),
+    B,
+}
+
+proc main() {
+    let big = 2147483647;
+    let e = E::A(big + 1);
+}

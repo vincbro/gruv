@@ -1,0 +1,136 @@
+// exit: 7
+struct S0 { x: @i32, }
+enum E0 { A(S0), B, }
+struct S1 { inner: @E0, }
+enum E1 { A(S1), B, }
+struct S2 { inner: @E1, }
+enum E2 { A(S2), B, }
+struct S3 { inner: @E2, }
+enum E3 { A(S3), B, }
+struct S4 { inner: @E3, }
+enum E4 { A(S4), B, }
+struct S5 { inner: @E4, }
+enum E5 { A(S5), B, }
+struct S6 { inner: @E5, }
+enum E6 { A(S6), B, }
+struct S7 { inner: @E6, }
+enum E7 { A(S7), B, }
+struct S8 { inner: @E7, }
+enum E8 { A(S8), B, }
+struct S9 { inner: @E8, }
+enum E9 { A(S9), B, }
+struct S10 { inner: @E9, }
+enum E10 { A(S10), B, }
+struct S11 { inner: @E10, }
+enum E11 { A(S11), B, }
+struct S12 { inner: @E11, }
+enum E12 { A(S12), B, }
+struct S13 { inner: @E12, }
+enum E13 { A(S13), B, }
+struct S14 { inner: @E13, }
+enum E14 { A(S14), B, }
+struct S15 { inner: @E14, }
+enum E15 { A(S15), B, }
+struct S16 { inner: @E15, }
+enum E16 { A(S16), B, }
+struct S17 { inner: @E16, }
+enum E17 { A(S17), B, }
+struct S18 { inner: @E17, }
+enum E18 { A(S18), B, }
+struct S19 { inner: @E18, }
+enum E19 { A(S19), B, }
+struct S20 { inner: @E19, }
+enum E20 { A(S20), B, }
+struct S21 { inner: @E20, }
+enum E21 { A(S21), B, }
+struct S22 { inner: @E21, }
+enum E22 { A(S22), B, }
+struct S23 { inner: @E22, }
+enum E23 { A(S23), B, }
+struct S24 { inner: @E23, }
+enum E24 { A(S24), B, }
+struct S25 { inner: @E24, }
+enum E25 { A(S25), B, }
+struct S26 { inner: @E25, }
+enum E26 { A(S26), B, }
+struct S27 { inner: @E26, }
+enum E27 { A(S27), B, }
+struct S28 { inner: @E27, }
+enum E28 { A(S28), B, }
+struct S29 { inner: @E28, }
+enum E29 { A(S29), B, }
+S0 has Copy;
+E0 has Copy;
+S1 has Copy;
+E1 has Copy;
+S2 has Copy;
+E2 has Copy;
+S3 has Copy;
+E3 has Copy;
+S4 has Copy;
+E4 has Copy;
+S5 has Copy;
+E5 has Copy;
+S6 has Copy;
+E6 has Copy;
+S7 has Copy;
+E7 has Copy;
+S8 has Copy;
+E8 has Copy;
+S9 has Copy;
+E9 has Copy;
+S10 has Copy;
+E10 has Copy;
+S11 has Copy;
+E11 has Copy;
+S12 has Copy;
+E12 has Copy;
+S13 has Copy;
+E13 has Copy;
+S14 has Copy;
+E14 has Copy;
+S15 has Copy;
+E15 has Copy;
+S16 has Copy;
+E16 has Copy;
+S17 has Copy;
+E17 has Copy;
+S18 has Copy;
+E18 has Copy;
+S19 has Copy;
+E19 has Copy;
+S20 has Copy;
+E20 has Copy;
+S21 has Copy;
+E21 has Copy;
+S22 has Copy;
+E22 has Copy;
+S23 has Copy;
+E23 has Copy;
+S24 has Copy;
+E24 has Copy;
+S25 has Copy;
+E25 has Copy;
+S26 has Copy;
+E26 has Copy;
+S27 has Copy;
+E27 has Copy;
+S28 has Copy;
+E28 has Copy;
+S29 has Copy;
+E29 has Copy;
+
+func read0(e: #E0) i32 {
+    match e {
+        E0::A(s) => { return s.x.copy(); }
+        E0::B => { return 0; }
+    }
+}
+func deep(e: #E29) i32 {
+    return 7;
+}
+
+proc main() i32 {
+    let e = #E29::A(S29 { inner: E28::A(S28 { inner: E27::A(S27 { inner: E26::A(S26 { inner: E25::A(S25 { inner: E24::A(S24 { inner: E23::A(S23 { inner: E22::A(S22 { inner: E21::A(S21 { inner: E20::A(S20 { inner: E19::A(S19 { inner: E18::A(S18 { inner: E17::A(S17 { inner: E16::A(S16 { inner: E15::A(S15 { inner: E14::A(S14 { inner: E13::A(S13 { inner: E12::A(S12 { inner: E11::A(S11 { inner: E10::A(S10 { inner: E9::A(S9 { inner: E8::A(S8 { inner: E7::A(S7 { inner: E6::A(S6 { inner: E5::A(S5 { inner: E4::A(S4 { inner: E3::A(S3 { inner: E2::A(S2 { inner: E1::A(S1 { inner: E0::A(S0 { x: 7 }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) });
+    return deep(e);
+}

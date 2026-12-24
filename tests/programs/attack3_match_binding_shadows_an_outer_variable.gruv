@@ -1,0 +1,23 @@
+// prints: 59
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() {
+    let n = 9;
+    let e = E::A(5);
+    match &e {
+        E::A(n) => { t(n + 0); }
+        E::B(n) => { }
+        E::C => { }
+    }
+    t(n + 0);
+    end();
+}

@@ -1,0 +1,613 @@
+// exit: 44
+enum Many {
+    V0,
+    V1,
+    V2,
+    V3,
+    V4,
+    V5,
+    V6,
+    V7,
+    V8,
+    V9,
+    V10,
+    V11,
+    V12,
+    V13,
+    V14,
+    V15,
+    V16,
+    V17,
+    V18,
+    V19,
+    V20,
+    V21,
+    V22,
+    V23,
+    V24,
+    V25,
+    V26,
+    V27,
+    V28,
+    V29,
+    V30,
+    V31,
+    V32,
+    V33,
+    V34,
+    V35,
+    V36,
+    V37,
+    V38,
+    V39,
+    V40,
+    V41,
+    V42,
+    V43,
+    V44,
+    V45,
+    V46,
+    V47,
+    V48,
+    V49,
+    V50,
+    V51,
+    V52,
+    V53,
+    V54,
+    V55,
+    V56,
+    V57,
+    V58,
+    V59,
+    V60,
+    V61,
+    V62,
+    V63,
+    V64,
+    V65,
+    V66,
+    V67,
+    V68,
+    V69,
+    V70,
+    V71,
+    V72,
+    V73,
+    V74,
+    V75,
+    V76,
+    V77,
+    V78,
+    V79,
+    V80,
+    V81,
+    V82,
+    V83,
+    V84,
+    V85,
+    V86,
+    V87,
+    V88,
+    V89,
+    V90,
+    V91,
+    V92,
+    V93,
+    V94,
+    V95,
+    V96,
+    V97,
+    V98,
+    V99,
+    V100,
+    V101,
+    V102,
+    V103,
+    V104,
+    V105,
+    V106,
+    V107,
+    V108,
+    V109,
+    V110,
+    V111,
+    V112,
+    V113,
+    V114,
+    V115,
+    V116,
+    V117,
+    V118,
+    V119,
+    V120,
+    V121,
+    V122,
+    V123,
+    V124,
+    V125,
+    V126,
+    V127,
+    V128,
+    V129,
+    V130,
+    V131,
+    V132,
+    V133,
+    V134,
+    V135,
+    V136,
+    V137,
+    V138,
+    V139,
+    V140,
+    V141,
+    V142,
+    V143,
+    V144,
+    V145,
+    V146,
+    V147,
+    V148,
+    V149,
+    V150,
+    V151,
+    V152,
+    V153,
+    V154,
+    V155,
+    V156,
+    V157,
+    V158,
+    V159,
+    V160,
+    V161,
+    V162,
+    V163,
+    V164,
+    V165,
+    V166,
+    V167,
+    V168,
+    V169,
+    V170,
+    V171,
+    V172,
+    V173,
+    V174,
+    V175,
+    V176,
+    V177,
+    V178,
+    V179,
+    V180,
+    V181,
+    V182,
+    V183,
+    V184,
+    V185,
+    V186,
+    V187,
+    V188,
+    V189,
+    V190,
+    V191,
+    V192,
+    V193,
+    V194,
+    V195,
+    V196,
+    V197,
+    V198,
+    V199,
+    V200,
+    V201,
+    V202,
+    V203,
+    V204,
+    V205,
+    V206,
+    V207,
+    V208,
+    V209,
+    V210,
+    V211,
+    V212,
+    V213,
+    V214,
+    V215,
+    V216,
+    V217,
+    V218,
+    V219,
+    V220,
+    V221,
+    V222,
+    V223,
+    V224,
+    V225,
+    V226,
+    V227,
+    V228,
+    V229,
+    V230,
+    V231,
+    V232,
+    V233,
+    V234,
+    V235,
+    V236,
+    V237,
+    V238,
+    V239,
+    V240,
+    V241,
+    V242,
+    V243,
+    V244,
+    V245,
+    V246,
+    V247,
+    V248,
+    V249,
+    V250,
+    V251,
+    V252,
+    V253,
+    V254,
+    V255,
+    V256,
+    V257,
+    V258,
+    V259,
+    V260,
+    V261,
+    V262,
+    V263,
+    V264,
+    V265,
+    V266,
+    V267,
+    V268,
+    V269,
+    V270,
+    V271,
+    V272,
+    V273,
+    V274,
+    V275,
+    V276,
+    V277,
+    V278,
+    V279,
+    V280,
+    V281,
+    V282,
+    V283,
+    V284,
+    V285,
+    V286,
+    V287,
+    V288,
+    V289,
+    V290,
+    V291,
+    V292,
+    V293,
+    V294,
+    V295,
+    V296,
+    V297,
+    V298,
+    V299,
+}
+
+func pick(m: &Many) i32 {
+    match m {
+        Many::V0 => { return 0; }
+        Many::V1 => { return 1; }
+        Many::V2 => { return 2; }
+        Many::V3 => { return 3; }
+        Many::V4 => { return 4; }
+        Many::V5 => { return 5; }
+        Many::V6 => { return 6; }
+        Many::V7 => { return 7; }
+        Many::V8 => { return 8; }
+        Many::V9 => { return 9; }
+        Many::V10 => { return 10; }
+        Many::V11 => { return 11; }
+        Many::V12 => { return 12; }
+        Many::V13 => { return 13; }
+        Many::V14 => { return 14; }
+        Many::V15 => { return 15; }
+        Many::V16 => { return 16; }
+        Many::V17 => { return 17; }
+        Many::V18 => { return 18; }
+        Many::V19 => { return 19; }
+        Many::V20 => { return 20; }
+        Many::V21 => { return 21; }
+        Many::V22 => { return 22; }
+        Many::V23 => { return 23; }
+        Many::V24 => { return 24; }
+        Many::V25 => { return 25; }
+        Many::V26 => { return 26; }
+        Many::V27 => { return 27; }
+        Many::V28 => { return 28; }
+        Many::V29 => { return 29; }
+        Many::V30 => { return 30; }
+        Many::V31 => { return 31; }
+        Many::V32 => { return 32; }
+        Many::V33 => { return 33; }
+        Many::V34 => { return 34; }
+        Many::V35 => { return 35; }
+        Many::V36 => { return 36; }
+        Many::V37 => { return 37; }
+        Many::V38 => { return 38; }
+        Many::V39 => { return 39; }
+        Many::V40 => { return 40; }
+        Many::V41 => { return 41; }
+        Many::V42 => { return 42; }
+        Many::V43 => { return 43; }
+        Many::V44 => { return 44; }
+        Many::V45 => { return 45; }
+        Many::V46 => { return 46; }
+        Many::V47 => { return 47; }
+        Many::V48 => { return 48; }
+        Many::V49 => { return 49; }
+        Many::V50 => { return 50; }
+        Many::V51 => { return 51; }
+        Many::V52 => { return 52; }
+        Many::V53 => { return 53; }
+        Many::V54 => { return 54; }
+        Many::V55 => { return 55; }
+        Many::V56 => { return 56; }
+        Many::V57 => { return 57; }
+        Many::V58 => { return 58; }
+        Many::V59 => { return 59; }
+        Many::V60 => { return 60; }
+        Many::V61 => { return 61; }
+        Many::V62 => { return 62; }
+        Many::V63 => { return 63; }
+        Many::V64 => { return 64; }
+        Many::V65 => { return 65; }
+        Many::V66 => { return 66; }
+        Many::V67 => { return 67; }
+        Many::V68 => { return 68; }
+        Many::V69 => { return 69; }
+        Many::V70 => { return 70; }
+        Many::V71 => { return 71; }
+        Many::V72 => { return 72; }
+        Many::V73 => { return 73; }
+        Many::V74 => { return 74; }
+        Many::V75 => { return 75; }
+        Many::V76 => { return 76; }
+        Many::V77 => { return 77; }
+        Many::V78 => { return 78; }
+        Many::V79 => { return 79; }
+        Many::V80 => { return 80; }
+        Many::V81 => { return 81; }
+        Many::V82 => { return 82; }
+        Many::V83 => { return 83; }
+        Many::V84 => { return 84; }
+        Many::V85 => { return 85; }
+        Many::V86 => { return 86; }
+        Many::V87 => { return 87; }
+        Many::V88 => { return 88; }
+        Many::V89 => { return 89; }
+        Many::V90 => { return 90; }
+        Many::V91 => { return 91; }
+        Many::V92 => { return 92; }
+        Many::V93 => { return 93; }
+        Many::V94 => { return 94; }
+        Many::V95 => { return 95; }
+        Many::V96 => { return 96; }
+        Many::V97 => { return 97; }
+        Many::V98 => { return 98; }
+        Many::V99 => { return 99; }
+        Many::V100 => { return 0; }
+        Many::V101 => { return 1; }
+        Many::V102 => { return 2; }
+        Many::V103 => { return 3; }
+        Many::V104 => { return 4; }
+        Many::V105 => { return 5; }
+        Many::V106 => { return 6; }
+        Many::V107 => { return 7; }
+        Many::V108 => { return 8; }
+        Many::V109 => { return 9; }
+        Many::V110 => { return 10; }
+        Many::V111 => { return 11; }
+        Many::V112 => { return 12; }
+        Many::V113 => { return 13; }
+        Many::V114 => { return 14; }
+        Many::V115 => { return 15; }
+        Many::V116 => { return 16; }
+        Many::V117 => { return 17; }
+        Many::V118 => { return 18; }
+        Many::V119 => { return 19; }
+        Many::V120 => { return 20; }
+        Many::V121 => { return 21; }
+        Many::V122 => { return 22; }
+        Many::V123 => { return 23; }
+        Many::V124 => { return 24; }
+        Many::V125 => { return 25; }
+        Many::V126 => { return 26; }
+        Many::V127 => { return 27; }
+        Many::V128 => { return 28; }
+        Many::V129 => { return 29; }
+        Many::V130 => { return 30; }
+        Many::V131 => { return 31; }
+        Many::V132 => { return 32; }
+        Many::V133 => { return 33; }
+        Many::V134 => { return 34; }
+        Many::V135 => { return 35; }
+        Many::V136 => { return 36; }
+        Many::V137 => { return 37; }
+        Many::V138 => { return 38; }
+        Many::V139 => { return 39; }
+        Many::V140 => { return 40; }
+        Many::V141 => { return 41; }
+        Many::V142 => { return 42; }
+        Many::V143 => { return 43; }
+        Many::V144 => { return 44; }
+        Many::V145 => { return 45; }
+        Many::V146 => { return 46; }
+        Many::V147 => { return 47; }
+        Many::V148 => { return 48; }
+        Many::V149 => { return 49; }
+        Many::V150 => { return 50; }
+        Many::V151 => { return 51; }
+        Many::V152 => { return 52; }
+        Many::V153 => { return 53; }
+        Many::V154 => { return 54; }
+        Many::V155 => { return 55; }
+        Many::V156 => { return 56; }
+        Many::V157 => { return 57; }
+        Many::V158 => { return 58; }
+        Many::V159 => { return 59; }
+        Many::V160 => { return 60; }
+        Many::V161 => { return 61; }
+        Many::V162 => { return 62; }
+        Many::V163 => { return 63; }
+        Many::V164 => { return 64; }
+        Many::V165 => { return 65; }
+        Many::V166 => { return 66; }
+        Many::V167 => { return 67; }
+        Many::V168 => { return 68; }
+        Many::V169 => { return 69; }
+        Many::V170 => { return 70; }
+        Many::V171 => { return 71; }
+        Many::V172 => { return 72; }
+        Many::V173 => { return 73; }
+        Many::V174 => { return 74; }
+        Many::V175 => { return 75; }
+        Many::V176 => { return 76; }
+        Many::V177 => { return 77; }
+        Many::V178 => { return 78; }
+        Many::V179 => { return 79; }
+        Many::V180 => { return 80; }
+        Many::V181 => { return 81; }
+        Many::V182 => { return 82; }
+        Many::V183 => { return 83; }
+        Many::V184 => { return 84; }
+        Many::V185 => { return 85; }
+        Many::V186 => { return 86; }
+        Many::V187 => { return 87; }
+        Many::V188 => { return 88; }
+        Many::V189 => { return 89; }
+        Many::V190 => { return 90; }
+        Many::V191 => { return 91; }
+        Many::V192 => { return 92; }
+        Many::V193 => { return 93; }
+        Many::V194 => { return 94; }
+        Many::V195 => { return 95; }
+        Many::V196 => { return 96; }
+        Many::V197 => { return 97; }
+        Many::V198 => { return 98; }
+        Many::V199 => { return 99; }
+        Many::V200 => { return 0; }
+        Many::V201 => { return 1; }
+        Many::V202 => { return 2; }
+        Many::V203 => { return 3; }
+        Many::V204 => { return 4; }
+        Many::V205 => { return 5; }
+        Many::V206 => { return 6; }
+        Many::V207 => { return 7; }
+        Many::V208 => { return 8; }
+        Many::V209 => { return 9; }
+        Many::V210 => { return 10; }
+        Many::V211 => { return 11; }
+        Many::V212 => { return 12; }
+        Many::V213 => { return 13; }
+        Many::V214 => { return 14; }
+        Many::V215 => { return 15; }
+        Many::V216 => { return 16; }
+        Many::V217 => { return 17; }
+        Many::V218 => { return 18; }
+        Many::V219 => { return 19; }
+        Many::V220 => { return 20; }
+        Many::V221 => { return 21; }
+        Many::V222 => { return 22; }
+        Many::V223 => { return 23; }
+        Many::V224 => { return 24; }
+        Many::V225 => { return 25; }
+        Many::V226 => { return 26; }
+        Many::V227 => { return 27; }
+        Many::V228 => { return 28; }
+        Many::V229 => { return 29; }
+        Many::V230 => { return 30; }
+        Many::V231 => { return 31; }
+        Many::V232 => { return 32; }
+        Many::V233 => { return 33; }
+        Many::V234 => { return 34; }
+        Many::V235 => { return 35; }
+        Many::V236 => { return 36; }
+        Many::V237 => { return 37; }
+        Many::V238 => { return 38; }
+        Many::V239 => { return 39; }
+        Many::V240 => { return 40; }
+        Many::V241 => { return 41; }
+        Many::V242 => { return 42; }
+        Many::V243 => { return 43; }
+        Many::V244 => { return 44; }
+        Many::V245 => { return 45; }
+        Many::V246 => { return 46; }
+        Many::V247 => { return 47; }
+        Many::V248 => { return 48; }
+        Many::V249 => { return 49; }
+        Many::V250 => { return 50; }
+        Many::V251 => { return 51; }
+        Many::V252 => { return 52; }
+        Many::V253 => { return 53; }
+        Many::V254 => { return 54; }
+        Many::V255 => { return 55; }
+        Many::V256 => { return 56; }
+        Many::V257 => { return 57; }
+        Many::V258 => { return 58; }
+        Many::V259 => { return 59; }
+        Many::V260 => { return 60; }
+        Many::V261 => { return 61; }
+        Many::V262 => { return 62; }
+        Many::V263 => { return 63; }
+        Many::V264 => { return 64; }
+        Many::V265 => { return 65; }
+        Many::V266 => { return 66; }
+        Many::V267 => { return 67; }
+        Many::V268 => { return 68; }
+        Many::V269 => { return 69; }
+        Many::V270 => { return 70; }
+        Many::V271 => { return 71; }
+        Many::V272 => { return 72; }
+        Many::V273 => { return 73; }
+        Many::V274 => { return 74; }
+        Many::V275 => { return 75; }
+        Many::V276 => { return 76; }
+        Many::V277 => { return 77; }
+        Many::V278 => { return 78; }
+        Many::V279 => { return 79; }
+        Many::V280 => { return 80; }
+        Many::V281 => { return 81; }
+        Many::V282 => { return 82; }
+        Many::V283 => { return 83; }
+        Many::V284 => { return 84; }
+        Many::V285 => { return 85; }
+        Many::V286 => { return 86; }
+        Many::V287 => { return 87; }
+        Many::V288 => { return 88; }
+        Many::V289 => { return 89; }
+        Many::V290 => { return 90; }
+        Many::V291 => { return 91; }
+        Many::V292 => { return 92; }
+        Many::V293 => { return 93; }
+        Many::V294 => { return 94; }
+        Many::V295 => { return 95; }
+        Many::V296 => { return 96; }
+        Many::V297 => { return 97; }
+        Many::V298 => { return 98; }
+        Many::V299 => { return 99; }
+    }
+}
+
+proc main() i32 {
+    let m = Many::V244;
+    return pick(&m);
+}
