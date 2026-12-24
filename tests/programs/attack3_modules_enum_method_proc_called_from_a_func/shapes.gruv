@@ -1,0 +1,8 @@
+pub enum Shape {
+    Square(i32),
+    Empty,
+}
+
+pub proc bump(s: &Shape) i32 {
+    return 1;
+}

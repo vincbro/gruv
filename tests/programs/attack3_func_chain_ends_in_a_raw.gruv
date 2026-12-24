@@ -1,0 +1,15 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+func c() i32 { return t(3); }
+func b() i32 { return t(2) + c(); }
+func a() i32 { return t(1) + b(); }
+
+proc main() {
+    a();
+    end();
+}

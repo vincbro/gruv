@@ -1,0 +1,14 @@
+// error: can reach its end without returning a value
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+func f(e: &E) i32 {
+    if e is E::A(n) {
+        return n.copy();
+    }
+}
+
+proc main() { }

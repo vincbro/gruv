@@ -1,0 +1,11 @@
+// error: a `func` cannot call the proc `shapes::bump`
+import shapes;
+
+func f(s: &shapes::Shape) i32 {
+    return s.bump();
+}
+
+proc main() i32 {
+    let s = shapes::Shape::Square(1);
+    return f(&s);
+}

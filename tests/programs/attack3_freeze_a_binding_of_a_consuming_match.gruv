@@ -1,0 +1,16 @@
+// exit: 6
+struct P { x: @i32, }
+enum E {
+    A(P),
+    B,
+}
+
+func read(p: #P) i32 { return p.x.copy(); }
+
+proc main() i32 {
+    let e = E::A(P { x: 6 });
+    match @e {
+        E::A(p) => { let f = #p; return read(f); }
+        E::B => { return 0; }
+    }
+}

@@ -1,0 +1,16 @@
+// prints: 3
+raw {
+    #include <stdio.h>
+}
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+raw show(s: @Shape) {
+    printf("%d\n", s.as.Circle._0);
+}
+
+proc main() {
+    let s = Shape::Circle(3);
+    show(@s);
+}

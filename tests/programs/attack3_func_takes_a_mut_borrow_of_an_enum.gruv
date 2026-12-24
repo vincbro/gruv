@@ -1,0 +1,11 @@
+// error: a `func` cannot take a `&mut`
+enum Counter {
+    At(i32),
+    Done,
+}
+
+func look(c: &mut Counter) i32 {
+    return 1;
+}
+
+proc main() { }

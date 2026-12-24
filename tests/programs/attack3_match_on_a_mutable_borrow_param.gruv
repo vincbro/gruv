@@ -1,0 +1,16 @@
+// exit: 0
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc f(e: &mut E) i32 {
+    match e {
+        E::A(n) => { return 1; }
+        E::B(n) => { return 2; }
+        E::C => { return 3; }
+    }
+}
+
+proc main() { }

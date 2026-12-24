@@ -1,0 +1,21 @@
+// prints: 1
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+struct P { x: @i32, }
+enum E {
+    A(P),
+    B(i32),
+}
+proc eat(p: @P) i32 { return t(p.x.copy()); }
+
+proc main() {
+    let e = E::A(P { x: 1 });
+    match @e {
+        E::A(v) => { eat(@v); }
+        E::B(v) => { t(v + 0); }
+    }
+    end();
+}

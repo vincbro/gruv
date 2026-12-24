@@ -1,0 +1,31 @@
+// prints: 7
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc go(e: @E) {
+    let mut e = @e;
+    match @e {
+        E::A(n) => { e = E::B(n + 1); }
+        E::B(n) => { e = E::C; }
+        E::C => { e = E::C; }
+    }
+    match &e {
+        E::A(n) => { }
+        E::B(n) => { t(n + 0); }
+        E::C => { }
+    }
+}
+
+proc main() {
+    let e = E::A(6);
+    go(@e);
+    end();
+}

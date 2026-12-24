@@ -1,0 +1,11 @@
+// error: contains itself
+enum A {
+    X(B),
+    Y,
+}
+enum B {
+    X(A),
+    Y,
+}
+
+proc main() i32 { return 0; }

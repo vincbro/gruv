@@ -1,0 +1,17 @@
+// error: moving a field out of a struct is not supported yet
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+struct H { e: @E, }
+
+func look(h: &H) i32 {
+    match @h.e {
+        E::A(x) => { return 1; }
+        E::B(x) => { return 2; }
+        E::C => { return 0; }
+    }
+}
+
+proc main() { }

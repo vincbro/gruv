@@ -1,0 +1,16 @@
+// error: a proc cannot return a borrow yet
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc first(e: &E) &i32 {
+    match e {
+        E::A(n) => { return n; }
+        E::B(n) => { return n; }
+        E::C => { return e; }
+    }
+}
+
+proc main() { }

@@ -1,0 +1,8 @@
+// error: `f.x` is frozen, pass it by its name
+struct P { x: @i32, }
+proc look(n: &i32) i32 { return n + 0; }
+
+proc main() i32 {
+    let f = #P { x: 1 };
+    return look(&f.x);
+}

@@ -1,0 +1,15 @@
+// error: `e` is borrowed by the `match` or `is` it is in
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+proc change(e: &mut E) { }
+proc f(e: &mut E) i32 {
+    match e {
+        E::A(n) => { change(&mut e); return n.copy(); }
+        E::B(n) => { return 2; }
+        E::C => { return 3; }
+    }
+}
+proc main() i32 { let e = mut E::A(1); return f(&mut e); }

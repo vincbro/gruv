@@ -1,0 +1,16 @@
+// prints: 5
+import low;
+raw {
+    #include <stdio.h>
+}
+raw show(n: i32) { printf("%d\n", n); }
+
+func top() low::Cell { return low::mid(); }
+
+proc main() {
+    let c = top();
+    match &c {
+        low::Cell::Full(n) => { show(n.copy()); }
+        low::Cell::Empty => { }
+    }
+}

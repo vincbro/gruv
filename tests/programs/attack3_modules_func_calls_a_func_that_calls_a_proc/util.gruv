@@ -1,0 +1,5 @@
+pub proc touch() { }
+
+pub func g() {
+    touch();
+}

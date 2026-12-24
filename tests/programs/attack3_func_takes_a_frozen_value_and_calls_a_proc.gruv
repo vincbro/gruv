@@ -1,0 +1,10 @@
+// error: a `func` cannot call the proc `log`
+struct P { x: @i32, }
+proc log(n: i32) { }
+
+func look(p: #P) i32 {
+    log(p.x.copy());
+    return 0;
+}
+
+proc main() { }

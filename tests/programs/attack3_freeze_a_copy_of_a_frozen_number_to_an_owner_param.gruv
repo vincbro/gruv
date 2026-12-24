@@ -1,0 +1,7 @@
+// exit: 5
+proc eat(n: @i32) i32 { return n + 0; }
+
+proc main() i32 {
+    let n = #5;
+    return eat(n.copy());
+}

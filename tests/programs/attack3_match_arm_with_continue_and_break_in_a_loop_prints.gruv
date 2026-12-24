@@ -1,0 +1,32 @@
+// prints: 0204
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() {
+    let mut i = 0;
+    while true : (i += 1) {
+        let v = if_pick(i.copy());
+        match @v {
+            E::A(n) => { t(n + 0); continue; }
+            E::B(n) => { t(n + 0); }
+            E::C => { break; }
+        }
+        t(0);
+    }
+    end();
+}
+
+func if_pick(i: i32) E {
+    if i == 0 { return E::A(0); }
+    if i == 1 { return E::B(2); }
+    if i == 2 { return E::A(4); }
+    return E::C;
+}

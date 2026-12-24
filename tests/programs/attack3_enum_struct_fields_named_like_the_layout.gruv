@@ -1,0 +1,21 @@
+// prints: 123
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct S { tag: @i32, as: @i32, _0: @i32, }
+enum E {
+    A(S),
+    B,
+}
+
+proc main() {
+    let e = E::A(S { tag: 1, as: 2, _0: 3 });
+    match &e {
+        E::A(s) => { t(s.tag + 0); t(s.as + 0); t(s._0 + 0); }
+        E::B => { }
+    }
+    end();
+}

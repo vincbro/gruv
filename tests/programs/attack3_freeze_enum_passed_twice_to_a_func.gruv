@@ -1,0 +1,25 @@
+// prints: 77
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Cell {
+    Full(i32),
+    Empty,
+}
+
+func read(c: #Cell) i32 {
+    match c {
+        Cell::Full(n) => { return t(n + 0); }
+        Cell::Empty => { return 0; }
+    }
+}
+
+proc main() {
+    let c = #Cell::Full(7);
+    read(c);
+    read(c);
+    end();
+}

@@ -1,0 +1,10 @@
+// exit: 2
+func f(b: #bool) i32 {
+    if b { return 1; }
+    return 0;
+}
+
+proc main() i32 {
+    let b = #true;
+    return f(b) + f(b);
+}

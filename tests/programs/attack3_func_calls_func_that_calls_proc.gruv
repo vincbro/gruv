@@ -1,0 +1,14 @@
+// error: a `func` cannot call the proc `touch`
+proc touch() { }
+
+func inner() {
+    touch();
+}
+
+func outer() {
+    inner();
+}
+
+proc main() {
+    outer();
+}

@@ -1,0 +1,10 @@
+// error: `f` is frozen, pass it by its name
+enum E { A(i32), B, }
+
+proc main() i32 {
+    let f = #E::A(1);
+    match @f {
+        E::A(n) => { return 1; }
+        E::B => { return 2; }
+    }
+}

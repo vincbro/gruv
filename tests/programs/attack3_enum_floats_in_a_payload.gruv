@@ -1,0 +1,19 @@
+// prints: 1.5 2.25
+raw {
+    #include <stdio.h>
+}
+raw show(a: f32, b: f64) { printf("%g %g\n", a, b); }
+enum E {
+    F(f32, f64),
+    None,
+}
+E has Copy;
+
+proc main() {
+    let e = E::F(1.5, 2.25);
+    let c = e.copy();
+    match &c {
+        E::F(a, b) => { show(a.copy(), b.copy()); }
+        E::None => { }
+    }
+}

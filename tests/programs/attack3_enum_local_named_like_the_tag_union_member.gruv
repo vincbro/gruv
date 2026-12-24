@@ -1,0 +1,22 @@
+// prints: 3
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+enum Shape {
+    Circle(i32),
+    Empty,
+}
+
+proc main() {
+    let tag = 1;
+    let as = 2;
+    let a = Shape::Circle(3);
+    match &a {
+        Shape::Circle(_0) => { t(_0 + 0); }
+        Shape::Empty => { }
+    }
+    end();
+}

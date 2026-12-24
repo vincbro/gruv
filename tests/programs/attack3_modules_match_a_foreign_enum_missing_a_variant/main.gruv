@@ -1,0 +1,10 @@
+// error: this `match` does not cover `Shape::Empty` of `Shape`
+import shapes;
+
+proc main() i32 {
+    let s = shapes::Shape::Square(2);
+    match &s {
+        shapes::Shape::Square(n) => { return n.copy(); }
+    }
+    return 0;
+}

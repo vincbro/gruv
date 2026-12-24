@@ -1,0 +1,15 @@
+// exit: 0
+enum E {
+    A(i32),
+    B(i32),
+    C,
+}
+
+proc main() {
+    let e = E::A(5);
+    match &e {
+        E::A(n) => { let n = 3; }
+        E::B(n) => { }
+        E::C => { }
+    }
+}
