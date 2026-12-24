@@ -8,6 +8,7 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 - `gruv run FILE` compiles and runs, `gruv build FILE` writes the C to `build/NAME/`.
 - `gruv signature FILE [NAME]` says how each proc takes its parameters (`@`, `@mut`, `&`, `&mut`), what it returns, whether it is `pub` or `raw`, and what the structs hold, as JSON. `gruv c FILE [--lines A-B | --item NAME]` prints the C that part became, with the Gruv lines it came from. In this server: the `signature` and `c` tools. Use `signature` before calling a proc you did not write, and `c` to see what `raw` or a borrow turned into.
 - `gruv inspect FILE LINE[:COL]` says what the compiler knows at a line: each variable in scope with its type, how it is held (`own`, `own_mut`, `borrow`, `borrow_mut`), whether it can be reassigned or written to, where it is declared, whether it is moved before and after that statement (on every path, on some path, or not) and where, and its last use. `gruv inspect FILE --name X` does the same for a variable, and for a proc (signature, what it calls, what calls it) or a struct (fields, abilities). In this server: the `inspect` tool. Use it when `check` says a value was moved and you want to see which paths moved it.
+- `gruv diff OLD NEW` says what a change did to the guarantees (see below). In this server: the `diff` tool. Run it before you call a fix done: an error that went away because a `raw` crept in is not fixed.
 - `gruv run` and `gruv build` print each error once, in the same form as `check`.
 - Write the program, check it, read the codes, fix, repeat. Don't guess a fix for an error you don't understand: call `explain`.
 
@@ -66,6 +67,37 @@ proc main() i32 {
     let r = shapes::make(3, 4);
     return shapes::area(&r);
 }
+```
+
+## What a change did: `diff`
+
+`gruv diff OLD.gruv NEW.gruv` (the `diff` tool takes `old` and `new` as `{source, imports}`, or `old_path` and `new_path`) compares two programs that both pass `check` and lists what changed in what they promise, one line each (the line is in the new file): `kind`, the item as `module::name`, the line and a detail. The kinds are `raw_added`, `raw_removed`, `copy_added`, `copy_removed` (the number of `.copy()` calls in a body, and `has Copy`), `func_became_proc`, `proc_became_func`, `freeze_added`, `freeze_removed`, `param_changed` (a parameter that now moves or borrows differently), `signature_changed`, `item_added`, `item_removed` and `visibility_changed`. Code that only changed in layout or comments gives no changes, and a program that does not check gives its errors and no diff. `leak` is not tracked yet.
+
+```gruv
+// before
+func twice(n: i32) i32 {
+    return n + n;
+}
+
+proc main() i32 {
+    return twice(2);
+}
+```
+
+```gruv
+// after
+proc twice(n: i32) i32 {
+    return n.copy() + n.copy();
+}
+
+proc main() i32 {
+    return twice(2);
+}
+```
+
+```text
+main.gruv:2: copy_added main::twice: `.copy()` calls: 0 -> 2
+main.gruv:2: func_became_proc main::twice: func -> proc
 ```
 
 ## Ownership: the part that is not Rust

@@ -175,7 +175,8 @@ mod tests {
                 "explain",
                 "c",
                 "signature",
-                "inspect"
+                "inspect",
+                "diff"
             ]
         );
         for tool in reply["result"]["tools"].as_array().unwrap() {
