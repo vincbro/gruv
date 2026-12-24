@@ -1,0 +1,7 @@
+// exit: 1
+proc main() i32 {
+    let a: u8 = 250;
+    let c = 10 +% a;
+    if c == 4 { return 1; }
+    return 0;
+}

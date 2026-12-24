@@ -1,0 +1,9 @@
+// exit: 1
+proc main() i32 {
+    let a: u8 = 250;
+    let b: u8 = 10;
+    let c = a +% b * 2;
+    let d = a +% 10 +% 10;
+    if c == 14 && d == 14 { return 1; }
+    return 0;
+}

@@ -1,0 +1,5 @@
+// error: does not fit in 64 bits
+proc main() i32 {
+    let a: u64 = 99999999999999999999999999;
+    return 0;
+}

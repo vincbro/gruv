@@ -1,0 +1,17 @@
+// exit: 5
+raw {
+    #include <stdlib.h>
+    #include <stdbool.h>
+}
+raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw proc release(p: *c::void) { free(p); }
+
+struct V { a: @u8, b: @u64, c: @u8, }
+raw proc mk() V { V v = { 1, 2, 3 }; return v; }
+proc main() i32 {
+    let v = mk();
+    if v.b == 2 && v.a == 1 && v.c == 3 {
+        return 5;
+    }
+    return 0;
+}

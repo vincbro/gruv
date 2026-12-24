@@ -1,0 +1,11 @@
+// exit: 4
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc main() i32 {
+    let p = P { x: 4 };
+    let mut i = 0;
+    while i < 5 : (i += 1) {
+        if i == 2 { return eat(@p); }
+    }
+    return 0;
+}

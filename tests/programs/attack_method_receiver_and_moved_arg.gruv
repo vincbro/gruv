@@ -1,0 +1,21 @@
+// error: is moved and used in the same call
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc peek(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc join(a: &Point, b: @Point) i32 {
+    return a.x + b.x;
+}
+
+proc main() i32 {
+    let p = Point { x: 3 };
+    return p.join(@p);
+}

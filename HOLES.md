@@ -53,6 +53,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** C does not say in which order the arguments of a call, the operands of an operator or the fields of a compound literal run. `f(g(), h())` can run `h` first, and when both panic or have effects, the program does something the source doesn't say. This was already true of the V0 compiler's calls and operators, and struct literals add a third place.
 - **Today:** the checker rejects a variable that is moved by one operand and used by another (`both(&p, @p)`), because that would make the result depend on the order. It does nothing for effects and panics.
 - **Leaning:** the language runs operands left to right, always. The emitter hoists them into temporaries when more than one has an effect or can panic.
+- **Seen again:** with a `raw proc next()` that bumps a C counter, `next() - next()` and `sub(next(), next())` emit C like `gruv_sub_i32(g_next(), g_next(), ..)`. The result is `-1` where the C compiler runs left to right (Apple clang), and a compiler that runs arguments right to left gives `1`. P3a pinned no program for it, since the answer depends on `CC`.
 - **Test:** none yet.
 
 ### a borrow that is not an argument
@@ -147,3 +148,58 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** a `func` may call a `raw` function, and nothing checks that its C body has no side effects. A raw `write` called from a func prints from a function that is supposed to have none, and a raw that reads a global makes a func's result depend on more than its arguments.
 - **Decision:** accepted. `raw` is trusted, like `unsafe` in Rust, and is the first place to look. The toolchain counts raw functions and lists the funcs that reach one (`language-spec.md`, *Funcs and procs*).
 - **Test:** none yet.
+
+### `has Copy` is accepted on a struct with a pointer field
+
+- **Status:** open (accepts an unsafe program)
+- **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
+- **Hole:** the spec says every field of a `Copy` struct must be a number or a struct that has `Copy`, and that a pointer in a field makes a struct not pure data. The V0 compiler treats `*c::void` like a number, so `Handle has Copy;` is accepted with a `@*c::void` field. `.copy()` then duplicates the pointer, and releasing both copies is a double free. It is the same root as "`*c::void` can be copied, leaked and freed twice", reached through a struct that the `has Copy` rule should stop even while that hole is open.
+
+  ```c
+  raw {
+      #include <stdlib.h>
+  }
+  raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
+  raw proc release(p: *c::void) { free(p); }
+
+  struct Handle {
+      p: @*c::void,
+  }
+  Handle has Copy;
+
+  proc main() i32 {
+      let h = Handle { p: alloc(8) };
+      let g = h.copy();
+      release(h.p.copy());
+      release(g.p.copy());
+      return 0;
+  }
+  ```
+
+- **Observed:** it compiles, and the program is stopped by a signal (double free). **Expected:** an error on `Handle has Copy;`, as for a non-`Copy` field (`structs_copy_of_non_copy_field`).
+- **Leaning:** reject `has Copy` when a field is a pointer, whatever is decided about `*c::void` itself.
+- **Test:** none, since the suite cannot hold a program that must be rejected and is accepted.
+
+### `MIN % -1` panics
+
+- **Status:** open (rejects a safe program)
+- **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
+- **Hole:** `-2147483648 % -1` is `0` mathematically, and the spec lists only `MIN / -1` among the panics next to division and remainder by zero. The V0 compiler panics with `division by zero or overflow` for `%` too, on every width. In C the case is undefined (it traps on x86), so panicking is the safe direction, but the spec doesn't say it.
+- **Leaning:** keep the panic, as it is the same hardware trap as the division, and add `MIN % -1` to the spec's sentence.
+- **Test:** `attack_remainder_min_by_minus_one` and `attack_i64_remainder_min_by_minus_one` pin today's panic.
+
+### a field or a method on a call result
+
+- **Status:** open (rejects safe programs)
+- **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
+- **Hole:** `make().n` and `make().get()` (with `proc make() @Box`) are rejected with "`@`, `&` and `.copy()` apply to a variable or a field". Reading a number out of a fresh value, or lending it to a method for the call, is safe. The same limit rejects `peek(&make())` and `bump(&mut make())`, a borrow of a fresh value that would live for exactly the call.
+- **Leaning:** a call result is a temporary that lives to the end of the statement, so reading a field or borrowing it for a call is allowed. When it owns memory, the free-or-move rule applies to it like to any owner, so `make().get()` on such an owner stays an error until a temporary can be freed.
+- **Test:** `attack_field_of_returned_struct`, `attack_method_chain_on_returned_struct`, `attack_borrow_of_a_call_result` and `attack_mut_borrow_of_a_call_result` pin today's errors.
+
+### a loop that can only leave through `return`
+
+- **Status:** open (rejects a safe program)
+- **Found:** attacking the V0 compiler (slice P3a), 2026-12-24.
+- **Hole:** `proc f() i32 { while true { return 1; } }` is rejected with "can reach its end without returning a value". The condition is the literal `true` and the loop has no `break`, so the end cannot be reached.
+- **Leaning:** treat a `while true` without a `break` as a loop that never completes. Until then a `return` after the loop is the way out.
+- **Test:** `attack_while_true_with_return_is_missing_return` pins today's error.

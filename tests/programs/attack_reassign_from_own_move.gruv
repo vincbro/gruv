@@ -1,0 +1,11 @@
+// exit: 2
+struct P { x: @mut i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+proc bump(p: &mut P) { p.x += 1; }
+
+proc main() i32 {
+    let mut p = P { x: 1 };
+    p = P { x: eat(@p) + 1 };
+    return peek(&p);
+}

@@ -1,0 +1,8 @@
+// exit: 1
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc main() i32 {
+    let p = P { x: 1 };
+    let c = true;
+    if c { let a = eat(@p); return a.copy(); } else { let b = eat(@p); return b.copy(); }
+}

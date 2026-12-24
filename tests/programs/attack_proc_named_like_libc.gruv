@@ -1,0 +1,20 @@
+// exit: 8
+proc abs(n: i32) i32 {
+    return n * 3;
+}
+
+proc exit(n: i32) i32 {
+    return n + 1;
+}
+
+proc puts(n: i32) i32 {
+    return n + 2;
+}
+
+proc malloc(n: i32) i32 {
+    return n + 1;
+}
+
+proc main() i32 {
+    return abs(1) + exit(1) + puts(1) + malloc(1) - 3 + 1;
+}

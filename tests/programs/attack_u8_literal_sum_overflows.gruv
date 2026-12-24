@@ -1,0 +1,5 @@
+// panic: integer overflow
+proc main() i32 {
+    let a: u8 = 255 + 1;
+    return 0;
+}

@@ -1,0 +1,15 @@
+// error: is already declared in this scope
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let p = Point { x: 3 };
+    let a = eat(@p);
+    let p = Point { x: 4 };
+    return a + p.x;
+}

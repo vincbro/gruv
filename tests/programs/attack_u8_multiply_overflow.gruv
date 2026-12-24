@@ -1,0 +1,6 @@
+// panic: integer overflow
+proc main() i32 {
+    let a: u8 = 200;
+    let b: u8 = a * 2;
+    return 0;
+}

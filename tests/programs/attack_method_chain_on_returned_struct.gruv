@@ -1,0 +1,16 @@
+// error: apply to a variable or a field
+struct Box {
+    n: @i32,
+}
+
+proc make(n: i32) @Box {
+    return Box { n: n.copy() };
+}
+
+proc get(b: &Box) i32 {
+    return b.n.copy();
+}
+
+proc main() i32 {
+    return make(12).get();
+}

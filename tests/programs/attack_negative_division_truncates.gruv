@@ -1,0 +1,8 @@
+// exit: 3
+proc main() i32 {
+    let a = -7;
+    let b = 2;
+    let q = a / b;
+    let r = a % b;
+    return (q + 6) + (r + 1);
+}

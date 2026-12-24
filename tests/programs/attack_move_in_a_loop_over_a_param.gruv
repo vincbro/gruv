@@ -1,0 +1,12 @@
+// error: is moved in a loop
+struct P { x: @mut i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+proc bump(p: &mut P) { p.x += 1; }
+
+proc f(p: @P) i32 {
+    let mut i = 0;
+    while i < 2 : (i += 1) { let a = eat(@p); }
+    return 0;
+}
+proc main() i32 { return f(P { x: 1 }); }
