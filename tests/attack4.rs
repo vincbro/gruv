@@ -11,9 +11,9 @@
 #[cfg(test)]
 mod tests {
     use std::{
-        fs,
+        env, fs,
         path::{Path, PathBuf},
-        process::{Command, Output},
+        process::{self, Command, Output},
         sync::mpsc,
         thread,
         time::Duration,
@@ -170,5 +170,44 @@ mod tests {
     fn the_generic_items_of_the_programs_are_found() {
         let source = "pub proc a<T>(x: T) T {\nstruct B<T> {\npub open struct C<A, B> {\nproc plain() {\nenum D<T> {\n";
         assert_eq!(generic_items(source), ["a", "B", "C", "D"]);
+    }
+
+    /// The programs that the parser stops, as (name, source, part of the message). The grammar
+    /// gate parses every program of `tests/programs/`, so these are here.
+    const PARSE_ERRORS: [(&str, &str, &str); 2] = [
+        (
+            "try_operator_is_not_built",
+            "proc f() Maybe<i32> {\n    return Maybe::None;\n}\nproc g() Maybe<i32> {\n    let n = f()?;\n    return Maybe::Some(n);\n}\nproc main() i32 { return 0; }\n",
+            "unexpected character '?'",
+        ),
+        (
+            "try_operator_on_a_result",
+            "proc f() Result<i32, i32> {\n    return Result::Ok(1);\n}\nproc main() i32 {\n    let n = f()?;\n    return 0;\n}\n",
+            "unexpected character '?'",
+        ),
+    ];
+
+    /// What goes wrong when `gruv` `tool` reads `source`, which the parser has to stop.
+    fn parse_failure(folder: &Path, tool: &str, case: (&str, &str, &str)) -> Option<String> {
+        let (name, source, expected) = case;
+        let path = folder.join(format!("{name}.gruv"));
+        fs::write(&path, source).unwrap();
+        let output = gruv(arguments(&[tool], &path));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stopped = output.status.code() == Some(1) && stderr.contains(expected);
+        (!stopped).then(|| format!("{name}: `gruv {tool}` wanted {expected}: {stderr}"))
+    }
+
+    #[test]
+    fn what_the_parser_stops_is_an_error_and_not_a_panic() {
+        let folder = env::temp_dir().join(format!("gruv-attack4-{}", process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let failures: Vec<String> = PARSE_ERRORS
+            .into_iter()
+            .flat_map(|case| ["check", "run"].map(|tool| parse_failure(&folder, tool, case)))
+            .flatten()
+            .collect();
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }
