@@ -1,0 +1,89 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw put(p: &*c::void, v: u8) {
+    *(uint8_t *)*p = v;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+raw say(n: i32) {
+    printf("%d", n);
+}
+
+raw nl() {
+    printf("\n");
+}
+
+struct Buffer {
+    data: @*c::void,
+    size: @i32,
+}
+
+struct Pair {
+    first: @Buffer,
+    second: @*c::void,
+}
+
+enum Slot {
+    Full(@*c::void),
+    Empty,
+}
+
+enum Two {
+    A(@*c::void),
+    B(@*c::void),
+    C,
+}
+
+struct Holder<T> {
+    value: @T,
+}
+
+enum Opt<T> {
+    Some(T),
+    None,
+}
+
+proc make_buffer() @Buffer {
+    return Buffer { data: alloc(4), size: 4 };
+}
+
+proc make(fail: bool) @Result<@*c::void, i32> {
+    let x = alloc(4);
+    defer (&output) {
+        if output is Result::Err(_) {
+            @x.free();
+        }
+    }
+    if fail {
+        return Result::Err(1);
+    }
+    return Result::Ok(@x);
+}
+
+proc main() i32 {
+    let a = make(true);
+    let b = make(false);
+    match @a {
+        Result::Ok(p) => { @p.free(); }
+        Result::Err(e) => { }
+    }
+    match @b {
+        Result::Ok(p) => { @p.free(); return 0; }
+        Result::Err(e) => { return 1; }
+    }
+}

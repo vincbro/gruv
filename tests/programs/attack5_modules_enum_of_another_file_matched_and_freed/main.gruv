@@ -1,0 +1,10 @@
+// exit: 0
+import store;
+
+proc main() {
+    let s = store::make_slot();
+    match @s {
+        store::Slot::Full(p) => { @p.free(); }
+        store::Slot::Empty => { }
+    }
+}

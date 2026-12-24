@@ -6,6 +6,66 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ## Entries
 
+### UNSAFE PROGRAM ACCEPTED: an owner that is only a temporary operand of `==` or `!=` leaks
+
+- **Status:** open (**unsafe: the compiler accepts a program that leaks**)
+- **Found:** attacking ownership (slice P3e), 2026-12-24.
+- **Hole:** `==` and `!=` work on pointers and read their operands in place, without moving them. That is right for a variable (`p == q` keeps both owners), but an operand that is a call result is a temporary, and an owner that is a temporary is never freed, moved or leaked. Nothing reports it (the discarded-call rule, `E0403`, only looks at a call used as a statement or as a `defer`). Every form below is accepted:
+
+  ```gruv
+  raw {
+      #include <stdlib.h>
+  }
+
+  raw alloc(n: usize) @*c::void {
+      return calloc(n, 1);
+  }
+
+  proc main() {
+      let p = alloc(4);
+      let same = p == alloc(4);       // the second pointer is never freed
+      let other = alloc(4) != alloc(4); // two more are lost
+      @p.free();
+  }
+  ```
+
+  The same holds for a field against a call (`b.data == alloc(4)`), in an `if` condition (`if alloc(4) == alloc(4) { .. }`), in `return alloc(4) != alloc(4);` and in a loop (`while i < 3 { let same = alloc(4) == alloc(4); i += 1; }`, which loses two pointers on every pass).
+- **Observed:** exit 0, nothing on stderr. Under macOS `leaks --atExit` the first program reports `3 leaks for 48 total leaked bytes` (the leak pass of `just check-memory` fails on it; the AddressSanitizer pass sees nothing, since it does not look for leaks on macOS). **Expected:** `E0403` ("the result of this call owns memory and is thrown away"), as for `alloc(4);` on a line of its own.
+- **Leaning:** an operand of any operator that is not a place and owes memory is an error, or the operator takes a borrow of a temporary and the temporary must then be freed (which needs the temporary rule of "a field or a method on a call result"). The first is the simple, safe choice.
+- **Test:** none: the suite cannot hold a program that is accepted and leaks. `tests/programs/attack5_compare_a_pointer_after_it_was_freed` and `attack5_compare_two_named_owners_then_free_both` pin the cases around it.
+
+### a `while true` that leaves through `break` after freeing is rejected
+
+- **Status:** open (rejects a safe program)
+- **Found:** attacking ownership (slice P3e), 2026-12-24.
+- **Hole:** the loop condition is not looked at, so the path where the condition is false is a path out of the loop. A `while true` that can only be left through a `break` that comes after the `free` therefore reaches its end with the owner still owned. It is the ownership side of "a loop that can only leave through `return`":
+
+  ```gruv
+  raw {
+      #include <stdlib.h>
+  }
+
+  raw alloc(n: usize) @*c::void {
+      return calloc(n, 1);
+  }
+
+  proc main() {
+      let p = alloc(4);
+      let mut i = 0;
+      while true {
+          i += 1;
+          if i == 3 {
+              @p.free();
+              break;
+          }
+      }
+  }
+  ```
+
+- **Observed:** `E0400`, "`p` owns memory and goes out of scope". **Expected:** it compiles, since the loop has no way out but the `break` and `p` is freed before it.
+- **Leaning:** the same as the entry above: a `while true` has no way out but its `break`s, so the path where the condition is false does not exist. Until then a program has to free after a loop whose condition can be false.
+- **Test:** none yet.
+
 ### insert at the front moves what a borrow points at
 
 - **Status:** open

@@ -1,0 +1,12 @@
+// error: is a borrow, so it cannot be moved
+import store;
+
+proc f(b: &store::Buffer) {
+    store::drop(@b);
+}
+
+proc main() {
+    let b = store::make();
+    f(&b);
+    @b.free();
+}

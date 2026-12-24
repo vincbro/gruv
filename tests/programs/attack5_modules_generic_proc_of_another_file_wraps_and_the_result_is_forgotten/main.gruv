@@ -1,0 +1,6 @@
+// error: owns memory
+import store;
+
+proc main() {
+    let h = store::wrap(store::make());
+}

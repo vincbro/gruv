@@ -1,0 +1,21 @@
+// prints: 5
+import store;
+
+raw {
+    #include <stdio.h>
+}
+
+raw say(n: i32) {
+    printf("%d\n", n);
+}
+
+proc free(b: @store::Buffer) {
+    say(9);
+    store::drop(@b);
+}
+
+proc main() {
+    let b = store::make();
+    @b.free();
+    say(5);
+}

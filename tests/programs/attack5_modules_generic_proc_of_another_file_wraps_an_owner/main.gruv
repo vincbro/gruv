@@ -1,0 +1,7 @@
+// exit: 0
+import store;
+
+proc main() {
+    let h = store::wrap(store::make());
+    @h.free();
+}
