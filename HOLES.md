@@ -206,3 +206,77 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Hole:** `proc f() i32 { while true { return 1; } }` is rejected with "can reach its end without returning a value". The condition is the literal `true` and the loop has no `break`, so the end cannot be reached.
 - **Leaning:** treat a `while true` without a `break` as a loop that never completes. Until then a `return` after the loop is the way out.
 - **Test:** `attack_while_true_with_return_is_missing_return` pins today's error.
+
+### a value given a new value at the top of a loop is "moved in a loop"
+
+- **Status:** open (rejects a safe program)
+- **Found:** attacking the control-flow graph (slice P3b), 2026-12-24.
+- **Hole:** the loop rule compares what is moved at the back edge with what was moved on entry. A variable moved in the body and given a new value again at the start of the next pass is never read while moved, but the comparison only sees "moved at the back edge", so the loop is rejected.
+
+  ```c
+  struct P { x: @i32, }
+  proc eat(p: @P) i32 { return p.x.copy(); }
+
+  proc main() i32 {
+      let mut p = P { x: 1 };
+      let mut i = 0;
+      while i < 3 : (i += 1) {
+          p = P { x: 2 };        // a new value before any use
+          if i == 1 {
+              eat(@p);
+              continue;
+          }
+          eat(@p);
+      }
+      return 0;
+  }
+  ```
+
+- **Observed:** error "`p` is moved in a loop, so the next pass would use it after it moved". **Expected:** accepted, since every pass writes `p` before it reads it. (Moving and writing back at the *end* of the body is accepted, see `attack_move_and_reassign_in_loop_is_safe`.)
+- **Leaning:** a variable that is assigned before its first use in the body (on every path to a use) is not carried around the back edge. That needs "assigned first" computed per loop head, which the graph's single pass doesn't have.
+- **Test:** `attack2_reassign_at_loop_head_is_rejected_conservatively` pins today's error.
+
+### `check`, `c` and `signature` read every `.gruv` file in the folder
+
+- **Status:** open (rejects a safe program)
+- **Found:** attacking the tools (slice P3b), 2026-12-24.
+- **Hole:** a file next to the entry file that is not valid UTF-8 and that nothing imports makes `gruv check`, `gruv c` and `gruv signature` fail with "could not read ./bin.gruv", while `gruv run` of the same entry file works. Only imported files should be read. The same input as a path in the MCP tools.
+
+  ```sh
+  mkdir t && cd t
+  printf 'proc main() {}\n' > main.gruv
+  printf '\xff' > bin.gruv
+  gruv check main.gruv    # Error: could not read ./bin.gruv  (exit 1)
+  gruv run main.gruv      # works
+  ```
+
+- **Observed:** exit 1 for `check`, `c` and `signature`; exit 0 for `run`. **Expected:** the same answer from all of them.
+- **Leaning:** list the folder only to find imports, and read a file when it is imported.
+- **Test:** none, since the suite cannot hold a command that should succeed and fails.
+
+### `search` takes longer than linear time on a long query of repeated words
+
+- **Status:** open (a hang on large input)
+- **Found:** attacking the tools (slice P3b), 2026-12-24.
+- **Hole:** the `search` tool and `gruv search` slow down much faster than the length of the query when it repeats words. In a debug build, `x ` repeated 1000 times takes 0.3 s, 5000 times takes 8 s, and 500000 times (1 MB, a legal MCP message) did not end in 40 s. A client that sends a big query holds the single-threaded server for as long.
+
+  ```sh
+  printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"%s"}}}\n' \
+      "$(python3 -c "print('x ' * 500000, end='')")" | gruv mcp
+  ```
+
+- **Observed:** no answer within 40 s. **Expected:** an answer in well under a second, for example by dropping repeated words and cutting the query to a few hundred words.
+- **Test:** `tests/robust.rs` searches 1000 words; the long one is not in the suite since it would hang it.
+
+### the MCP server stops at a line that is not UTF-8
+
+- **Status:** open
+- **Found:** attacking the tools (slice P3b), 2026-12-24.
+- **Hole:** a line with an invalid byte on stdin ends `gruv mcp` with "Error: the connection to the client failed ... stream did not contain valid UTF-8" (exit 1), and the requests after it are never read. JSON must be UTF-8, so the server could answer that line with a parse error (`-32700`), as it does for any other line that is not JSON, and go on.
+
+  ```sh
+  printf '{"jsonrpc":"2.0","id":1,"method":"\xff"}\n{"jsonrpc":"2.0","id":2,"method":"ping"}\n' | gruv mcp
+  ```
+
+- **Observed:** no answer, exit 1, an error message and no panic. **Expected:** a `-32700` answer for line 1 and `{}` for line 2.
+- **Test:** `mcp_stops_with_a_message_on_input_that_is_not_utf8` in `tests/robust.rs` pins today's end.

@@ -1,0 +1,19 @@
+// prints: 321
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+struct Inner { x: @i32, y: @i32, }
+struct Outer { a: @i32, b: @Inner, }
+proc main() {
+    let o = Outer { b: Inner { y: t(3), x: t(2) }, a: t(1) };
+    end();
+}

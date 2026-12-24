@@ -1,0 +1,25 @@
+// exit: 4
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+struct P { x: @i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+struct C { value: @mut i32, }
+proc bump(c: &mut C) i32 { c.value += 1; return c.value.copy(); }
+proc add(a: i32, b: i32) i32 { return a + b; }
+
+proc main() i32 {
+    let mut gruv_continue1 = 0;
+    let gruv_continue2 = 0;
+    let mut i = 0;
+    while i < 4 && add(1, 1) > 0 : (i += 1) {
+        if i == 1 {
+            continue;
+        }
+        gruv_continue1 += 0;
+    }
+    return i.copy() + gruv_continue1 + gruv_continue2;
+}
