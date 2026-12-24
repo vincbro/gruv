@@ -171,7 +171,7 @@ fn define_struct(
     }
     let definition = &structs[id.0];
     for field in &definition.fields {
-        if let Type::Struct(inner) = field.ty {
+        if let Type::Struct(inner) = field.ty.thaw() {
             define_struct(inner, structs, done, text, lines);
         }
     }
@@ -355,7 +355,7 @@ fn c_string(text: &str) -> String {
 fn param_declaration(ty: Type, mode: Mode, name: &str, structs: &[Struct]) -> String {
     let ty = c_type(ty, structs);
     match mode {
-        Mode::Own | Mode::OwnMut => format!("{ty} {name}"),
+        Mode::Own | Mode::OwnMut | Mode::Frozen => format!("{ty} {name}"),
         Mode::Ref => format!("const {ty} *{name}"),
         Mode::RefMut => format!("{ty} *{name}"),
     }
@@ -381,7 +381,7 @@ fn c_name(module: &str, name: &str) -> String {
 }
 
 fn c_type(ty: Type, structs: &[Struct]) -> String {
-    match ty {
+    match ty.thaw() {
         Type::I8 => "int8_t",
         Type::I16 => "int16_t",
         Type::I32 => "int32_t",
@@ -399,6 +399,8 @@ fn c_type(ty: Type, structs: &[Struct]) -> String {
         Type::Ptr(None) => "void *",
         Type::Ptr(Some(ty)) => return format!("{} *", ty.name()),
         Type::Struct(id) => return struct_name(&structs[id.0]),
+        // `thaw` leaves nothing frozen: a frozen value is the plain value in C
+        Type::Frozen(_) => unreachable!("a frozen type was thawed above"),
     }
     .to_owned()
 }

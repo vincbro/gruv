@@ -1,0 +1,18 @@
+// exit: 8
+struct Config {
+    x: @i32,
+}
+
+struct Job {
+    config: #Config,
+    id: @i32,
+}
+
+func settings(c: #Config) i32 {
+    return c.x.copy();
+}
+
+proc main() i32 {
+    let job = Job { config: #Config { x: 5 }, id: 3 };
+    return settings(job.config) + job.id.copy();
+}

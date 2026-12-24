@@ -444,6 +444,34 @@ proc main() i32 {
 }
 ```
 
+**`#a` freezes a value of pure data.** It gives `a` away and gives back a frozen `#T`, which nothing can write, so it is passed by its bare name as often as you like. A parameter and a field can have the type `#Config`, and in C it is the plain value, passed by value.
+
+```gruv
+// exit: 30
+struct Config {
+    x: @mut i32,
+    y: @i32,
+}
+Config has Copy;
+
+func total(c: #Config) i32 {
+    return c.x + c.y;
+}
+
+proc main() i32 {
+    let data = Config { x: 4, y: 11 };
+    let config = #data;            // data is gone
+    let mine = mut config.copy();  // a new value, which can be written
+    mine.x = 0;
+    return total(config) + total(config) + mine.x;
+}
+```
+
+- Only an owned variable, or a fresh value, of pure data can be frozen. A struct with a pointer in it is `E0370`, a borrow, a field or a value that is frozen already is `E0371`, and a value that still has a borrow in the same call is moved and used at once (`E0346`). A borrow turns into an owner with `.copy()`: `#p.copy()`.
+- A frozen value is read and passed by its name. `@config`, `&config` and `&mut config` are `E0372`, and any write is `E0349`. There is no `&#`.
+- `config.copy()` needs `has Copy`, as everywhere, and gives an owned `Config`. What is read out of a frozen struct is frozen too: `outer.inner` is a `#Inner`, and `outer.y` is a number.
+- A function that takes `#Config` is not given a `Config` and the other way round: `use_it(@data)` is a mismatch, `E0312`.
+
 `@mut p` moves a value and asks for write access along the way. A parameter written `@mut Counter` can then change its own copy.
 
 ```gruv
@@ -896,7 +924,7 @@ proc main() i32 {
 
 > **⚑ Flag 20 (decided and built): a `raw` function has no `proc` in front.** `raw print(text: &c::char) { .. }` is called like any function, and an unnamed `raw { .. }` stays the verbatim block with no parameters. A raw function is trusted and can be called from a `func`, like `unsafe` in Rust: it is the first place to look when something breaks. The old spelling gives `E0204`, which says to drop the `proc`.
 
-> **⚑ Flag 21 (decided in direction, not built): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, enums and structs made of them), and `b` is passed by its name, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Open: whether a frozen value may be passed by its bare name, and what generic code writes to ask for pure data.
+> **⚑ Flag 21 (decided and built, apart from what is open): freezing is `#a`, and only for pure data.** `let b = #a;` consumes an owned `a` whose type is pure data (numbers, `bool`, structs made of them), and `b` is passed by its bare name as often as you like, with no frozen borrow and no thawing. Pure data has no heap and nothing to free, so nothing has to be kept alive. A frozen `String` or `List` is not decided. Defaults I took, to change if wrong: a frozen field is never `mut`, so it cannot be replaced either; a number read out of a frozen value is a plain number; a frozen value has no methods that take `&self`, only ones that take `#Self`; and `let mut x = #1; x = #2;` is allowed, since that gives `x` a new value and writes nothing. Open: what generic code writes to ask for pure data, and how the spec's "passed by its bare name" sits next to "nothing is passed as a bare named value".
 
 ## 14. What the compiler says no to
 
@@ -925,6 +953,8 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | `c::int`, `c::long` and the other C types that depend on the target | `raw_unsupported_c_type` | Use `c::int32_t` or a Gruv type, and convert inside the raw code. |
 | A string literal anywhere but a `&c::char` parameter or a `let` | `string_literal_as_a_value` | It is a borrow, and borrows can't go further yet. |
 | Arithmetic on a `*c::void` | `ptr_has_no_arithmetic` | Only raw code looks at what it points to. |
+| Freezing a struct with a pointer, a borrow or a field | `freeze_struct_with_a_pointer`, `freeze_a_borrow`, `freeze_a_field` | Only an owned value of pure data can be frozen. |
+| Writing, borrowing or moving a frozen value | `frozen_value_cannot_be_written`, `frozen_value_cannot_be_borrowed`, `frozen_value_cannot_be_moved` | It is passed by its name and nothing else. |
 | A `func` that calls a `proc`, or takes `&mut` | `func_calls_a_proc`, `func_takes_a_mut_borrow` | A func has no side effects. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
@@ -949,7 +979,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 - **Generics, abilities beyond `Copy`, closures.**
 - **`for` loops, arrays and slices.**
 - **`raw` and C interop.**
-- **Threads and freezing**, with `#a` on pure data.
+- **Threads**, which freezing is for.
 
 ## Flags: the questions in one place
 
@@ -975,7 +1005,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 18 | `func` for functions with no side effects. | **Decided and built:** the call rule and no `&mut`. |
 | 19 | Tags in brackets, `[in -> out]` and `was`. | Proposal. See `trust-spec.md`. |
 | 20 | `raw` without `proc`. | **Decided and built.** |
-| 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |
+| 21 | Freezing with `#a`, for pure data only. | **Decided and built.** |
 | 22 | The form of an error code, and what it keys on. | Open. `E` and four digits, one per kind of error, by phase. |
 | 23 | What `gruv c` maps to the generated C. | Open. Whole items only, no statements, prototypes or runtime. |
 | 24 | Is a `c::` type pure data? | **Default taken:** yes, like a number. Open. |

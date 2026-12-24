@@ -85,7 +85,7 @@ export default grammar({
 
     type: ($) =>
       seq(
-        optional(seq(choice("@", "&"), optional("mut"))),
+        optional(choice(seq(choice("@", "&"), optional("mut")), "#")),
         optional("*"),
         optional(seq(field("module", $.identifier), "::")),
         field("name", $._type_identifier),
@@ -214,7 +214,7 @@ export default grammar({
       prec(
         PRECEDENCE.unary,
         seq(
-          choice("-", "!", seq(choice("@", "&"), optional("mut"))),
+          choice("-", "!", "#", seq(choice("@", "&"), optional("mut"))),
           field("operand", $._expression),
         ),
       ),

@@ -68,6 +68,11 @@ pub(crate) fn declare(files: &Files<'_>) -> Result<Declarations> {
     }
     for (index, (name, module)) in files.iter().enumerate() {
         declarations
+            .verify_frozen_fields(name, module)
+            .map_err(at(index))?;
+    }
+    for (index, (name, module)) in files.iter().enumerate() {
+        declarations
             .grant_abilities(name, module)
             .map_err(at(index))?;
     }
@@ -105,7 +110,7 @@ impl Declarations {
                 "a struct that has Copy is pure data, so it holds no pointer"
             );
             for field in &definition.fields {
-                let held = match field.ty {
+                let held = match field.ty.thaw() {
                     Type::Struct(inner) => Some(inner),
                     _ => None,
                 };
@@ -136,6 +141,7 @@ impl Declarations {
             Type::CType(ty) => format!("c::{}", ty.name()),
             Type::Ptr(None) => "*c::void".to_owned(),
             Type::Ptr(Some(ty)) => format!("*c::{}", ty.name()),
+            Type::Frozen(_) => format!("#{}", self.name_of(ty.thaw())),
             primitive => primitive.name().to_owned(),
         }
     }
@@ -275,7 +281,7 @@ impl Declarations {
         before: &[StructField],
     ) -> Result<StructField> {
         let mutable = match field.ty.modifier {
-            Modifier::Bare => false,
+            Modifier::Bare | Modifier::Frozen => false,
             Modifier::Own { mutable } => mutable,
             Modifier::Borrow { .. } => return Err(Error::StoredBorrow(field.position)),
         };
@@ -287,7 +293,7 @@ impl Declarations {
                 field.name.clone(),
             ));
         }
-        let ty = self.resolve_type(module, &ast.imports, &field.ty)?;
+        let mut ty = self.resolve_type(module, &ast.imports, &field.ty)?;
         let shows_private =
             item.visibility == Visibility::Public && item.open && self.is_private_struct(ty);
         if shows_private {
@@ -296,6 +302,12 @@ impl Declarations {
                 name: item.name.clone(),
                 ty: self.name_of(ty).into(),
             });
+        }
+        if field.ty.modifier == Modifier::Frozen {
+            // whether it is pure data waits until every struct has its fields
+            ty = ty
+                .freeze()
+                .ok_or_else(|| self.not_pure(ty, field.ty.position))?;
         }
         Ok(StructField {
             name: field.name.clone(),
@@ -339,7 +351,7 @@ impl Declarations {
         self.struct_def(id)
             .fields
             .iter()
-            .filter_map(|field| match field.ty {
+            .filter_map(|field| match field.ty.thaw() {
                 Type::Struct(inner) => Some(inner),
                 _ => None,
             })
@@ -368,7 +380,7 @@ impl Declarations {
     /// if `ty` is pure data. A number, a `bool` and a `c::` type are pure data, and so is a
     /// struct whose fields all are. A pointer is not, and neither is a struct that holds one.
     pub(super) fn pointer_in(&self, ty: Type) -> Option<Vec<Box<str>>> {
-        match ty {
+        match ty.thaw() {
             Type::Ptr(_) => Some(Vec::new()),
             Type::Struct(id) => self.struct_def(id).fields.iter().find_map(|field| {
                 let mut path = self.pointer_in(field.ty)?;
@@ -381,19 +393,63 @@ impl Declarations {
 
     /// Fails if `ty` is not pure data, which is what `Copy` and freezing both ask for.
     pub(super) fn require_pure_data(&self, ty: Type, position: Position) -> Result<()> {
-        let Some(path) = self.pointer_in(ty) else {
-            return Ok(());
-        };
+        match self.pointer_in(ty) {
+            None => Ok(()),
+            Some(_) => Err(self.not_pure(ty, position)),
+        }
+    }
+
+    /// The error for a `ty` that holds a pointer, and where.
+    fn not_pure(&self, ty: Type, position: Position) -> Error {
+        let path = self.pointer_in(ty).unwrap_or_default();
         let why = if path.is_empty() {
             "it is a pointer".to_owned()
         } else {
             format!("its field `{}` is a pointer", path.join("."))
         };
-        Err(Error::NotPureData {
+        Error::NotPureData {
             position,
             ty: self.name_of(ty).into(),
             why,
-        })
+        }
+    }
+
+    /// The type that a type name written with `#` stands for, if it can be frozen. Without
+    /// the `#`, the type as it is.
+    pub(super) fn resolve_written(
+        &self,
+        module: &str,
+        imports: &[ast::Import],
+        name: &ast::TypeName,
+    ) -> Result<Type> {
+        let ty = self.resolve_type(module, imports, name)?;
+        if name.modifier == Modifier::Frozen {
+            return self.frozen(ty, name.position);
+        }
+        Ok(ty)
+    }
+
+    /// The frozen form of `ty`, which has to be pure data.
+    pub(super) fn frozen(&self, ty: Type, position: Position) -> Result<Type> {
+        self.require_pure_data(ty, position)?;
+        ty.freeze().ok_or_else(|| self.not_pure(ty, position))
+    }
+
+    /// A field written `#T` has to hold pure data. This waits until every struct has its fields,
+    /// since a field can name a struct that is declared further down.
+    fn verify_frozen_fields(&self, module: &str, ast: &ast::Module) -> Result<()> {
+        for item in &ast.structs {
+            let id = self
+                .struct_id(module, &item.name)
+                .expect("every struct was registered");
+            let fields = item.fields.iter().zip(&self.struct_def(id).fields);
+            for (written, field) in
+                fields.filter(|(written, _)| written.ty.modifier == Modifier::Frozen)
+            {
+                self.require_pure_data(field.ty.thaw(), written.ty.position)?;
+            }
+        }
+        Ok(())
     }
 
     /// Only pure data has `Copy`: no pointer anywhere in it, and every field has to be a
@@ -431,7 +487,7 @@ impl Declarations {
     fn signature(&self, module: &str, ast: &ast::Module, proc: &ast::Proc) -> Result<Signature> {
         let mut params = Vec::with_capacity(proc.params.len());
         for param in &proc.params {
-            let ty = self.resolve_type(module, &ast.imports, &param.ty)?;
+            let ty = self.resolve_written(module, &ast.imports, &param.ty)?;
             if proc.kind == Kind::Func && param.ty.modifier == (Modifier::Borrow { mutable: true })
             {
                 return Err(Error::FuncMutBorrow(param.ty.position));
@@ -444,6 +500,7 @@ impl Declarations {
                 }
                 Modifier::Borrow { mutable: false } => Mode::Ref,
                 Modifier::Borrow { mutable: true } => Mode::RefMut,
+                Modifier::Frozen => Mode::Frozen,
             };
             params.push(ParamSig { ty, mode });
         }
@@ -452,10 +509,10 @@ impl Declarations {
             Some(ty)
                 if matches!(
                     ty.modifier,
-                    Modifier::Bare | Modifier::Own { mutable: false }
+                    Modifier::Bare | Modifier::Own { mutable: false } | Modifier::Frozen
                 ) =>
             {
-                Some(self.resolve_type(module, &ast.imports, ty)?)
+                Some(self.resolve_written(module, &ast.imports, ty)?)
             }
             Some(ty) => return Err(Error::ReturnedBorrow(ty.position)),
         };

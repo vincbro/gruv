@@ -20,6 +20,11 @@ raw greet(text: &c::char) { puts(text); }
 //  ^ function
 //              ^ keyword.operator
 
+func total(c: #Point) i32 {
+//            ^ keyword.operator
+    return c.x + c.y;
+}
+
 proc main() i32 {
 // <- keyword
 //   ^ function
@@ -38,6 +43,8 @@ proc main() i32 {
 //  ^ type
 //          ^ function
 //                 ^ property
+    let frozen = #p;
+//               ^ keyword.operator
     if p {
 //     ^ variable
     }

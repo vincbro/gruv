@@ -535,7 +535,7 @@ start_worker(config);         // a frozen value is passed by its name, as often 
 - **The tags on a frozen value never drop**, since nothing can change it.
 - **The compiler may copy it or share it.** Giving each thread its own copy and passing one shared copy cannot be told apart, so it can choose. Reads need no lock and no atomic.
 - A frozen value of a type that owns heap memory is not allowed for now. The direction for sharing that is `Shared<T>`, and it is open.
-- Not built.
+- **The V0 compiler builds it** for numbers, `bool`, `c::` types and structs of them, as `#a` and the type `#T` in parameters, fields, returns and `let`. It is the plain value in C. A field written `#T` is never `mut`, and a number read out of a frozen value is a plain number. Freezing a struct with a pointer is `E0370`, a borrow or a field is `E0371`, and moving or borrowing a frozen value is `E0372`. Enums and generic types wait for their own steps.
 
 ## C interop
 
@@ -764,7 +764,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Assigning through a `&mut` parameter:** `p = Point { .. }` could replace what `p` points at, or reseat `p`. The V0 compiler rejects both and asks for field assignment.
 - [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. `main` has to be a `proc` for now. A panic is not an effect for now. See `trust-spec.md`.
 - [ ] **Raw functions:** a raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
-- [ ] **Frozen data:** the V0 compiler does not have it. Open: whether a frozen value may be passed by its bare name (the one exception to "nothing is passed as a bare named value") or needs `.copy()`, how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
+- [ ] **Frozen data:** the V0 compiler passes a frozen value by its bare name, which is the one exception to "nothing is passed as a bare named value" and is a default taken for now (the other way is `.copy()`, which is a copy per use). Open: how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
 - [ ] **Pure data:** the V0 compiler works it out from the fields and counts a `c::` type as pure (a default, not decided). The spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.
 - [ ] **Fixed-size arrays:** the spec has no array type, so a lookup table cannot be pure data yet. If one is written `[T; N]`, it looks like a split tag in brackets (`[P -> Q]`), although one comes before the type and the other after it.
 - [ ] **Tags on types:** `Type[tags]` and `[in -> out]` replace the `ensure` and `after` of the earlier sketch. Open: what an empty exit part means, one bracket for facts and for where a borrow points, struct-level rules, and type aliases. See `trust-spec.md`.

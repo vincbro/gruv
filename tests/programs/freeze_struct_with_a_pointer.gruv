@@ -1,0 +1,20 @@
+// error: `Handle` is not pure data, its field `p` is a pointer
+raw {
+    #include <stdlib.h>
+}
+raw alloc(bytes: usize) *c::void {
+    return malloc(bytes);
+}
+raw release(p: *c::void) {
+    free(p);
+}
+
+struct Handle {
+    p: @*c::void,
+}
+
+proc main() i32 {
+    let h = #Handle { p: alloc(8) };
+    release(h.p.copy());
+    return 0;
+}

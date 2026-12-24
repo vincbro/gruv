@@ -1,0 +1,12 @@
+// exit: 9
+struct Config {
+    x: @mut i32,
+}
+Config has Copy;
+
+proc main() i32 {
+    let config = #Config { x: 4 };
+    let mine = mut config.copy();
+    mine.x += 5;
+    return mine.x + config.x - 4;
+}

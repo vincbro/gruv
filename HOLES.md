@@ -136,11 +136,12 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 
 ### a frozen value that holds a pointer someone else can write
 
-- **Status:** open
+- **Status:** closed
 - **Found:** while discussing freezing, 2026-12-23.
 - **Hole:** freezing rejects contents that "still allow mutation, such as `&mut` fields", but the spec says nothing about `*` raw pointers. A struct with a `*c::void` field can be frozen, and since a `*c::void` can be copied (see above), another copy still reaches the same memory and can write to it from another thread. The frozen value is then not read-only.
 - **Leaning:** only pure data can be frozen (numbers, chars, enums and structs made of pure data), and pure data holds no pointers of any kind, so this cannot happen. Needs the pure rule to be written in the spec.
-- **Test:** none yet.
+- **Decision:** only pure data can be frozen, and a pointer anywhere inside makes a type not pure (`E0370`).
+- **Test:** `freeze_struct_with_a_pointer`, `freeze_a_variable_that_holds_a_pointer`, `freeze_a_pointer`, `freeze_param_type_of_a_struct_with_a_pointer` and `freeze_field_type_of_a_struct_with_a_pointer`. A bare `*c::void` can still be copied, so a program can reach the same memory twice by that route, but not through a frozen value.
 
 ### a func that calls a raw function with side effects
 

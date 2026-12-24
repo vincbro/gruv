@@ -1,0 +1,9 @@
+// exit: 14
+func twice(n: #i32) i32 {
+    return n + n;
+}
+
+proc main() i32 {
+    let n = #7;
+    return twice(n);
+}

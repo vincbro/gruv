@@ -1,0 +1,11 @@
+// error: `config` is frozen, pass it by its name
+struct Config {
+    x: @mut i32,
+}
+
+proc bump(c: &mut Config) { }
+
+proc main() {
+    let config = #Config { x: 1 };
+    bump(&mut config);
+}

@@ -1,0 +1,10 @@
+// error: `c` is read-only here
+struct Config {
+    x: @mut i32,
+}
+
+proc f(c: #Config) {
+    c.x = 2;
+}
+
+proc main() { }

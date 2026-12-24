@@ -158,6 +158,8 @@ impl Parser<'_> {
             Modifier::Borrow {
                 mutable: self.eat(&TokenKind::Mut),
             }
+        } else if self.eat(&TokenKind::Symbol("#")) {
+            Modifier::Frozen
         } else {
             Modifier::Bare
         };
@@ -588,6 +590,14 @@ impl Parser<'_> {
                     ExprKind::Borrow { inner, mutable }
                 };
                 return Ok(Expr { kind, position });
+            }
+            TokenKind::Symbol("#") => {
+                self.advance();
+                let inner = Box::new(self.nested(Self::unary)?);
+                return Ok(Expr {
+                    kind: ExprKind::Freeze(inner),
+                    position,
+                });
             }
             _ => return self.postfix(),
         };

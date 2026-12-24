@@ -129,6 +129,8 @@ codes! {
     FuncMutBorrow = "E0368", "A `func` takes a `&mut` parameter.";
     MainNotProc = "E0369", "`main` is written as a `func`, and it has to be a `proc`.";
     NotPureData = "E0370", "A type that holds a pointer is asked to have `Copy` or to be frozen, and only pure data can.";
+    FreezeNeedsOwner = "E0371", "`#` is applied to something that is not an owned variable or a fresh value.";
+    FrozenUse = "E0372", "A frozen value is moved or borrowed, and it is only passed by its name.";
 }
 
 #[cfg(test)]

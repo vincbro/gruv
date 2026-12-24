@@ -46,7 +46,7 @@ pub(crate) struct Token {
 /// Longest first, so that `<=` is never read as `<` followed by `=`.
 const SYMBOLS: &[&str] = &[
     "::", "+%", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "&&", "||", "+", "-", "*",
-    "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".",
+    "/", "%", "=", "<", ">", "!", "(", ")", "{", "}", ",", ":", ";", "@", "&", ".", "#",
 ];
 
 /// The result always ends with exactly one [`TokenKind::End`].

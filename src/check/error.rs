@@ -213,6 +213,14 @@ pub(crate) enum Error {
     #[error("{0}: `main` is a `proc`, not a `func`")]
     MainNotProc(Position),
     #[error(
+        "{0}: {1} is not an owned variable, so it cannot be frozen: freeze a copy with `#x.copy()`, and a value that is frozen already is passed by its name"
+    )]
+    FreezeNeedsOwner(Position, String),
+    #[error(
+        "{0}: `{1}` is frozen, pass it by its name to a parameter that takes `#T`: a frozen value has no `@`, `&` or `&mut`, and `.copy()` makes a copy that can be written"
+    )]
+    FrozenUse(Position, Box<str>),
+    #[error(
         "{position}: `{ty}` is not pure data, {why}, and only pure data can have `Copy` or be frozen"
     )]
     NotPureData {
@@ -304,6 +312,8 @@ impl Error {
             Self::FuncMutBorrow(..) => Code::FuncMutBorrow,
             Self::MainNotProc(..) => Code::MainNotProc,
             Self::NotPureData { .. } => Code::NotPureData,
+            Self::FreezeNeedsOwner(..) => Code::FreezeNeedsOwner,
+            Self::FrozenUse(..) => Code::FrozenUse,
         }
     }
 
@@ -380,7 +390,9 @@ impl Error {
             | Self::CopyArguments(position, ..)
             | Self::FuncCallsProc(position, ..)
             | Self::FuncMutBorrow(position, ..)
-            | Self::MainNotProc(position, ..) => *position,
+            | Self::MainNotProc(position, ..)
+            | Self::FreezeNeedsOwner(position, ..)
+            | Self::FrozenUse(position, ..) => *position,
         }
     }
 

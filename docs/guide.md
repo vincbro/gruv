@@ -540,7 +540,7 @@ These are undecided. See the spec for the current list.
 - Structs: which abilities exist (`has Eq` and friends, in the style of Rust's traits), and how an empty struct is made.
 - Borrows that live longer than a call, with tags for where the data lives and how long.
 - `func` and `proc`: `&mut` in a func, how a func in a tag is known to terminate, and which kind each ability function and closure is.
-- Frozen data: whether a frozen value may be passed by its bare name, how generic code asks for pure data, and how heap data is shared between threads.
+- Frozen data: how generic code asks for pure data, and how heap data is shared between threads. The V0 compiler has `#a` and `#T` for pure data, and no threads.
 - Fixed-size arrays, which the spec does not have yet, so a lookup table cannot be pure data.
 - Tags on types: `Type[tags]` and `[in -> out]`, and what an empty exit part means.
 - Mines: how a mine's manifest is structured and how its ores depend on each other.

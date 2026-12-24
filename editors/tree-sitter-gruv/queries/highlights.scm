@@ -99,6 +99,7 @@
   [
     "@"
     "&"
+    "#"
     "*"
   ] @keyword.operator)
 
@@ -106,6 +107,7 @@
   [
     "@"
     "&"
+    "#"
   ] @keyword.operator)
 
 [

@@ -1,0 +1,9 @@
+// error: `config` is not an owned variable, so it cannot be frozen
+struct Config {
+    x: @i32,
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let again = #config;
+}

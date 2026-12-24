@@ -1,0 +1,15 @@
+// exit: 12
+struct Config {
+    x: @i32,
+}
+Config has Copy;
+
+func get(c: #Config) i32 {
+    return c.x.copy();
+}
+
+proc main() i32 {
+    let data = Config { x: 4 };
+    let config = #data.copy();
+    return get(config) + data.x + get(config);
+}

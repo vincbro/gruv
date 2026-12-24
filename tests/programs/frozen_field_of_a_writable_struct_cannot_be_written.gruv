@@ -1,0 +1,13 @@
+// error: `job` is read-only here
+struct Config {
+    x: @mut i32,
+}
+
+struct Job {
+    config: #Config,
+}
+
+proc main() {
+    let job = mut Job { config: #Config { x: 1 } };
+    job.config.x = 2;
+}

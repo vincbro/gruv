@@ -1333,3 +1333,54 @@ struct Handle {
 }
 
 proc main() {}
+=== E0371
+--- wrong
+struct Config {
+    x: @i32,
+}
+
+func read(c: &Config) i32 {
+    let frozen = #c;
+    return 0;
+}
+
+proc main() {}
+--- right
+struct Config {
+    x: @i32,
+}
+Config has Copy;
+
+func read(c: &Config) i32 {
+    let frozen = #c.copy();
+    return 0;
+}
+
+proc main() {}
+=== E0372
+--- wrong
+struct Config {
+    x: @i32,
+}
+
+func get(c: &Config) i32 {
+    return c.x.copy();
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let n = get(&config);
+}
+--- right
+struct Config {
+    x: @i32,
+}
+
+func get(c: #Config) i32 {
+    return c.x.copy();
+}
+
+proc main() {
+    let config = #Config { x: 1 };
+    let n = get(config);
+}

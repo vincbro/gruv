@@ -93,6 +93,8 @@ pub(crate) enum ExprKind {
         inner: Box<Expr>,
         mutable: bool,
     },
+    /// `#inner`: gives up an owned value of pure data and freezes it.
+    Freeze(Box<Expr>),
     Unary(UnaryOp, Box<Expr>),
     Binary(BinaryOp, Box<Expr>, Box<Expr>),
 }
@@ -167,6 +169,8 @@ pub(crate) enum Modifier {
     Own { mutable: bool },
     /// `&T` or `&mut T`.
     Borrow { mutable: bool },
+    /// `#T`: a frozen value of pure data.
+    Frozen,
 }
 
 #[derive(Debug)]

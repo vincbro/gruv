@@ -26,6 +26,8 @@ pub(super) enum Access {
     Ref,
     /// A `&mut` parameter.
     RefMut,
+    /// A frozen value: read and passed by its name, and never written.
+    Frozen,
 }
 
 impl Access {
@@ -35,6 +37,7 @@ impl Access {
             Mode::OwnMut => Self::Owned { writable: true },
             Mode::Ref => Self::Ref,
             Mode::RefMut => Self::RefMut,
+            Mode::Frozen => Self::Frozen,
         }
     }
 }

@@ -1,0 +1,15 @@
+// exit: 30
+struct Config {
+    x: @i32,
+    y: @i32,
+}
+
+func total(c: #Config) i32 {
+    return c.x + c.y;
+}
+
+proc main() i32 {
+    let data = Config { x: 4, y: 11 };
+    let config = #data;
+    return total(config) + total(config);
+}
