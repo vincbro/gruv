@@ -16,8 +16,12 @@ mod tests {
         Command::new(env!("CARGO_BIN_EXE_gruv"))
     }
 
-    #[test]
-    fn closed_stdout_is_an_error() {
+    /// Runs `gruv build --emit-c` with a pipe that has no reader as its output, and says what
+    /// happened. Another test can fork a child between the pipe being made and its reader being
+    /// dropped, and that child keeps the reader open until it execs, so a write can still
+    /// succeed. That is the test's race and not the command's, which is why the caller tries
+    /// again when the command exited with 0.
+    fn build_into_a_closed_pipe() -> (Option<i32>, String) {
         let (reader, writer) = io::pipe().unwrap();
         drop(reader);
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fib.gruv");
@@ -29,12 +33,24 @@ mod tests {
             .spawn()
             .unwrap();
         let output = child.wait_with_output().unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(
+        (
             output.status.code(),
-            Some(1),
-            "reported, not a panic: {stderr}"
-        );
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    }
+
+    #[test]
+    fn closed_stdout_is_an_error() {
+        const ATTEMPTS: usize = 50;
+        let mut last = (None, String::new());
+        for _ in 0..ATTEMPTS {
+            last = build_into_a_closed_pipe();
+            if last.0 != Some(0) {
+                break;
+            }
+        }
+        let (code, stderr) = last;
+        assert_eq!(code, Some(1), "reported, not a panic: {stderr}");
         assert!(
             stderr.contains("could not write to stdout"),
             "says what failed: {stderr}"
