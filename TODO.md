@@ -205,7 +205,7 @@ The tools for coding agents are described in `toolchain-spec.md`, and the curren
 - [x] A source map from Gruv lines to the generated C (functions, structs and `raw` items; `gruv c FILE [--lines A-B | --item NAME]`)
 - [x] `gruv mcp` with `learn`, `search`, `check` and `explain`, each also a command, and a wrong and a right program for every code a program can give
 - [x] `gruv mcp`: `signature` and `c`, each also a command (`gruv signature FILE [NAME]`, `gruv c --json`)
-- [ ] `gruv mcp`: `inspect`
+- [x] `gruv mcp`: `inspect` (`gruv inspect FILE LINE[:COL]` or `--name X`): type, how held, moved on every path or some path, last use; what a borrow points at and what is due wait for the checker
 - [ ] `gruv diff`: what a change did to the guarantees
 - [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
