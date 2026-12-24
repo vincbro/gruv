@@ -1,0 +1,5 @@
+// error: does not fit in `u8`
+proc main() i32 {
+    let x: Maybe<u8> = Maybe::Some(-1);
+    return 0;
+}

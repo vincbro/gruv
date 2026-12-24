@@ -1,0 +1,20 @@
+// prints: 12
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+raw end() { printf("\n"); }
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc mk<A, B>(a: A, b: B) Pair<A, B> {
+    return Pair { first: @a, second: @b };
+}
+
+proc main() {
+    let p = mk(t(1), t(2));
+    end();
+}

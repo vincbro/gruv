@@ -1,0 +1,10 @@
+// error: `Maybe<*c::void>` is not pure data
+raw null_ptr() *c::void {
+    return 0;
+}
+
+proc main() i32 {
+    let m = Maybe::Some(null_ptr());
+    let f = #m;
+    return 0;
+}

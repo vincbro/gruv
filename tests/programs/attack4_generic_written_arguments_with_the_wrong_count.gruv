@@ -1,0 +1,9 @@
+// error: `make` takes 1 type arguments, found 2
+proc make<T>() Maybe<T> {
+    return Maybe::None;
+}
+
+proc main() i32 {
+    let a = make<i32, bool>();
+    return 0;
+}

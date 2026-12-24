@@ -1,0 +1,12 @@
+// error: contains itself, so it would be infinitely large
+struct A<T> {
+    b: B<T>,
+}
+
+struct B<T> {
+    a: Maybe<A<T>>,
+}
+
+proc main() i32 {
+    return 0;
+}

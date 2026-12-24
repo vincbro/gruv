@@ -1,0 +1,20 @@
+// exit: 0
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p: Pair<u8, i64> = Pair { first: 200, second: 5000000000 };
+    let q: Pair<i64, u8> = Pair { first: 7000000000, second: 100 };
+    let m: Maybe<f64> = Maybe::Some(2.5);
+    if p.first != 200 { return 1; }
+    if p.second != 5000000000 { return 2; }
+    if q.first != 7000000000 { return 3; }
+    if q.second != 100 { return 4; }
+    match &m {
+        Maybe::Some(x) => { if x != 2.5 { return 5; } }
+        Maybe::None => { return 6; }
+    }
+    return 0;
+}

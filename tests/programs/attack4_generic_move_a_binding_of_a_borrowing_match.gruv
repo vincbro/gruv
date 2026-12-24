@@ -1,0 +1,17 @@
+// error: `b` is a borrow, so it cannot be moved
+struct Box<T> {
+    inner: T,
+}
+
+proc eat(b: @Box<i32>) {
+    return;
+}
+
+proc main() i32 {
+    let m = Maybe::Some(Box { inner: 1 });
+    match &m {
+        Maybe::Some(b) => { eat(@b); }
+        Maybe::None => { return 1; }
+    }
+    return 0;
+}

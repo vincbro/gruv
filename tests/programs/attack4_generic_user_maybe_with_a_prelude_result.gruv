@@ -1,0 +1,19 @@
+// exit: 6
+enum Maybe<T> {
+    Just(T),
+    Nothing,
+}
+
+proc main() i32 {
+    let m = Maybe::Just(2);
+    let r: Result<Maybe<i32>, i32> = Result::Ok(@m);
+    match @r {
+        Result::Ok(x) => {
+            match @x {
+                Maybe::Just(n) => { return n + 4; }
+                Maybe::Nothing => { return 0; }
+            }
+        }
+        Result::Err(e) => { return 1; }
+    }
+}

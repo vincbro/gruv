@@ -1,0 +1,5 @@
+// error: a type argument is a plain type
+proc main() i32 {
+    let m: Maybe<&mut i32> = Maybe::None;
+    return 0;
+}

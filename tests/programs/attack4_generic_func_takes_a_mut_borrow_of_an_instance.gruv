@@ -1,0 +1,12 @@
+// error: a `func` cannot take a `&mut`
+struct Box<T> {
+    inner: T,
+}
+
+func bump<T>(b: &mut Box<T>) {
+    return;
+}
+
+proc main() i32 {
+    return 0;
+}

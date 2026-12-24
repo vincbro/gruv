@@ -1,0 +1,12 @@
+// error: a type argument is a plain type
+struct Box<T> {
+    inner: T,
+}
+
+proc f(b: Box<&i32>) {
+    return;
+}
+
+proc main() i32 {
+    return 0;
+}

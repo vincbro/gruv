@@ -1,0 +1,10 @@
+// exit: 8
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p = Pair { first: Pair { first: 1, second: true }, second: Maybe::Some(7) };
+    return 8;
+}

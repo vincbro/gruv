@@ -1,0 +1,11 @@
+// error: a borrow can only be passed straight to a call
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let x = 5;
+    let p = Pair { first: &x, second: 1 };
+    return 0;
+}

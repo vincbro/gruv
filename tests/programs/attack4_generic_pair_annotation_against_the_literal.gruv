@@ -1,0 +1,10 @@
+// error: expected `bool`, found `integer`
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let p: Pair<i32, bool> = Pair { first: 1, second: 2 };
+    return 0;
+}

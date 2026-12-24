@@ -1,0 +1,5 @@
+// error: cannot tell what `T` is in `Maybe`
+proc main() i32 {
+    let a = Maybe::None;
+    return 0;
+}

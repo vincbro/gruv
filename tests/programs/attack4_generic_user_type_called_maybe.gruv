@@ -1,0 +1,13 @@
+// exit: 2
+enum Maybe<T> {
+    Just(T),
+    Nothing,
+}
+
+proc main() i32 {
+    let m = Maybe::Just(2);
+    match @m {
+        Maybe::Just(n) => { return n.copy(); }
+        Maybe::Nothing => { return 0; }
+    }
+}

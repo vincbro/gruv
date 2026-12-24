@@ -1,0 +1,9 @@
+// error: does not fit in `u8`
+proc keep<T>(a: T) T {
+    return a;
+}
+
+proc main() i32 {
+    let x: u8 = keep(300);
+    return 0;
+}

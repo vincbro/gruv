@@ -1,0 +1,5 @@
+// error: cannot tell what `T` is in `Result`
+proc main() i32 {
+    let r = Result::Err(1);
+    return 0;
+}

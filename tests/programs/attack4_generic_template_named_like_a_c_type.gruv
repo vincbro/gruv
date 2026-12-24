@@ -1,0 +1,17 @@
+// exit: 3
+struct FILE<T> {
+    inner: T,
+}
+struct DIR<T> {
+    inner: T,
+}
+struct INT_MAX<T> {
+    inner: T,
+}
+
+proc main() i32 {
+    let a = FILE { inner: 1 };
+    let b = DIR { inner: 2 };
+    let c = INT_MAX { inner: 3 };
+    return a.inner + b.inner + c.inner - 3;
+}

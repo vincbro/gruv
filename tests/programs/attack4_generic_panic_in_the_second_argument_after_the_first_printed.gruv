@@ -1,0 +1,19 @@
+// panic: integer overflow
+raw {
+    #include <stdio.h>
+}
+raw t(n: i32) i32 { printf("%d", n); return n; }
+
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc mk<A, B>(a: A, b: B) Pair<A, B> {
+    return Pair { first: @a, second: @b };
+}
+
+proc main() {
+    let big: i32 = 2147483647;
+    let p = mk(t(1), big + t(1));
+}

@@ -1,0 +1,12 @@
+// exit: 12
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc main() i32 {
+    let a = Pair { first: 1, second: 2 };
+    let b = Pair { first: true, second: 9 };
+    let c: Pair<u8, i32> = Pair { first: 1, second: 0 };
+    return a.first + a.second + b.second;
+}

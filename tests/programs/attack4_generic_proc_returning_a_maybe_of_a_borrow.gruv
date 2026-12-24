@@ -1,0 +1,13 @@
+// error: a type argument is a plain type
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc f(p: &Pair<i32, i32>) Maybe<&i32> {
+    return Maybe::None;
+}
+
+proc main() i32 {
+    return 0;
+}

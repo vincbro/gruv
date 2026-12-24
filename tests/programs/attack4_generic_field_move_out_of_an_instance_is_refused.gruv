@@ -1,0 +1,14 @@
+// error: moving a field out of a struct is not supported yet
+struct Box<T> {
+    inner: T,
+}
+
+struct Inner {
+    n: i32,
+}
+
+proc main() i32 {
+    let b = Box { inner: Inner { n: 1 } };
+    let i = @b.inner;
+    return 0;
+}

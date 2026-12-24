@@ -1,0 +1,9 @@
+// exit: 3
+proc main() i32 {
+    let a: Maybe<@i32> = Maybe::Some(3);
+    let b: Maybe<i32> = @a;
+    match @b {
+        Maybe::Some(n) => { return n.copy(); }
+        Maybe::None => { return 0; }
+    }
+}

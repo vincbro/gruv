@@ -1,0 +1,11 @@
+struct Hidden {
+    n: i32,
+}
+
+struct Box<T> {
+    inner: T,
+}
+
+pub proc make() Box<Hidden> {
+    return Box { inner: Hidden { n: 1 } };
+}

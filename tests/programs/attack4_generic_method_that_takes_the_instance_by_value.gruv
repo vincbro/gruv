@@ -1,0 +1,14 @@
+// error: `eat` takes ownership
+struct Box<T> {
+    inner: T,
+}
+
+proc eat<T>(b: Box<T>) i32 {
+    return 3;
+}
+
+proc main() i32 {
+    let b = Box { inner: 1 };
+    let n = b.eat();
+    return b.inner.copy();
+}

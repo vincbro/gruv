@@ -1,0 +1,13 @@
+// exit: 6
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair<A, B> has Copy;
+
+proc main() i32 {
+    let p = Pair { first: 1, second: 2 };
+    let q = p.copy();
+    let r = p.copy();
+    return p.first + q.second + r.second + 1;
+}

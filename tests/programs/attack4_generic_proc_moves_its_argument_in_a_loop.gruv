@@ -1,0 +1,17 @@
+// error: `a` is moved in a loop
+proc eat<T>(a: T) {
+    return;
+}
+
+proc twice<T>(a: T) {
+    let mut i = 0;
+    while i < 2 {
+        eat(a);
+        i += 1;
+    }
+}
+
+proc main() i32 {
+    twice(1);
+    return 0;
+}

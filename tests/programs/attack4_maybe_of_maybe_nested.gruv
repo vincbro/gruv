@@ -1,0 +1,14 @@
+// exit: 7
+proc main() i32 {
+    let inner: Maybe<i32> = Maybe::Some(7);
+    let outer: Maybe<Maybe<i32>> = Maybe::Some(@inner);
+    match @outer {
+        Maybe::Some(m) => {
+            match @m {
+                Maybe::Some(n) => { return @n; }
+                Maybe::None => { return 1; }
+            }
+        }
+        Maybe::None => { return 2; }
+    }
+}

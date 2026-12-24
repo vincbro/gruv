@@ -1,0 +1,16 @@
+// error: `Pair<i32, *c::void>` is not pure data
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+Pair<A, B> has Copy;
+
+raw null_ptr() *c::void {
+    return 0;
+}
+
+proc main() i32 {
+    let p = Pair { first: 1, second: null_ptr() };
+    let q = p.copy();
+    return 0;
+}

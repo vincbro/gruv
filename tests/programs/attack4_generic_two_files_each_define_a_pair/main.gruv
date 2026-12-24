@@ -1,0 +1,9 @@
+// exit: 15
+import left;
+import right;
+
+proc main() i32 {
+    let a = left::make(1, 2);
+    let b = right::make(3, 4, 5);
+    return a.first + a.second + b.first + b.second + b.third;
+}

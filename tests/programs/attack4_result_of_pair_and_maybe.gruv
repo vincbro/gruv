@@ -1,0 +1,20 @@
+// exit: 9
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc make(ok: bool) Result<Pair<i32, i32>, Maybe<i32>> {
+    if ok {
+        return Result::Ok(Pair { first: 4, second: 5 });
+    }
+    return Result::Err(Maybe::Some(1));
+}
+
+proc main() i32 {
+    let r = make(true);
+    match @r {
+        Result::Ok(p) => { return p.first + p.second; }
+        Result::Err(e) => { return 0; }
+    }
+}

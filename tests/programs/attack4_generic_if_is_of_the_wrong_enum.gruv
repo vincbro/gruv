@@ -1,0 +1,8 @@
+// error: Result
+proc main() i32 {
+    let t: Maybe<i32> = Maybe::None;
+    if &t is Result::Ok(n) {
+        return 1;
+    }
+    return 0;
+}

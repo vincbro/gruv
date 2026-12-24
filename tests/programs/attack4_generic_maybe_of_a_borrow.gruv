@@ -1,0 +1,6 @@
+// error: a type argument is a plain type
+proc main() i32 {
+    let x = 3;
+    let m: Maybe<&i32> = Maybe::None;
+    return 0;
+}

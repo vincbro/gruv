@@ -1,0 +1,13 @@
+// exit: 6
+func get(m: #Maybe<i32>) i32 {
+    match m {
+        Maybe::Some(n) => { return n + 1; }
+        Maybe::None => { return 0; }
+    }
+}
+
+proc main() i32 {
+    let m: Maybe<i32> = Maybe::Some(5);
+    let f = #m;
+    return get(f);
+}

@@ -1,0 +1,18 @@
+// error: is not pure data
+struct Box<T> {
+    inner: T,
+}
+
+raw null_ptr() *c::void {
+    return 0;
+}
+
+proc make<T>(a: T) Box<T> {
+    let b = Box { inner: a };
+    let f = #b;
+    return Box { inner: a };
+}
+
+proc main() i32 {
+    return 0;
+}

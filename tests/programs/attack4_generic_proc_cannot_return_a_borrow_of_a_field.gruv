@@ -1,0 +1,13 @@
+// error: a proc cannot return a borrow yet
+struct Pair<A, B> {
+    first: A,
+    second: B,
+}
+
+proc first<T>(p: &Pair<T, T>) &T {
+    return &p.first;
+}
+
+proc main() i32 {
+    return 0;
+}
