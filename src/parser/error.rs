@@ -1,6 +1,6 @@
 use std::result;
 
-use crate::ast::Position;
+use crate::{ast::Position, code::Code};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
@@ -17,3 +17,23 @@ pub(crate) enum Error {
 }
 
 pub(crate) type Result<T> = result::Result<T, Error>;
+
+impl Error {
+    /// The stable code of this kind of error.
+    pub(crate) const fn code(&self) -> Code {
+        match self {
+            Self::Expected { .. } => Code::Expected,
+            Self::NotAPlace(_) => Code::AssignNotAPlace,
+            Self::TooDeep(_) => Code::TooDeep,
+        }
+    }
+
+    /// Where the error is found: the line and column in its file.
+    pub(crate) const fn position(&self) -> Position {
+        match self {
+            Self::Expected { position, .. }
+            | Self::NotAPlace(position)
+            | Self::TooDeep(position) => *position,
+        }
+    }
+}

@@ -11,7 +11,7 @@ mod place;
 mod stmt;
 mod variable;
 
-use std::collections::{HashMap, HashSet};
+use std::{collections::HashMap, result};
 
 use declare::Signature;
 pub(crate) use declare::{Declarations, declare};
@@ -22,7 +22,8 @@ use variable::{Access, Variable};
 
 use crate::ast::{self, Callee, Position, Visibility};
 
-/// Checks the bodies of the module called `name`.
+/// Checks the bodies of the module called `name`. Every proc is checked, so the errors are
+/// those of all of them, in the order of the procs, and at most one for each proc.
 ///
 /// # Panics
 ///
@@ -31,18 +32,29 @@ pub(crate) fn procs(
     name: &str,
     module: &ast::Module,
     declarations: &Declarations,
-) -> Result<Box<[ir::Proc]>> {
+) -> result::Result<Box<[ir::Proc]>, Vec<Error>> {
     let scope = ModuleScope {
         name,
         imports: &module.imports,
         declarations,
     };
     let mut procs = Vec::with_capacity(module.procs.len());
+    let mut errors = Vec::new();
     for proc in &module.procs {
-        procs.push(Checker::new(scope).proc(proc)?);
+        match Checker::new(scope).proc(proc) {
+            Ok(checked) => procs.push(checked),
+            Err(error) => errors.push(error),
+        }
     }
-    Ok(procs.into_iter().collect())
+    if errors.is_empty() {
+        Ok(procs.into_iter().collect())
+    } else {
+        Err(errors)
+    }
 }
+
+/// The locals that have been moved, and where.
+type Moved = HashMap<Box<str>, Position>;
 
 /// What code in one module can call and name.
 #[derive(Clone, Copy)]
@@ -86,8 +98,9 @@ struct Checker<'a> {
     scopes: Vec<HashMap<Box<str>, Variable>>,
     locals: usize,
     loops: Vec<LoopFrame>,
-    /// The locals that have been moved on some path that reaches the current statement.
-    moved: HashSet<Box<str>>,
+    /// The locals that have been moved on some path that reaches the current statement, and
+    /// where each was moved. A local moved on two paths keeps one of the places.
+    moved: Moved,
     returns: Option<Type>,
 }
 
@@ -98,7 +111,7 @@ impl<'a> Checker<'a> {
             scopes: vec![HashMap::new()],
             locals: 0,
             loops: Vec::new(),
-            moved: HashSet::new(),
+            moved: HashMap::new(),
             returns: None,
         }
     }
@@ -191,7 +204,7 @@ impl<'a> Checker<'a> {
             "a proc's outermost scope is never popped"
         );
         assert!(
-            self.moved.iter().all(|local| self.is_declared(local)),
+            self.moved.keys().all(|local| self.is_declared(local)),
             "only a declared local can be moved"
         );
     }

@@ -164,8 +164,8 @@ impl Checker<'_> {
             if !variable.reassignable {
                 return Err(Error::NotMutable(position, name.clone()));
             }
-            if op.is_some() && self.moved.contains(&variable.local) {
-                return Err(Error::UseAfterMove(position, name.clone()));
+            if let (Some(_), Some(moved)) = (op, self.moved.get(&variable.local)) {
+                return Err(Error::UseAfterMove(position, name.clone(), *moved));
             }
             let place = Place {
                 local: variable.local.clone(),

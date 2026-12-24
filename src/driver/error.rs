@@ -1,6 +1,6 @@
 use std::{io, path::PathBuf, result};
 
-use crate::{ast::Position, check, lexer, parser};
+use crate::{ast::Position, check, lexer, parser, query::Diagnostic};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
@@ -26,6 +26,9 @@ pub(crate) enum Error {
     Parse(#[from] parser::Error),
     #[error(transparent)]
     Check(#[from] check::Error),
+    /// Every error found when checking, one per line.
+    #[error("{}", lines(.0))]
+    Diagnostics(Vec<Diagnostic>),
     // not a `source`: the message already includes it, and would be printed twice
     #[error("{}:{error}", .path.display())]
     At { path: PathBuf, error: Box<Self> },
@@ -37,6 +40,11 @@ pub(crate) enum Error {
     CompilerFailed(String),
     #[error("could not run {}", .0.display())]
     Run(PathBuf, #[source] io::Error),
+}
+
+fn lines(diagnostics: &[Diagnostic]) -> String {
+    let lines: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+    lines.join("\n")
 }
 
 pub(crate) type Result<T> = result::Result<T, Error>;

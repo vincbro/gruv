@@ -1,7 +1,7 @@
 use std::{collections::HashSet, mem};
 
 use super::{
-    Checker, Error, Result,
+    Checker, Error, Moved, Result,
     ir::{self, Type},
     variable,
 };
@@ -30,11 +30,19 @@ fn diverges(body: &[ir::Stmt]) -> bool {
     })
 }
 
+/// What is moved on either path: a variable moved on both keeps the place from `first`.
+pub(super) fn merge(mut first: Moved, second: Moved) -> Moved {
+    for (local, position) in second {
+        first.entry(local).or_insert(position);
+    }
+    first
+}
+
 /// The variables that were moved when each `break` and `continue` of a loop ran.
 #[derive(Default)]
 pub(super) struct LoopFrame {
-    pub(super) breaks: Vec<HashSet<Box<str>>>,
-    pub(super) continues: Vec<HashSet<Box<str>>>,
+    pub(super) breaks: Vec<Moved>,
+    pub(super) continues: Vec<Moved>,
 }
 
 impl Checker<'_> {
@@ -60,7 +68,7 @@ impl Checker<'_> {
         self.moved = match (diverges(&then), diverges(&otherwise)) {
             (true, false) => after_else,
             (false, true) => after_then,
-            _ => after_then.union(&after_else).cloned().collect(),
+            _ => merge(after_then, after_else),
         };
         Ok(ir::Stmt::If {
             condition,
@@ -91,17 +99,21 @@ impl Checker<'_> {
         // what is moved when the next pass starts, from the end of the body or a `continue`
         let end = mem::take(&mut self.moved);
         // a body that always leaves the loop never reaches its end to start another pass
-        let mut again = if diverges(&body) { HashSet::new() } else { end };
-        again.extend(frame.continues.into_iter().flatten());
-        if let Some(local) = again
-            .iter()
-            .find(|local| outer.contains(*local) && !before.contains(*local))
-        {
-            return Err(Error::MovedInLoop(position, variable::written_name(local)));
+        let mut again = if diverges(&body) { Moved::new() } else { end };
+        for continued in frame.continues {
+            again = merge(again, continued);
         }
-        self.moved = before;
-        self.moved.extend(again);
-        self.moved.extend(frame.breaks.into_iter().flatten());
+        if let Some((local, moved)) = again
+            .iter()
+            .find(|(local, _)| outer.contains(*local) && !before.contains_key(*local))
+        {
+            let name = variable::written_name(local);
+            return Err(Error::MovedInLoop(position, name, *moved));
+        }
+        self.moved = merge(before, again);
+        for broke in frame.breaks {
+            self.moved = merge(mem::take(&mut self.moved), broke);
+        }
         Ok(ir::Stmt::While {
             condition,
             step,

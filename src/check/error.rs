@@ -1,6 +1,6 @@
 use std::result;
 
-use crate::ast::Position;
+use crate::{ast::Position, code::Code};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
@@ -139,10 +139,12 @@ pub(crate) enum Error {
     NotAPlace(Position),
     #[error("{0}: a borrow can only be passed straight to a call for now")]
     BorrowPlacement(Position),
+    /// The last position is where the value was moved.
     #[error("{0}: `{1}` was moved and cannot be used")]
-    UseAfterMove(Position, Box<str>),
+    UseAfterMove(Position, Box<str>, Position),
+    /// The last position is where the value is moved.
     #[error("{0}: `{1}` is moved in a loop, so the next pass would use it after it moved")]
-    MovedInLoop(Position, Box<str>),
+    MovedInLoop(Position, Box<str>, Position),
     #[error("{0}: `{1}` is moved and used in the same call, and the order is not defined")]
     MovedAndUsed(Position, Box<str>),
     #[error("{0}: `{1}` is a borrow, so it cannot be moved")]
@@ -204,6 +206,178 @@ pub(crate) enum Error {
     LocalModifier(Position),
     #[error("{0}: `.copy()` takes no arguments")]
     CopyArguments(Position),
+}
+
+/// A place in the source that explains an error, and what happened there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Related {
+    pub(crate) position: Position,
+    pub(crate) note: &'static str,
+}
+
+impl Error {
+    /// The stable code of this kind of error.
+    pub(crate) fn code(&self) -> Code {
+        match self {
+            Self::InFile(_, error) => error.code(),
+            Self::NoMain => Code::NoMain,
+            Self::MainSignature(..) => Code::MainSignature,
+            Self::DuplicateProc(..) => Code::DuplicateProc,
+            Self::DuplicateVariable(..) => Code::DuplicateVariable,
+            Self::DuplicateParam(..) => Code::DuplicateParam,
+            Self::UnknownType(..) => Code::UnknownType,
+            Self::UnknownVariable(..) => Code::UnknownVariable,
+            Self::UnknownProc(..) => Code::UnknownProc,
+            Self::NotImported(..) => Code::NotImported,
+            Self::Private { .. } => Code::Private,
+            Self::NotMutable(..) => Code::NotMutable,
+            Self::Mismatch { .. } => Code::Mismatch,
+            Self::InvalidOperand { .. } => Code::InvalidOperand,
+            Self::OutOfRange { .. } => Code::OutOfRange,
+            Self::ArgumentCount { .. } => Code::ArgumentCount,
+            Self::NoValue(..) => Code::NoValue,
+            Self::UnusedExpression(..) => Code::UnusedExpression,
+            Self::OutsideLoop(..) => Code::OutsideLoop,
+            Self::UnexpectedReturnValue(..) => Code::UnexpectedReturnValue,
+            Self::MissingReturn(..) => Code::MissingReturn,
+            Self::StructName(..) => Code::StructName,
+            Self::DuplicateStruct(..) => Code::DuplicateStruct,
+            Self::EmptyStruct(..) => Code::EmptyStruct,
+            Self::DuplicateField(..) => Code::DuplicateField,
+            Self::RecursiveStruct(..) => Code::RecursiveStruct,
+            Self::StoredBorrow(..) => Code::StoredBorrow,
+            Self::ReturnedBorrow(..) => Code::ReturnedBorrow,
+            Self::BorrowedNumber(..) => Code::BorrowedNumber,
+            Self::PrivateType(..) => Code::PrivateType,
+            Self::PrivateTypeInPublic { .. } => Code::PrivateTypeInPublic,
+            Self::UnknownAbility(..) => Code::UnknownAbility,
+            Self::DuplicateAbility(..) => Code::DuplicateAbility,
+            Self::NotCopyable(..) => Code::NotCopyable,
+            Self::NoCopy(..) => Code::NoCopy,
+            Self::UnknownField { .. } => Code::UnknownField,
+            Self::PrivateField { .. } => Code::PrivateField,
+            Self::PrivateConstruction { .. } => Code::PrivateConstruction,
+            Self::NoFields(..) => Code::NoFields,
+            Self::MissingField(..) => Code::MissingField,
+            Self::FieldSetTwice(..) => Code::FieldSetTwice,
+            Self::NeedsMode { .. } => Code::NeedsMode,
+            Self::NotAPlace(..) => Code::NotAPlace,
+            Self::BorrowPlacement(..) => Code::BorrowPlacement,
+            Self::UseAfterMove(..) => Code::UseAfterMove,
+            Self::MovedInLoop(..) => Code::MovedInLoop,
+            Self::MovedAndUsed(..) => Code::MovedAndUsed,
+            Self::MoveBorrow(..) => Code::MoveBorrow,
+            Self::MoveField(..) => Code::MoveField,
+            Self::NotWritable(..) => Code::NotWritable,
+            Self::FieldNotMutable { .. } => Code::FieldNotMutable,
+            Self::AssignBorrow(..) => Code::AssignBorrow,
+            Self::NeedsBorrow { .. } => Code::NeedsBorrow,
+            Self::NeedsMove { .. } => Code::NeedsMove,
+            Self::NeedsConsume(..) => Code::NeedsConsume,
+            Self::NoConsume(..) => Code::NoConsume,
+            Self::ConsumeMut(..) => Code::ConsumeMut,
+            Self::UnknownMethod(..) => Code::UnknownMethod,
+            Self::SizedByTarget(..) => Code::SizedByTarget,
+            Self::UnknownCType(..) => Code::UnknownCType,
+            Self::VoidNeedsPointer(..) => Code::VoidNeedsPointer,
+            Self::PointerNeedsC(..) => Code::PointerNeedsC,
+            Self::StringNeedsBorrow(..) => Code::StringNeedsBorrow,
+            Self::StringType(..) => Code::StringType,
+            Self::CKeywordParam(..) => Code::CKeywordParam,
+            Self::LocalModifier(..) => Code::LocalModifier,
+            Self::CopyArguments(..) => Code::CopyArguments,
+        }
+    }
+
+    /// Where the error is found: the line and column in its file.
+    pub(crate) fn position(&self) -> Position {
+        match self {
+            Self::InFile(_, error) => error.position(),
+            Self::NoMain => Position { line: 1, col: 1 },
+            Self::ArgumentCount { position, .. }
+            | Self::FieldNotMutable { position, .. }
+            | Self::InvalidOperand { position, .. }
+            | Self::Mismatch { position, .. }
+            | Self::NeedsBorrow { position, .. }
+            | Self::NeedsMode { position, .. }
+            | Self::NeedsMove { position, .. }
+            | Self::OutOfRange { position, .. }
+            | Self::Private { position, .. }
+            | Self::PrivateConstruction { position, .. }
+            | Self::PrivateField { position, .. }
+            | Self::PrivateTypeInPublic { position, .. }
+            | Self::UnknownField { position, .. }
+            | Self::MainSignature(position, ..)
+            | Self::DuplicateProc(position, ..)
+            | Self::DuplicateVariable(position, ..)
+            | Self::DuplicateParam(position, ..)
+            | Self::UnknownType(position, ..)
+            | Self::UnknownVariable(position, ..)
+            | Self::UnknownProc(position, ..)
+            | Self::NotImported(position, ..)
+            | Self::NotMutable(position, ..)
+            | Self::NoValue(position, ..)
+            | Self::UnusedExpression(position, ..)
+            | Self::OutsideLoop(position, ..)
+            | Self::UnexpectedReturnValue(position, ..)
+            | Self::MissingReturn(position, ..)
+            | Self::StructName(position, ..)
+            | Self::DuplicateStruct(position, ..)
+            | Self::EmptyStruct(position, ..)
+            | Self::DuplicateField(position, ..)
+            | Self::RecursiveStruct(position, ..)
+            | Self::StoredBorrow(position, ..)
+            | Self::ReturnedBorrow(position, ..)
+            | Self::BorrowedNumber(position, ..)
+            | Self::PrivateType(position, ..)
+            | Self::UnknownAbility(position, ..)
+            | Self::DuplicateAbility(position, ..)
+            | Self::NotCopyable(position, ..)
+            | Self::NoCopy(position, ..)
+            | Self::NoFields(position, ..)
+            | Self::MissingField(position, ..)
+            | Self::FieldSetTwice(position, ..)
+            | Self::NotAPlace(position, ..)
+            | Self::BorrowPlacement(position, ..)
+            | Self::UseAfterMove(position, ..)
+            | Self::MovedInLoop(position, ..)
+            | Self::MovedAndUsed(position, ..)
+            | Self::MoveBorrow(position, ..)
+            | Self::MoveField(position, ..)
+            | Self::NotWritable(position, ..)
+            | Self::AssignBorrow(position, ..)
+            | Self::NeedsConsume(position, ..)
+            | Self::NoConsume(position, ..)
+            | Self::ConsumeMut(position, ..)
+            | Self::UnknownMethod(position, ..)
+            | Self::SizedByTarget(position, ..)
+            | Self::UnknownCType(position, ..)
+            | Self::VoidNeedsPointer(position, ..)
+            | Self::PointerNeedsC(position, ..)
+            | Self::StringNeedsBorrow(position, ..)
+            | Self::StringType(position, ..)
+            | Self::CKeywordParam(position, ..)
+            | Self::LocalModifier(position, ..)
+            | Self::CopyArguments(position, ..) => *position,
+        }
+    }
+
+    /// The places that led to the error, in the order they happened, before the one that
+    /// [`Self::position`] gives. Empty where the checker does not record any yet.
+    pub(crate) fn chain(&self) -> Vec<Related> {
+        match self {
+            Self::InFile(_, error) => error.chain(),
+            Self::UseAfterMove(_, _, moved) => vec![Related {
+                position: *moved,
+                note: "moved here",
+            }],
+            Self::MovedInLoop(_, _, moved) => vec![Related {
+                position: *moved,
+                note: "moved here, and the loop goes around again",
+            }],
+            _ => Vec::new(),
+        }
+    }
 }
 
 pub(crate) type Result<T> = result::Result<T, Error>;
