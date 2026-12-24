@@ -137,7 +137,7 @@ impl<'a> Checker<'a> {
         }
         let statements = match &proc.body {
             ast::ProcBody::Gruv(statements) => statements,
-            ast::ProcBody::Raw(text) => return self.raw_proc(proc, params, text),
+            ast::ProcBody::Raw(text) => return self.raw_function(proc, params, text),
         };
         let body = match self.block(statements) {
             Ok(body) => body,
@@ -165,7 +165,7 @@ impl<'a> Checker<'a> {
     }
 
     /// A raw function: its C text is kept as written, and its parameters keep their names.
-    fn raw_proc(
+    fn raw_function(
         &self,
         proc: &ast::Proc,
         mut params: Vec<ir::Param>,
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_is_not_checked_inside() {
+    fn a_raw_function_is_not_checked_inside() {
         assert!(
             checks("take(@p);"),
             "the call is checked like any other, and the C text is kept as written"
@@ -272,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_proc_moves_what_it_takes() {
+    fn a_raw_function_moves_what_it_takes() {
         assert!(
             !checks("take(@p); take(@p);"),
             "`@p` gave `p` away to the first call"

@@ -415,3 +415,30 @@ pub(crate) enum Body {
     /// A raw function: C text, as written.
     Raw(RawText),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn freezing_then_thawing_gives_the_type_back() {
+        let freezable = [
+            Type::I32,
+            Type::Bool,
+            Type::F64,
+            Type::CType(CType::Char),
+            Type::Struct(StructId(3)),
+        ];
+        for ty in freezable {
+            let frozen = ty.freeze().expect("pure data can be frozen");
+            assert_ne!(frozen, ty, "{ty:?} changes when frozen");
+            assert_eq!(frozen.thaw(), ty, "thawing gives {ty:?} back");
+            assert_eq!(frozen.freeze(), None, "a frozen type is not frozen twice");
+        }
+    }
+
+    #[test]
+    fn a_pointer_cannot_be_frozen() {
+        assert_eq!(Type::Ptr(None).freeze(), None, "a pointer is not pure data");
+    }
+}

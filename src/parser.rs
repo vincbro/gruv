@@ -776,7 +776,7 @@ mod tests {
     }
 
     #[test]
-    fn func_proc_and_raw_proc_are_told_apart() {
+    fn func_proc_and_raw_function_are_told_apart() {
         let module = parse(&tokens("func f() { } proc g() { } raw h() { }")).unwrap();
         let kinds: Vec<_> = module.procs.iter().map(|proc| proc.kind).collect();
         assert_eq!(kinds, [Kind::Func, Kind::Proc, Kind::Raw]);
