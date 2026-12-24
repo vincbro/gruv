@@ -383,6 +383,14 @@ let backup = hero.clone()? (error) {
 - There is no postfix `!`. Prefix `!ready` and `!=` keep their C meanings.
 - Conversion between `Maybe` and `Result` is explicit.
 
+**The V0 compiler builds `?`, handler blocks and `out` for `Maybe` and `Result`** (see `book.md`, flags 50 to 55). It takes these defaults, which are not decided (see *Open questions*):
+
+- `?` on a `Result` needs a proc that returns a `Result` with the same error type, and on a `Maybe` one that returns a `Maybe`. Nothing is converted, so a "compatible" error is the same one. `?` on anything else is an error (`E0410`), and so is a proc that returns something else (`E0411`).
+- A `?` is an exit like `return`: the owners still held are freed, moved or leaked on that path, and the deferred actions run. `?` and a handler block cannot be written in a deferred block (`E0407`).
+- A `?` after an operand that holds an owner built earlier in the same expression is an error (`E0412`): `take(make(), count()?)` would lose what `make()` built.
+- `out value;` is a statement of the handler block. The block must end every path in `out`, `return`, `break` or `continue` (`E0413`). `? (name) { .. }` binds the failure of a `Result` as an owner; it is an error on a `Maybe` (`E0416`), and a failure that owns memory cannot be left unbound (`E0403`). `value? (name) {` and the `{` of a header: a handler in the header of a `while` is not built (`E0415`).
+- Not built: `? (rest)` after `is` and after a loop, narrowed enums, `?` on an enum of your own, and `?` on a borrow (`&user.manager?`).
+
 ### Binding what remains
 
 `? (rest)` before a handler block binds what is left after excluding the checked variant. With `Result`, this gives the error.
@@ -755,7 +763,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Generics, `has Copy`:** the V0 compiler grants `Copy` per template (`Pair<A, B> has Copy;`) and checks every instance, so `Maybe<i32>` is not `Copy`, where the spec has it `Copy` while `Maybe<String>` is not. The spec's per-instance rule needs a way to write it.
 - [ ] **Generics, arguments:** `let a = Maybe::None;` has nothing to work `T` out from. The V0 compiler asks for it to be written (`E0387`). Where the arguments of `Maybe` and `Result` are written in the spec's examples, they are worked out from what is built.
 - [ ] **Where `Maybe` and `Result` are written:** they are in the language. The V0 compiler reads a prelude of Gruv text inside the binary. Whether they live in a standard library file later is open.
-- [ ] **`?`, `out`, handler blocks and `? (rest)`:** not built (`book.md`, flag 43).
+- [ ] **`?`, `out`, handler blocks and `? (rest)`:** built for `Maybe` and `Result` with the defaults above (`book.md`, flags 50 to 55). Open: `? (rest)` after `is` and after a loop, narrowed enums, `?` on an enum of your own and on a borrow, a compatible error that is not the same type (conversion), a handler block in the header of a `while`, and a `?` in a deferred block that does not leave it.
 - [ ] **Methods of `Maybe` and `Result`:** `.is_some()`, `.map` and the like need closures or ability bodies and are not built.
 - [ ] **Closures:** how do captures and parameter modes follow the ownership rules?
 - [ ] **Shared pointers (later):** handles, cloning, mutability, cycles, weak handles and atomic counts.
@@ -772,7 +780,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Non-owning raw pointers:** the V0 compiler treats every pointer, `*T` as well as `@*T`, as an owner that has to be freed or leaked, so a raw function cannot hand out a pointer into memory it does not own. Is a second, non-owning pointer type wanted, and what tag does it carry?
 - [ ] **`free` and `leak` as built-ins:** the V0 compiler reads `@x.free()` and `@x.leak()` as built-in methods (a user `free` in the type's module wins for explicit calls, and the generated cleanup of a struct that holds such a type is rejected, `E0409`). Should generated cleanup call a user `free`, and how does `leak` keep its pointer reachable for leak checkers (the V0 compiler stores it in a global list)?
 - [ ] **Partial moves and replacing owners:** the V0 compiler rejects moving a field out of a struct and giving an owner a new value (`E0348`, `E0402`), so there is no way to take one field of a struct that is about to be freed or to swap two owners. What are the rules (a `replace`, tracking per field)?
-- [ ] **`defer (&output)` and the variant:** the V0 compiler knows the variant of `output` only when the `return` builds a literal variant, so a cleanup that frees on `Err` only is rejected when the value was built earlier. Does the language need a way to say it (a narrowed `output`, or `?`)?
+- [ ] **`defer (&output)` and the variant:** the V0 compiler knows the variant of `output` only when the `return` builds a literal variant, so a cleanup that frees on `Err` only is rejected when the value was built earlier. `?` knows it (the value is the `Err` or the `None` at that exit). Does the language need a way to say it for a value built earlier (a narrowed `output`)?
 - [ ] **Other pointer types:** `*T` for a Gruv type, such as `*Point` or `*i32`, and pointers to pointers.
 - [ ] **Numbers written in Gruv:** the built-in numbers become Gruv types that wrap the `c::` ones, with their abilities (`Copy`, `Eq<T>`, `Add<T>`, `Into<T>`) written by hand. This needs abilities with type arguments and bodies, operators that call abilities, and a way for a literal to become an `i32`.
 - [ ] **Ability bodies:** the parser and checker for `T has Ability<Args> { .. }`.
