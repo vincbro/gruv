@@ -192,6 +192,62 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
+    /// Every program of `examples/`: a file, or a folder that starts in its `main.gruv`.
+    fn examples() -> Vec<PathBuf> {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        let mut found: Vec<PathBuf> = fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .map(|path| {
+                if path.is_dir() {
+                    path.join("main.gruv")
+                } else {
+                    path
+                }
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    /// What is wrong with an example, if anything: it does what its first line says, or, if it
+    /// says nothing, it runs without the compiler or the program saying anything.
+    fn example_failure(path: &Path) -> Option<String> {
+        let header = fs::read_to_string(path).unwrap();
+        if header.starts_with("// exit: ") || header.starts_with("// prints: ") {
+            return failure(path);
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_gruv"))
+            .arg("run")
+            .arg(path)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let clean = output.status.code() != Some(1) && stderr.is_empty();
+        (!clean).then(|| format!("{}: {stderr}", path.display()))
+    }
+
+    // `just check-memory` runs this test with the sanitizers and with `leaks`, so every
+    // example is checked for memory errors and leaks too. An example that says what it does
+    // is held to it. One that does not has to compile and run without the C compiler, a
+    // sanitizer or a panic saying anything.
+    #[test]
+    fn every_example_runs_clean() {
+        let examples = examples();
+        assert!(examples.len() >= 6, "the examples were found");
+        let failures: Vec<String> = thread::scope(|scope| {
+            let running: Vec<_> = examples
+                .iter()
+                .map(|path| scope.spawn(move || example_failure(path)))
+                .collect();
+            running
+                .into_iter()
+                .filter_map(|handle| handle.join().unwrap())
+                .collect()
+        });
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
     #[test]
     fn the_shapes_example_does_what_its_first_line_says() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/shapes.gruv");

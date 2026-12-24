@@ -1,0 +1,44 @@
+// exit: 0
+// `leak` gives up the duty to free on purpose: a buffer that has to live until the program
+// ends is allocated once and leaked, and everything else is freed. The checker would reject
+// the program if either were forgotten. Exits with 0 if everything adds up.
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw put(p: &*c::void, value: u8) {
+    *(uint8_t *)*p = value;
+}
+
+raw get(p: &*c::void) u8 {
+    return *(uint8_t *)*p;
+}
+
+struct Config {
+    table: @*c::void,
+    scale: @u8,
+}
+
+proc load() @Config {
+    let table = alloc(16);
+    put(&table, 6);
+    return Config { table: @table, scale: 7 };
+}
+
+proc main() i32 {
+    let config = load();
+    let answer = get(&config.table) * config.scale.copy();
+    // read until the program ends, so there is nothing to free it for
+    @config.leak();
+    let scratch = alloc(8);
+    put(&scratch, 1);
+    @scratch.free();
+    if answer == 42 {
+        return 0;
+    }
+    return 1;
+}
