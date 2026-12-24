@@ -163,6 +163,13 @@ codes! {
     DeferJump = "E0407", "A deferred block returns, or breaks or continues a loop that it is not inside.";
     DeferNested = "E0408", "A `defer` is written inside a deferred block.";
     HiddenFree = "E0409", "The built-in `free` is called on a value that holds a type with a `free` of its own, which the generated cleanup does not call.";
+    TryOperand = "E0410", "`?` is applied to something that is not a `Maybe` or a `Result`: it is not built for other enums.";
+    TryReturn = "E0411", "`?` passes a failure up, and the proc does not return a `Maybe` or a `Result` of the same kind with the same error type.";
+    TryInFlight = "E0412", "A `?` can return while a value built earlier in the same expression is still held, so that value would never be freed.";
+    HandlerFallsThrough = "E0413", "The handler block of a `?` can reach its end instead of ending in `out` or leaving with `return`, `break` or `continue`.";
+    OutOutside = "E0414", "`out` is written outside the handler block of a `?`.";
+    HandlerInHeader = "E0415", "The handler block of a `?` is written in the header of a `while`, which is not built.";
+    NoRest = "E0416", "`? (name)` binds the failure of a `Maybe`, which holds no data.";
 }
 
 #[cfg(test)]

@@ -320,3 +320,107 @@ proc f() @Result<i32, i32> {
             (identifier))
           (arguments
             (number)))))))
+
+==================
+A question mark after a value, with and without a handler block
+==================
+
+proc main() {
+    let a = f()?;
+    let b = g()? {
+        out 1;
+    };
+    let c = h()? (e) {
+        return;
+    };
+    k(a?, b.m()?);
+}
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    (parameters)
+    body: (block
+      (let_statement
+        name: (identifier)
+        value: (try_expression
+          value: (call_expression
+            function: (identifier)
+            (arguments))))
+      (let_statement
+        name: (identifier)
+        value: (try_expression
+          value: (call_expression
+            function: (identifier)
+            (arguments))
+          handler: (handler
+            body: (block
+              (out_statement
+                (number))))))
+      (let_statement
+        name: (identifier)
+        value: (try_expression
+          value: (call_expression
+            function: (identifier)
+            (arguments))
+          handler: (handler
+            rest: (identifier)
+            body: (block
+              (return_statement)))))
+      (expression_statement
+        (call_expression
+          function: (identifier)
+          (arguments
+            (try_expression
+              value: (identifier))
+            (try_expression
+              value: (method_call_expression
+                receiver: (identifier)
+                method: (identifier)
+                (arguments)))))))))
+
+==================
+The brace after a question mark in a condition is the body
+==================
+
+proc main() {
+    if ready()? {
+        return;
+    }
+    while more()? { }
+    if (flag()? { out false; }) { }
+}
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    (parameters)
+    body: (block
+      (if_statement
+        condition: (try_expression
+          value: (call_expression
+            function: (identifier)
+            (arguments)))
+        consequence: (block
+          (return_statement)))
+      (while_statement
+        condition: (try_expression
+          value: (call_expression
+            function: (identifier)
+            (arguments)))
+        body: (block))
+      (if_statement
+        condition: (parenthesized_expression
+          (try_expression
+            value: (call_expression
+              function: (identifier)
+              (arguments))
+            handler: (handler
+              body: (block
+                (out_statement
+                  (boolean))))))
+        consequence: (block)))))

@@ -12,6 +12,7 @@ pub(crate) mod ir;
 mod matching;
 mod moves;
 mod place;
+mod question;
 mod stmt;
 mod variable;
 
@@ -209,6 +210,11 @@ struct Checker<'a> {
     /// While a deferred body that looks at `output` is checked: the variable that holds it, and
     /// the variant it is known to be at this exit.
     known_output: Option<(Box<str>, usize)>,
+    /// The handler blocks of `?` that are being checked, innermost last: what `out` ends.
+    outs: Vec<question::OutFrame>,
+    /// Whether the condition or the step of a `while` is being checked, which a handler block
+    /// cannot be in.
+    loop_header: bool,
     /// What is recorded for the `inspect` tool, if it asked.
     facts: Option<facts::Recorder>,
 }
@@ -228,6 +234,8 @@ impl<'a> Checker<'a> {
             defers: Vec::new(),
             defer_loops: None,
             known_output: None,
+            outs: Vec::new(),
+            loop_header: false,
             facts: None,
         }
     }

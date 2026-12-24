@@ -71,7 +71,7 @@ proc main() i32 {
 
 ## What a change did: `diff`
 
-`gruv diff OLD.gruv NEW.gruv` (the `diff` tool takes `old` and `new` as `{source, imports}`, or `old_path` and `new_path`) compares two programs that both pass `check` and lists what changed in what they promise, one line each (the line is in the new file): `kind`, the item as `module::name`, the line and a detail. The kinds are `raw_added`, `raw_removed`, `copy_added`, `copy_removed` (the number of `.copy()` calls in a body, and `has Copy`), `func_became_proc`, `proc_became_func`, `freeze_added`, `freeze_removed`, `leak_added`, `leak_removed`, `param_changed` (a parameter that now moves or borrows differently), `signature_changed`, `item_added`, `item_removed` and `visibility_changed`. Code that only changed in layout or comments gives no changes, and a program that does not check gives its errors and no diff. A body that gains or loses a `.leak()` is `leak_added` or `leak_removed`.
+`gruv diff OLD.gruv NEW.gruv` (the `diff` tool takes `old` and `new` as `{source, imports}`, or `old_path` and `new_path`) compares two programs that both pass `check` and lists what changed in what they promise, one line each (the line is in the new file): `kind`, the item as `module::name`, the line and a detail. The kinds are `raw_added`, `raw_removed`, `copy_added`, `copy_removed` (the number of `.copy()` calls in a body, and `has Copy`), `func_became_proc`, `proc_became_func`, `freeze_added`, `freeze_removed`, `leak_added`, `leak_removed`, `try_added`, `try_removed`, `param_changed` (a parameter that now moves or borrows differently), `signature_changed`, `item_added`, `item_removed` and `visibility_changed`. Code that only changed in layout or comments gives no changes, and a program that does not check gives its errors and no diff. A body that gains or loses a `.leak()` is `leak_added` or `leak_removed`.
 
 ```gruv
 // before
@@ -198,7 +198,39 @@ proc main() i32 {
 
 - A type argument is `T` or `@T`: not `&T` or `#T` (`E0386`). There are no bounds (`<T has Clone>` is `E0390`), so a generic body cannot read a field of a `T`, add two or copy one. A bare `a: T` is passed on by its name and moves.
 - `Pair<A, B> has Copy;` gives `Copy` to the instances that are pure data. `Pair<i32, *c::void>` is not (`E0370`).
-- `?`, `out` and the methods of `Maybe` and `Result` (`.is_some()`, `.map`) are not built: use `match` and `if ... is`.
+- The methods of `Maybe` and `Result` (`.is_some()`, `.map`) are not built: use `match` and `if ... is`.
+
+### `?` passes a failure up, `? { .. }` handles it
+
+`value?` is the data of the `Some` or the `Ok`, and a `None` or an `Err` ends the proc right there with the same `None` or `Err`, so the proc returns the same kind (`Maybe` or `Result`) with the same error type: nothing is converted (`E0411`). It works on a call or on a moved variable (`@r?`), and nowhere else (`E0410`, an enum of your own too). It is an exit like `return`: whatever the proc still owns has to be freed, moved or leaked on that path or deferred (`E0400`, naming the `?`), and the `defer`s run. A `?` cannot follow an operand in the same expression that holds an owner built earlier (`take(make(), count()?)` is `E0412`): bind it with `let` first. A `?` cannot be in a deferred block (`E0407`).
+
+```gruv
+proc half(n: i32) @Result<i32, i32> {
+    if n % 2 == 1 {
+        return Result::Err(n.copy());
+    }
+    return Result::Ok(n / 2);
+}
+
+proc quarter(n: i32) @Result<i32, i32> {
+    let h = half(n.copy())?;
+    let q = half(h.copy())?;
+    return Result::Ok(q.copy());
+}
+
+proc main() i32 {
+    let n = half(7)? (odd) {
+        out odd.copy() + 100;
+    };
+    let r = quarter(8);
+    match @r {
+        Result::Ok(v) => { return v.copy() + n - 109; }
+        Result::Err(e) => { return 1; }
+    }
+}
+```
+
+`value? { .. }` runs the block when `value` fails, and the block ends in `out value;`, which is the value of the whole `?`, or leaves with `return`, `break` or `continue` (`E0413`). `value? (name) { .. }` also binds the failure, which the block owns (a `Maybe` has nothing to bind, `E0416`; throwing away an error that owns memory is `E0403`). `out` is only written in such a block (`E0414`), and a handler block is not written in the header of a `while` (`E0415`). In the header of an `if` the `{` after a `?` is the body: write the handler in parentheses.
 
 ## Raw: how to print and talk to C
 
@@ -234,7 +266,7 @@ Each of these comes from writing Rust, with the code you get and the fix:
 | `let r = &mut q;` or `let v = &p;` | `E0343` | pass the borrow straight to a call: `poke(&mut q)` |
 | `let p = alloc(4);` and no `@p.free();` | `E0400` | `@p.free();` or `@p.leak();`, or `defer @p.free();` right after the `let` |
 
-- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, `?`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, generics (`Pair<A, B>`, `proc keep<T>(a: T) T`, no bounds), `Maybe` and `Result` (matched, with no methods), `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
+- **Writing Rust.** There are no `fn`, `->`, `&self`, `impl`, `Vec`, `String`, `println!`, traits, closures, arrays or `for`. Procs, structs, enums with `match`, generics (`Pair<A, B>`, `proc keep<T>(a: T) T`, no bounds), `Maybe` and `Result` (matched, with no methods), `has Copy` and `raw` are all there is. Don't reach for the standard library: there is none yet.
 - **A bare variable where a mark is needed.** `let b = a;`, `f(p)` and `return p;` need `@p`, `&p` or `p.copy()` (`E0341`, `E0352`, `E0353`). `return n;` with a number needs `return n.copy();`.
 - **Using something after `@`.** `@p` gives it away: any later use of `p` is `E0344`. Copy it instead, or reassign a `let mut`.
 - **`Point has Copy;` is separate from the struct**, after its closing brace, with a semicolon.

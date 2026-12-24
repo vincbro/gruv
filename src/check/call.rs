@@ -138,7 +138,7 @@ impl Checker<'_> {
             moves.push(self.graph.moved_since(mark));
         }
         let operands: Vec<&ir::Expr> = args.iter().collect();
-        Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        self.reject_ambiguous_moves(&operands, &moves, position)?;
         let mut returns = signature.returns;
         if !signature.placeholders.is_empty() {
             let types = declarations.require_arguments(&bindings, &target.name, position)?;

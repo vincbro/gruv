@@ -290,6 +290,8 @@ proc main() i32 {
             "freeze_removed" => "freeze_added",
             "leak_added" => "leak_removed",
             "leak_removed" => "leak_added",
+            "try_added" => "try_removed",
+            "try_removed" => "try_added",
             "func_became_proc" => "proc_became_func",
             "proc_became_func" => "func_became_proc",
             "item_added" => "item_removed",

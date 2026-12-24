@@ -97,7 +97,7 @@ impl Checker<'_> {
             moves.push(self.graph.moved_since(mark));
         }
         let operands: Vec<&ir::Expr> = values.iter().collect();
-        Self::reject_ambiguous_moves(&operands, &moves, position)?;
+        self.reject_ambiguous_moves(&operands, &moves, position)?;
         let id = match template {
             None => shape,
             Some(index) => {

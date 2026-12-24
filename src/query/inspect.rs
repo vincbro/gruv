@@ -8,7 +8,7 @@ use crate::{
     ast::Position,
     check::{
         Declarations, Disposal, Held, LocalFact, MovedLocal, OwedLocal, ProcFacts, StatementFact,
-        ir::{self, Expr, ExprKind, Stmt},
+        ir::{self, Exit, Expr, ExprKind, Stmt},
     },
     code::Code,
     query,
@@ -423,7 +423,7 @@ fn calls_in_stmts(stmts: &[Stmt], found: &mut Vec<Box<str>>) {
                 }
             }
             Stmt::Return(Some(value)) => calls_in_expr(value, found),
-            Stmt::Return(None) | Stmt::Break | Stmt::Continue => {}
+            Stmt::Return(None) | Stmt::Break | Stmt::Continue | Stmt::Out => {}
         }
     }
 }
@@ -457,7 +457,16 @@ fn calls_in_expr(expr: &Expr, found: &mut Vec<Box<str>>) {
         | ExprKind::Str(_)
         | ExprKind::Place(_)
         | ExprKind::Dispose { .. }
+        | ExprKind::Payload { .. }
         | ExprKind::Borrow(_) => {}
+        ExprKind::Try(node) => {
+            calls_in_expr(&node.value, found);
+            match &node.exit {
+                Exit::Return(stmts) | Exit::Handle { body: stmts, .. } => {
+                    calls_in_stmts(stmts, found);
+                }
+            }
+        }
     }
 }
 

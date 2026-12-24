@@ -84,6 +84,12 @@ impl Checker<'_> {
     /// The deferred actions that a `break` or `continue` runs: the ones written inside the loop.
     pub(super) fn loop_defers(&mut self) -> Result<Vec<ir::Stmt>> {
         let first = self.loop_scopes.last().copied().unwrap_or(0);
+        self.defers_from(first)
+    }
+
+    /// The deferred actions written in the scopes from `first` on, which an exit that leaves
+    /// those scopes runs.
+    pub(super) fn defers_from(&mut self, first: usize) -> Result<Vec<ir::Stmt>> {
         let inside: Vec<Defer> = self
             .defers
             .iter()
