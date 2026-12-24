@@ -911,7 +911,7 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | Arithmetic on a `*c::void` | `ptr_has_no_arithmetic` | Only raw code looks at what it points to. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
-Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says in a line what it means. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
+Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
 
 `gruv c file.gruv` prints the generated C of a program that has no errors, with a `// from file.gruv:LINES` line before each part. `--lines 3-9` gives the functions, structs and `raw` items that touch those lines, whole, and `--item name` gives the function or struct with that name. A program with errors prints them instead.
 

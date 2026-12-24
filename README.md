@@ -32,7 +32,10 @@ gruv test     # run tests
 gruv fmt      # format code
 gruv lint     # lint code
 gruv tree     # show the dependency tree
+gruv mcp      # serve the compiler to a coding agent (built)
 ```
+
+`gruv mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server with `learn`, `search`, `check` and `explain`, so an agent that has never seen Gruv can learn it from the compiler. Register it with `claude mcp add gruv -- gruv mcp`; see [the guide](docs/guide.md#using-gruv-from-a-coding-agent).
 
 The name comes from the Swedish word for a mine, and from the *gruvrå*, a mine spirit from folklore.
 
