@@ -4,6 +4,8 @@ Everything needed to take Gruv from a draft to a language people can use. Phases
 
 The specs stay the source of truth. When a decision is made, it goes into the spec and gets ticked off here.
 
+The current build run takes another order, in [`GOAL.md`](GOAL.md): enums, generics and ownership come first, then the keys of Phase 2, so that borrows have heap data to protect. Keys still come before the standard library, and tags are left for later.
+
 ## Phase 0: Finish the design enough to start
 
 ### Basics the spec doesn't define yet
@@ -196,13 +198,20 @@ Decided: the API of `String`, `List`, maps and the rest takes its shape from Rus
 
 ## Phase 8: Developer experience
 
+The tools for coding agents are described in `toolchain-spec.md`, and the current run builds them early (`GOAL.md`).
+
+- [ ] Errors as data: a code, and a source location for each link in the chain
+- [ ] A source map from Gruv lines to the generated C
+- [ ] `gruv mcp`: `learn`, `search`, `check`, `explain`, `inspect`, `signature`, `c`
+- [ ] `gruv diff`: what a change did to the guarantees
+- [ ] Later: typed holes, `???`, answered with the type needed and the values available
 - [ ] Error messages that show where a tag came from and what dropped it
 - [ ] Language server (lamp): diagnostics, go to definition, completion
 - [ ] Hover: tags, dropped tags and inferred effects
 - [ ] Show where a value was moved
 - [ ] Formatter (polish), `gruv fmt`
 - [ ] Linter (assay), `gruv lint`, including suggesting written effects on `pub` functions
-- [ ] Editor extensions and syntax highlighting
+- [ ] Editor extensions and syntax highlighting (the tree-sitter grammar is in `editors/tree-sitter-gruv/`, set up for wend)
 - [ ] Debugging: `#line` directives so debuggers and stack traces point at `.gruv` files
 - [ ] Incremental builds and acceptable compile times
 

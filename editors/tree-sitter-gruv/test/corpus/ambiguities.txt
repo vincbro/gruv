@@ -1,0 +1,42 @@
+==================
+The brace after a name in a condition is the body
+==================
+
+proc main() {
+    if Ready { return; }
+    while done { }
+}
+
+---
+
+(source_file
+  (function_definition
+    name: (identifier)
+    (parameters)
+    body: (block
+      (if_statement
+        condition: (identifier)
+        consequence: (block
+          (return_statement)))
+      (while_statement
+        condition: (identifier)
+        body: (block)))))
+
+==================
+Braces in the strings and comments of raw text don't end it
+==================
+
+raw f() {
+    if (x) { puts("}"); } /* } */ // }
+    char c = '}';
+}
+raw { }
+
+---
+
+(source_file
+  (raw_function_definition
+    name: (identifier)
+    (parameters)
+    (c_code))
+  (raw_block))

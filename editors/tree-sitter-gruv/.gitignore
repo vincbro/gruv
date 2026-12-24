@@ -1,0 +1,8 @@
+# `tree-sitter generate` and `tree-sitter build` make these
+/src/grammar.json
+/src/node-types.json
+/src/parser.c
+/src/tree_sitter/
+*.wasm
+*.dylib
+*.so

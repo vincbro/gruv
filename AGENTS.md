@@ -9,6 +9,7 @@ Gruv is a language that compiles to C23. It is in the design stage and the spec 
 - [`toolchain-spec.md`](toolchain-spec.md): the toolchain draft (`gruv` commands, ore layout, themed terms). Commands stay plain; themed names are for concepts only.
 - [`docs/guide.md`](docs/guide.md): the user-facing documentation page.
 - [`README.md`](README.md): the overview and a short example.
+- [`GOAL.md`](GOAL.md): the plan and rules for an unattended build run. Its rules apply only during a run.
 
 ## Things will change
 

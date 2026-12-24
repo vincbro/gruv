@@ -1,2 +1,5 @@
 /target
 /build
+/.worktrees
+# written by an unattended run, added to the repo by its last pull request (GOAL.md)
+/REPORT.md
