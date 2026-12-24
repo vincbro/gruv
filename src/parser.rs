@@ -8,9 +8,9 @@ pub(crate) use error::{Error, Result};
 
 use crate::{
     ast::{
-        Ability, BinaryOp, Callee, Expr, ExprKind, Field, FieldInit, Import, Modifier, Module,
-        Param, Position, Proc, ProcBody, RawText, Stmt, StmtKind, Struct, StructLiteral, TypeName,
-        UnaryOp, Visibility,
+        Ability, BinaryOp, Callee, Expr, ExprKind, Field, FieldInit, Import, Kind, Modifier,
+        Module, Param, Position, Proc, ProcBody, RawText, Stmt, StmtKind, Struct, StructLiteral,
+        TypeName, UnaryOp, Visibility,
     },
     lexer::{Token, TokenKind},
 };
@@ -205,7 +205,10 @@ impl Parser<'_> {
         }
         match self.peek() {
             TokenKind::Proc => self
-                .proc(visibility, position, false)
+                .proc(visibility, position, Kind::Proc)
+                .map(|proc| Item::Proc(Box::new(proc))),
+            TokenKind::Func => self
+                .proc(visibility, position, Kind::Func)
                 .map(|proc| Item::Proc(Box::new(proc))),
             TokenKind::Raw if self.next_is_symbol("{") => {
                 if visibility == Visibility::Public {
@@ -218,7 +221,7 @@ impl Parser<'_> {
                 if *self.peek() != TokenKind::Proc {
                     return Err(self.expected("`proc` or `{` after `raw`"));
                 }
-                self.proc(visibility, position, true)
+                self.proc(visibility, position, Kind::Raw)
                     .map(|proc| Item::Proc(Box::new(proc)))
             }
             TokenKind::Struct => self
@@ -232,7 +235,7 @@ impl Parser<'_> {
                 self.struct_item(visibility, true, position)
                     .map(Item::Struct)
             }
-            _ => Err(self.expected("`proc`, `struct` or `pub`")),
+            _ => Err(self.expected("`proc`, `func`, `struct` or `pub`")),
         }
     }
 
@@ -303,20 +306,21 @@ impl Parser<'_> {
         Ok(RawText { text, position })
     }
 
-    fn proc(&mut self, visibility: Visibility, position: Position, raw: bool) -> Result<Proc> {
+    fn proc(&mut self, visibility: Visibility, position: Position, kind: Kind) -> Result<Proc> {
         self.advance();
-        let name = self.name("a name for the proc")?;
+        let name = self.name("a name for the function")?;
         let params = self.list(Self::param)?;
         let returns = match self.peek() {
             TokenKind::Symbol("{") => None,
             _ => Some(self.type_name()?),
         };
-        let body = if raw {
+        let body = if kind == Kind::Raw {
             ProcBody::Raw(self.c_text()?)
         } else {
             ProcBody::Gruv(self.block()?)
         };
         Ok(Proc {
+            kind,
             visibility,
             name,
             params,
@@ -753,6 +757,13 @@ mod tests {
             panic!("the proc is written in Gruv");
         };
         &body[0]
+    }
+
+    #[test]
+    fn func_proc_and_raw_proc_are_told_apart() {
+        let module = parse(&tokens("func f() { } proc g() { } raw proc h() { }")).unwrap();
+        let kinds: Vec<_> = module.procs.iter().map(|proc| proc.kind).collect();
+        assert_eq!(kinds, [Kind::Func, Kind::Proc, Kind::Raw]);
     }
 
     #[test]

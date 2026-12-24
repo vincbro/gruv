@@ -14,6 +14,7 @@ pub(crate) enum TokenKind {
     Integer(u64),
     Float(f64),
     Proc,
+    Func,
     Struct,
     Raw,
     Pub,
@@ -233,6 +234,7 @@ impl<'a> Lexer<'a> {
     fn word(&mut self) -> TokenKind {
         match self.take_while(|c| c.is_ascii_alphanumeric() || c == '_') {
             "proc" => TokenKind::Proc,
+            "func" => TokenKind::Func,
             "struct" => TokenKind::Struct,
             "raw" => TokenKind::Raw,
             "pub" => TokenKind::Pub,

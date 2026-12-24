@@ -206,6 +206,12 @@ pub(crate) enum Error {
     LocalModifier(Position),
     #[error("{0}: `.copy()` takes no arguments")]
     CopyArguments(Position),
+    #[error("{0}: a `func` cannot call the proc `{1}`, make the caller a `proc` or `{1}` a `func`")]
+    FuncCallsProc(Position, Box<str>),
+    #[error("{0}: a `func` cannot take a `&mut`, take the value with `@mut` and return it instead")]
+    FuncMutBorrow(Position),
+    #[error("{0}: `main` is a `proc`, not a `func`")]
+    MainNotProc(Position),
 }
 
 /// A place in the source that explains an error, and what happened there.
@@ -286,6 +292,9 @@ impl Error {
             Self::CKeywordParam(..) => Code::CKeywordParam,
             Self::LocalModifier(..) => Code::LocalModifier,
             Self::CopyArguments(..) => Code::CopyArguments,
+            Self::FuncCallsProc(..) => Code::FuncCallsProc,
+            Self::FuncMutBorrow(..) => Code::FuncMutBorrow,
+            Self::MainNotProc(..) => Code::MainNotProc,
         }
     }
 
@@ -358,7 +367,10 @@ impl Error {
             | Self::StringType(position, ..)
             | Self::CKeywordParam(position, ..)
             | Self::LocalModifier(position, ..)
-            | Self::CopyArguments(position, ..) => *position,
+            | Self::CopyArguments(position, ..)
+            | Self::FuncCallsProc(position, ..)
+            | Self::FuncMutBorrow(position, ..)
+            | Self::MainNotProc(position, ..) => *position,
         }
     }
 

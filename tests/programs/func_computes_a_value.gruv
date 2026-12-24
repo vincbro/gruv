@@ -1,0 +1,12 @@
+// exit: 14
+func double(n: @i32) i32 {
+    return n * 2;
+}
+
+func quad(n: @i32) i32 {
+    return double(double(n.copy()));
+}
+
+proc main() i32 {
+    return quad(3) + double(1);
+}

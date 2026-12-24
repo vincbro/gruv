@@ -10,7 +10,7 @@ Gruv compiles to C23. This is for someone who knows Rust and C and has never see
 
 ## What a program looks like
 
-A program starts at `proc main`, which takes nothing and returns `i32` (the exit code) or nothing. `proc` is the only kind of function. There are no strings you can print and no heap yet: printing goes through `raw` (below).
+A program starts at `proc main`, which takes nothing and returns `i32` (the exit code) or nothing. A function is a `proc` (may do anything) or a `func` (pure: it calls only funcs and `raw` functions and takes no `&mut`, `E0367`, `E0368`); `main` is a `proc`. There are no strings you can print and no heap yet: printing goes through `raw` (below).
 
 ```gruv
 // exit: 7

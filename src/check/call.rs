@@ -4,7 +4,7 @@ use super::{
     ir::{self, CType, Mode, Type},
     variable::Access,
 };
-use crate::ast::{self, Callee, ExprKind, Position};
+use crate::ast::{self, Callee, ExprKind, Kind, Position};
 
 /// A method call, `receiver.name(args)`, taken apart.
 #[derive(Clone, Copy)]
@@ -72,6 +72,14 @@ impl Checker<'_> {
         sources: &[Source<'_>],
         position: Position,
     ) -> Result<ir::Expr> {
+        if self.kind == Kind::Func && signature.kind == Kind::Proc {
+            let name = if *target.module == *self.module.name {
+                target.name.to_string()
+            } else {
+                format!("{}::{}", target.module, target.name)
+            };
+            return Err(Error::FuncCallsProc(position, name.into()));
+        }
         let (expected, found) = (signature.params.len(), sources.len());
         if expected != found {
             return Err(Error::ArgumentCount {

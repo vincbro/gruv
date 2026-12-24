@@ -1252,3 +1252,47 @@ proc main() {
     let p = Point { x: 1 };
     let q = p.copy();
 }
+=== E0367
+--- wrong
+proc touch() {}
+
+func pure() {
+    touch();
+}
+
+proc main() {}
+--- right
+func touch() {}
+
+func pure() {
+    touch();
+}
+
+proc main() {}
+=== E0368
+--- wrong
+struct Point {
+    x: @mut i32,
+}
+
+func bump(p: &mut Point) {
+    p.x += 1;
+}
+
+proc main() {}
+--- right
+struct Point {
+    x: @mut i32,
+}
+
+func bumped(p: @mut Point) Point {
+    p.x += 1;
+    return @p;
+}
+
+proc main() {}
+=== E0369
+--- wrong
+func main() {}
+--- right
+proc main() {}

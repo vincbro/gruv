@@ -129,7 +129,7 @@ The riskiest part, so it comes before everything it could invalidate. No generic
 - [ ] Ownership: moves, `free`, `leak`, the free-or-move check on every path
 - [ ] Generated cleanup and custom cleanup
 - [ ] `@*T` and `*T`
-- [ ] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected
+- [x] `func` and `proc`: the func rules (no `&mut`, no allocation, only funcs and raws), `func` usable where a `proc` is expected. The V0 compiler checks the call and `&mut` rules; allocation waits for the heap
 - [ ] Pure data, worked out from the fields, and freezing: `#a` on an owned value of pure data
 - [ ] Fixed-size arrays
 - [ ] Methods

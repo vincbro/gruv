@@ -235,8 +235,20 @@ pub(crate) enum Visibility {
     Public,
 }
 
+/// What a function is allowed to do, and so what it can call and be called by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// `proc`: may do anything, including calling procs.
+    Proc,
+    /// `func`: pure, so it calls only funcs and raw functions.
+    Func,
+    /// `raw proc`: its C text is trusted, so a func may call it like a func.
+    Raw,
+}
+
 #[derive(Debug)]
 pub(crate) struct Proc {
+    pub(crate) kind: Kind,
     pub(crate) visibility: Visibility,
     pub(crate) name: Box<str>,
     pub(crate) params: Box<[Param]>,

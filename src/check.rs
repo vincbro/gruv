@@ -21,7 +21,7 @@ use graph::Graph;
 use ir::Type;
 use variable::{Access, Variable};
 
-use crate::ast::{self, Callee, Position, Visibility};
+use crate::ast::{self, Callee, Kind, Position, Visibility};
 
 /// Checks the bodies of the module called `name`. Every proc is checked, so the errors are
 /// those of all of them, in the order of the procs, and at most one for each proc.
@@ -99,6 +99,8 @@ struct Checker<'a> {
     /// worked out from it once the body is walked.
     graph: Graph,
     returns: Option<Type>,
+    /// What the proc being checked is, which decides what it can call.
+    kind: Kind,
 }
 
 impl<'a> Checker<'a> {
@@ -109,6 +111,7 @@ impl<'a> Checker<'a> {
             locals: 0,
             graph: Graph::new(),
             returns: None,
+            kind: Kind::Proc,
         }
     }
 
@@ -119,6 +122,7 @@ impl<'a> Checker<'a> {
             .proc_signature(self.module.name, &proc.name)
             .expect("the declarations hold every proc of the module");
         self.returns = signature.returns;
+        self.kind = proc.kind;
         let mut params = Vec::with_capacity(proc.params.len());
         for (param, declared) in proc.params.iter().zip(signature.params.iter()) {
             if self.scope_mut().contains_key(&param.name) {

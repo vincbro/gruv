@@ -185,11 +185,26 @@ proc main() i32 {
 - A proc that returns a value must return on every path. The compiler checks that.
 - Procs can be used before they are written. Order doesn't matter in a file.
 
+A function is a `func` or a `proc`, and the keyword is always written. **A `func` is pure and a `proc` may do anything.** A `func` may call only other funcs and `raw` functions, and it takes `@`, `@mut` and `&` parameters but no `&mut`. A proc can call both, and `main` is a proc.
+
+```gruv
+// exit: 9
+func square(n: @i32) i32 {
+    return n * n;
+}
+
+proc main() i32 {
+    return square(3);
+}
+```
+
+A `func` that calls a proc is `E0367`, a `func` that takes `&mut` is `E0368`, and `main` written as a `func` is `E0369`. A func that wants to change a value is given it with `@mut` and hands it back.
+
 > **⚑ Flag 4 (decided): numbers follow the same rule as everything else.** `.copy()` turns a `@T` or a `&T` into a new `@T` for any `T` that has `Copy`, and numbers have it built in. So `factorial(n)` with a variable is an error, `factorial(@n)` moves `n` and `factorial(n.copy())` keeps it. A `&i32` is read through by operators (`n + 1`) and `n.copy()` reads it out. Operators and conditions read in place and need neither (`n * factorial(n.copy() - 1)`).
 
 > **⚑ Flag 5: `u32` means `@u32`.** The spec writes `@u32` for an owned parameter and field, and the compiler accepts `@u32` too, but the plain `u32` I wrote everywhere above is read as the same thing. The spec doesn't say what a bare type means outside generics. Is the bare form allowed, or should `@` be required everywhere (and then be noise on every number)?
 
-> **⚑ Flag 18 (decided in direction): `func` and `proc`.** Every function in this book is a `proc`. The plan is a second keyword, `func`, for functions with no side effects. A `func` calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate (a caller passes in an owned value with room, and the func changes it and hands it back), and reads no mutable global. A `proc` can do anything. Not built. Open: `&mut` in a func, how a func used in a tag is known to end, which kind a closure or an ability function is, and whether a panic is an effect (I assumed not).
+> **⚑ Flag 18 (decided and built, apart from what is open): `func` and `proc`.** A `func` is pure: it calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate (a caller passes in an owned value with room, and the func changes it and hands it back), and reads no mutable global. A `proc` can do anything, and a func can be used where a proc is expected, never the reverse. The V0 compiler checks the call rule (`E0367`) and the `&mut` rule (`E0368`); nothing allocates or has global state yet, so the rest has nothing to check. Writing through a `&` borrow was already an error. Open: `&mut` in a func, how a func used in a tag is known to end, which kind a closure or an ability function is, whether a func may take a proc as an argument, and whether a panic is an effect (I assumed not). The V0 compiler has no function values, so "a func where a proc is expected" is only the call rule, and `main` has to be a `proc`.
 
 > **⚑ Flag 19 (proposal): tags are written in brackets after the type.** `@u8[<= 64]` says what is known about a value, and `[P -> Q]` says that P holds at the call and Q at the return, with `was(x)` for the value at the call. They replace the `ensure` and `after` of the first sketch, and `trust-spec.md` has the rules. Nothing of it is built, which is why `get(xs, i)` is not checked yet.
 
@@ -909,6 +924,7 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | `c::int`, `c::long` and the other C types that depend on the target | `raw_unsupported_c_type` | Use `c::int32_t` or a Gruv type, and convert inside the raw code. |
 | A string literal anywhere but a `&c::char` parameter or a `let` | `string_literal_as_a_value` | It is a borrow, and borrows can't go further yet. |
 | Arithmetic on a `*c::void` | `ptr_has_no_arithmetic` | Only raw code looks at what it points to. |
+| A `func` that calls a `proc`, or takes `&mut` | `func_calls_a_proc`, `func_takes_a_mut_borrow` | A func has no side effects. |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
 Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
@@ -930,7 +946,6 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 - **Generics, abilities beyond `Copy`, closures.**
 - **`for` loops, arrays and slices.**
 - **`raw` and C interop.**
-- **`func`.** The split between functions with no side effects and the rest.
 - **Threads and freezing**, with `#a` on pure data.
 
 ## Flags: the questions in one place
@@ -954,7 +969,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 15 | How the standard library gets built on `raw` procs. | Open. |
 | 16 | `*c::void` can be copied, so a double free compiles. | Open. |
 | 17 | Raw code names Gruv structs in C. | **Decided:** short names for the file's own structs. |
-| 18 | `func` for functions with no side effects. | **Decided** in direction, not built. |
+| 18 | `func` for functions with no side effects. | **Decided and built:** the call rule and no `&mut`. |
 | 19 | Tags in brackets, `[in -> out]` and `was`. | Proposal. See `trust-spec.md`. |
 | 20 | `raw` without `proc`. | **Decided** in direction, not built. |
 | 21 | Freezing with `#a`, for pure data only. | **Decided** in direction, not built. |

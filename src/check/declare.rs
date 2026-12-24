@@ -9,7 +9,7 @@ use super::{
     Error, Result,
     ir::{CType, Lines, Mode, Struct, StructField, StructId, Type},
 };
-use crate::ast::{self, Modifier, Position, Visibility};
+use crate::ast::{self, Kind, Modifier, Position, Visibility};
 
 #[derive(Debug)]
 pub(super) struct ParamSig {
@@ -19,6 +19,7 @@ pub(super) struct ParamSig {
 
 #[derive(Debug)]
 pub(super) struct Signature {
+    pub(super) kind: Kind,
     pub(super) visibility: Visibility,
     pub(super) params: Box<[ParamSig]>,
     pub(super) returns: Option<Type>,
@@ -141,6 +142,9 @@ impl Declarations {
     /// Checks that `module` can be the file a program starts in.
     pub(crate) fn check_entry(&self, module: &str) -> Result<()> {
         let main = self.proc_signature(module, "main").ok_or(Error::NoMain)?;
+        if main.kind == Kind::Func {
+            return Err(Error::MainNotProc(main.position));
+        }
         if !main.params.is_empty() || !matches!(main.returns, None | Some(Type::I32)) {
             return Err(Error::MainSignature(main.position));
         }
@@ -389,6 +393,10 @@ impl Declarations {
         let mut params = Vec::with_capacity(proc.params.len());
         for param in &proc.params {
             let ty = self.resolve_type(module, &ast.imports, &param.ty)?;
+            if proc.kind == Kind::Func && param.ty.modifier == (Modifier::Borrow { mutable: true })
+            {
+                return Err(Error::FuncMutBorrow(param.ty.position));
+            }
             let mode = match param.ty.modifier {
                 Modifier::Bare | Modifier::Own { mutable: false } => Mode::Own,
                 Modifier::Own { mutable: true } => Mode::OwnMut,
@@ -423,6 +431,7 @@ impl Declarations {
             }
         }
         Ok(Signature {
+            kind: proc.kind,
             visibility: proc.visibility,
             params: params.into_iter().collect(),
             returns,

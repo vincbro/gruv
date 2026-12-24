@@ -174,7 +174,7 @@ Memory returns to the allocator it came from, and a chosen allocator is passed t
 
 ## Functions and methods
 
-A function is a `func` or a `proc`. **A `func` has no side effects, and a `proc` may have any.** The V0 compiler only has `proc`, and `func` is not built yet.
+A function is a `func` or a `proc`. **A `func` has no side effects, and a `proc` may have any.** The V0 compiler checks the call rule and the `&mut` rule below.
 
 ```c
 func power(user: &User) @u32
@@ -184,7 +184,7 @@ proc update(user: &mut User)
 proc store(user: @User)
 ```
 
-A `func` calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate and reads no mutable global state. It can still change an owned value it was given and hand it back, which counts as pure because the caller can no longer see the old one. A func that needs room is given it: a string that arrives with enough capacity leaves with the text written in it. A `proc` can do anything, including IO and allocation, so procs allocate and funcs compute. A `func` can be used where a `proc` is expected, but not the other way. The keyword is always written, never inferred.
+A `func` calls only other funcs and `raw` functions, takes `@`, `@mut` and `&` parameters but no `&mut`, cannot allocate and reads no mutable global state (the V0 compiler checks the calls and the `&mut`, since nothing allocates or has global state yet). It can still change an owned value it was given and hand it back, which counts as pure because the caller can no longer see the old one. A func that needs room is given it: a string that arrives with enough capacity leaves with the text written in it. A `proc` can do anything, including IO and allocation, so procs allocate and funcs compute. A `func` can be used where a `proc` is expected, but not the other way. The keyword is always written, never inferred.
 
 What the compiler knows about a value is written after its type in brackets, as in `@u8[<= 64]`, and `[P -> Q]` says that P holds at the call and Q at the return. This is a proposal, described in [`trust-spec.md`](../trust-spec.md).
 

@@ -124,6 +124,9 @@ codes! {
     CKeywordParam = "E0364", "A parameter of a `raw proc` has the name of a C keyword.";
     LocalModifier = "E0365", "The type of a variable is written with `@` or `&`.";
     CopyArguments = "E0366", "`.copy()` is called with arguments.";
+    FuncCallsProc = "E0367", "A `func` calls a `proc`, which may have effects.";
+    FuncMutBorrow = "E0368", "A `func` takes a `&mut` parameter.";
+    MainNotProc = "E0369", "`main` is written as a `func`, and it has to be a `proc`.";
 }
 
 #[cfg(test)]

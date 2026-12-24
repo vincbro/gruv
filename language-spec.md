@@ -205,7 +205,7 @@ Custom allocators are a lower implementation priority.
 
 ## Functions, abilities and generics
 
-Functions are written as `func name(param: Type) Return` or `proc name(param: Type) Return`. **A `func` has no side effects and a `proc` may have any.** The V0 compiler only has `proc`, and `func` is decided in direction and not built.
+Functions are written as `func name(param: Type) Return` or `proc name(param: Type) Return`. **A `func` has no side effects and a `proc` may have any.** The V0 compiler checks the call rule and the `&mut` rule; nothing allocates yet, so that rule has nothing to check.
 
 ```c
 func power(user: &User) @u32
@@ -229,6 +229,7 @@ A **`proc`** may call anything, including IO and allocation. It is the only kind
 - A `func` can be used where a `proc` is expected, but not the other way. Changing a `pub func` into a `proc` breaks its callers, and the reverse does not.
 - The keyword is always written and never inferred. A reader and a reviewer can see that a function has no side effects, and the compiler checks it.
 - A panic is not an effect.
+- `main` is a `proc`, since a program that starts in a func could do nothing a caller could see. A `func main` is an error. This is a default taken for now, and not decided.
 - A tag, in the proposed trust checks, can call funcs and only funcs. That is why `.len()` and `.cap()` can appear in one.
 
 ### Tags (proposed)
@@ -761,7 +762,7 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **`@` on bare types:** the V0 compiler reads `u32` in a parameter or field as `@u32`. Is the bare form allowed, or is `@` required?
 - [ ] **Methods and imports:** may you call `value.method()` when the file that defines the method is not imported? The V0 compiler requires the import.
 - [ ] **Assigning through a `&mut` parameter:** `p = Point { .. }` could replace what `p` points at, or reseat `p`. The V0 compiler rejects both and asks for field assignment.
-- [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. A panic is not an effect for now. See `trust-spec.md`.
+- [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. `main` has to be a `proc` for now. A panic is not an effect for now. See `trust-spec.md`.
 - [ ] **Raw functions:** dropping `proc` from `raw proc` is decided and not built. A raw function is trusted from both kinds of function, so it is the one way a func can have a side effect. The toolchain should count them and list the funcs that reach one.
 - [ ] **Frozen data:** the V0 compiler does not have it. Open: whether a frozen value may be passed by its bare name (the one exception to "nothing is passed as a bare named value") or needs `.copy()`, how generic code asks for pure data (`T has Pure`?), and how heap data is shared between threads (`Shared<T>`).
 - [ ] **Pure data:** it is worked out from the fields, and the spec does not say how a generic type is (`Maybe<u32>` is, `Maybe<String>` is not). The name is also close to the pure `func`, and "plain data", as in C, would avoid it.

@@ -1,0 +1,20 @@
+// prints: 25
+raw {
+    #include <stdio.h>
+}
+
+raw proc show(n: i32) {
+    printf("%d\n", n);
+}
+
+func square(n: @i32) i32 {
+    return n * n;
+}
+
+proc report(n: @i32) {
+    show(square(@n));
+}
+
+proc main() {
+    report(5);
+}

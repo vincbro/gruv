@@ -12,7 +12,7 @@ A small systems language that compiles to C23. It keeps C's performance and adds
 - **One mental model.** Stack and heap values follow the same rules.
 - **No null.** Absence is `Maybe<T>`, and failure is `Result<T, E>`.
 - **Unchecked work is marked.** C interop and raw pointers live in `raw` blocks and functions. A `raw` function is trusted, like `unsafe` in Rust, and is the first place to look when something breaks.
-- **Pure and effectful are different keywords.** A `func` has no side effects and a `proc` may have any, so a reader can see which is which. Decided in direction, and the V0 compiler only has `proc`.
+- **Pure and effectful are different keywords.** A `func` has no side effects and a `proc` may have any, so a reader can see which is which. The V0 compiler checks that a `func` calls only funcs and `raw` functions and takes no `&mut`.
 - **Frozen data.** `#a` freezes an owned value of pure data (numbers, enums and structs of them), which can then be passed to any thread with no lock. Decided in direction, not built.
 - **Checked logic (proposed).** Tags in brackets, such as `@u8[<= 64]`, say what is known about a value, and the compiler rejects code that could break them. See the [trust spec](trust-spec.md).
 - **Plain C output.** The compiler enforces ownership and lifetimes at compile time and emits ordinary C23, with generics monomorphized.

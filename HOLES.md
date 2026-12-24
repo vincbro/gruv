@@ -148,7 +148,7 @@ Status: **open** (no decision), **decided** (decision written in the spec, no te
 - **Found:** while splitting `func` and `proc`, 2026-12-23.
 - **Hole:** a `func` may call a `raw` function, and nothing checks that its C body has no side effects. A raw `write` called from a func prints from a function that is supposed to have none, and a raw that reads a global makes a func's result depend on more than its arguments.
 - **Decision:** accepted. `raw` is trusted, like `unsafe` in Rust, and is the first place to look. The toolchain counts raw functions and lists the funcs that reach one (`language-spec.md`, *Funcs and procs*).
-- **Test:** none yet.
+- **Test:** `func_calls_a_raw_function` pins that a func may call one. The count and the list are not built.
 
 ### `has Copy` is accepted on a struct with a pointer field
 
