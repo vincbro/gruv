@@ -1,0 +1,9 @@
+// exit: 0
+import util;
+
+proc main() i32 {
+    let n = util::half(3)? (e) {
+        out e + 100;
+    };
+    return n - 103;
+}

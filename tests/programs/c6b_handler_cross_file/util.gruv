@@ -1,0 +1,6 @@
+pub proc half(n: i32) @Result<i32, i32> {
+    if n % 2 == 1 {
+        return Result::Err(n.copy());
+    }
+    return Result::Ok(n / 2);
+}

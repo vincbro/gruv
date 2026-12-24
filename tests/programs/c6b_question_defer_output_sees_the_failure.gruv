@@ -1,0 +1,87 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw say(c: i32) {
+    putchar(c);
+}
+
+raw end() {
+    printf("\n");
+}
+
+struct Buf {
+    data: @*c::void,
+}
+
+proc make() @Buf {
+    let data = alloc(16);
+    return Buf { data: @data };
+}
+
+proc pick(fail: bool) @Result<i32, i32> {
+    if fail {
+        return Result::Err(7);
+    }
+    return Result::Ok(5);
+}
+
+proc make_or(fail: bool) @Result<Buf, i32> {
+    if fail {
+        return Result::Err(9);
+    }
+    return Result::Ok(make());
+}
+
+proc code(r: @Result<i32, i32>) i32 {
+    match @r {
+        Result::Ok(v) => {
+            return v.copy();
+        }
+        Result::Err(e) => {
+            return e + 100;
+        }
+    }
+}
+
+proc run(fail: bool) @Result<Buf, i32> {
+    let x = make();
+    defer (&output) {
+        if output is Result::Err(_) {
+            @x.free();
+        }
+    }
+    let n = pick(fail.copy())?;
+    return Result::Ok(@x);
+}
+
+proc main() i32 {
+    let r = run(true);
+    match @r {
+        Result::Ok(b) => {
+            @b.free();
+            return 1;
+        }
+        Result::Err(e) => {
+            if e != 7 {
+                return 2;
+            }
+        }
+    }
+    let s = run(false);
+    match @s {
+        Result::Ok(b) => {
+            @b.free();
+            return 0;
+        }
+        Result::Err(e) => {
+            return 3;
+        }
+    }
+}

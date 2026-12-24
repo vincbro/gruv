@@ -1,0 +1,76 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw say(c: i32) {
+    putchar(c);
+}
+
+raw end() {
+    printf("\n");
+}
+
+struct Buf {
+    data: @*c::void,
+}
+
+proc make() @Buf {
+    let data = alloc(16);
+    return Buf { data: @data };
+}
+
+proc pick(fail: bool) @Result<i32, i32> {
+    if fail {
+        return Result::Err(7);
+    }
+    return Result::Ok(5);
+}
+
+proc make_or(fail: bool) @Result<Buf, i32> {
+    if fail {
+        return Result::Err(9);
+    }
+    return Result::Ok(make());
+}
+
+proc code(r: @Result<i32, i32>) i32 {
+    match @r {
+        Result::Ok(v) => {
+            return v.copy();
+        }
+        Result::Err(e) => {
+            return e + 100;
+        }
+    }
+}
+
+proc more(i: i32) @Result<bool, i32> {
+    if i == 7 {
+        return Result::Err(7);
+    }
+    return Result::Ok(i < 4);
+}
+
+proc run(start: i32) @Result<i32, i32> {
+    let mut i = start.copy();
+    while more(i.copy())? {
+        i += 1;
+    }
+    return Result::Ok(i.copy());
+}
+
+proc main() i32 {
+    if code(run(0)) != 4 {
+        return 1;
+    }
+    if code(run(7)) != 107 {
+        return 2;
+    }
+    return 0;
+}

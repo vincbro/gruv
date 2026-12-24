@@ -1,0 +1,83 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+    #include <stdio.h>
+}
+
+raw alloc(bytes: usize) @*c::void {
+    return calloc(bytes, 1);
+}
+
+raw say(c: i32) {
+    putchar(c);
+}
+
+raw end() {
+    printf("\n");
+}
+
+struct Buf {
+    data: @*c::void,
+}
+
+proc make() @Buf {
+    let data = alloc(16);
+    return Buf { data: @data };
+}
+
+proc pick(fail: bool) @Result<i32, i32> {
+    if fail {
+        return Result::Err(7);
+    }
+    return Result::Ok(5);
+}
+
+proc make_or(fail: bool) @Result<Buf, i32> {
+    if fail {
+        return Result::Err(9);
+    }
+    return Result::Ok(make());
+}
+
+proc code(r: @Result<i32, i32>) i32 {
+    match @r {
+        Result::Ok(v) => {
+            return v.copy();
+        }
+        Result::Err(e) => {
+            return e + 100;
+        }
+    }
+}
+
+proc half(n: i32) @Result<i32, i32> {
+    if n % 2 == 1 {
+        return Result::Err(n.copy());
+    }
+    return Result::Ok(n / 2);
+}
+
+proc run(m: @Maybe<i32>) @Result<i32, i32> {
+    match @m {
+        Maybe::Some(v) => {
+            let h = half(v.copy())?;
+            return Result::Ok(h.copy());
+        }
+        Maybe::None => {
+            return Result::Ok(0);
+        }
+    }
+}
+
+proc main() i32 {
+    if code(run(Maybe::Some(8))) != 4 {
+        return 1;
+    }
+    if code(run(Maybe::Some(3))) != 103 {
+        return 2;
+    }
+    if code(run(Maybe<i32>::None)) != 0 {
+        return 3;
+    }
+    return 0;
+}
