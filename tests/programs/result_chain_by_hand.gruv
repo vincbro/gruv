@@ -1,0 +1,23 @@
+// exit: 3
+proc half(n: i32) Result<i32, i32> {
+    if n % 2 == 0 {
+        return Result::Ok(n / 2);
+    }
+    return Result::Err(n.copy());
+}
+
+proc quarter(n: i32) Result<i32, i32> {
+    let first = half(n.copy());
+    match @first {
+        Result::Ok(h) => { return half(h.copy()); }
+        Result::Err(e) => { return Result::Err(@e); }
+    }
+}
+
+proc main() i32 {
+    let a = quarter(12);
+    match &a {
+        Result::Ok(n) => { return n.copy(); }
+        Result::Err(e) => { return 0; }
+    }
+}

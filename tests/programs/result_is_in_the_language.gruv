@@ -1,0 +1,15 @@
+// exit: 7
+proc half(n: i32) Result<i32, bool> {
+    if n % 2 == 0 {
+        return Result::Ok(n / 2);
+    }
+    return Result::Err(false);
+}
+
+proc main() i32 {
+    let a = half(14);
+    match &a {
+        Result::Ok(n) => { return n.copy(); }
+        Result::Err(e) => { return 0; }
+    }
+}

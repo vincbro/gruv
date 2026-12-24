@@ -1,0 +1,10 @@
+// exit: 4
+import lookup;
+
+proc main() i32 {
+    let a = lookup::find(1);
+    match &a {
+        Maybe::Some(n) => { return n.copy(); }
+        Maybe::None => { return 0; }
+    }
+}
