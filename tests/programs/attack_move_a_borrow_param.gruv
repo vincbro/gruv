@@ -1,0 +1,21 @@
+// error: is a borrow, so it cannot be moved
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc peek(p: &Point) i32 {
+    return p.x.copy();
+}
+
+proc outer(p: &Point) i32 {
+    return eat(@p);
+}
+
+proc main() i32 {
+    let p = Point { x: 1 };
+    return outer(&p);
+}

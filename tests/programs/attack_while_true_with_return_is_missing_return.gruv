@@ -1,0 +1,7 @@
+// error: can reach its end without returning
+proc f() i32 {
+    while true {
+        return 1;
+    }
+}
+proc main() i32 { return f(); }

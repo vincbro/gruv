@@ -1,0 +1,7 @@
+// exit: 2
+struct C { n: @mut i32, }
+proc bump(c: @mut C) i32 { c.n += 1; return c.n.copy(); }
+proc main() i32 {
+    let c = C { n: 1 };
+    return bump(@mut c);
+}

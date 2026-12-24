@@ -1,0 +1,4 @@
+// exit: 2
+proc main() i32 {
+	return 2;
+}

@@ -1,0 +1,5 @@
+// exit: 5
+import string;
+proc main() i32 {
+    return string::five();
+}

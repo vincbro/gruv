@@ -1,0 +1,14 @@
+// error: moving a field out of a struct
+raw {
+    #include <stdlib.h>
+    #include <stdbool.h>
+}
+raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw proc release(p: *c::void) { free(p); }
+
+struct H { p: @*c::void, }
+proc main() i32 {
+    let h = H { p: alloc(8) };
+    release(@h.p);
+    return 0;
+}

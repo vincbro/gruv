@@ -1,0 +1,13 @@
+// error: write `@p` to move it
+raw {
+    #include <stdlib.h>
+    #include <stdbool.h>
+}
+raw proc alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw proc release(p: *c::void) { free(p); }
+
+proc main() i32 {
+    let p = alloc(8);
+    release(p);
+    return 0;
+}

@@ -1,0 +1,7 @@
+// panic: 
+proc main() i32 {
+    let a: i8 = -128;
+    let b: i8 = -1;
+    let c = a / b;
+    return 0;
+}

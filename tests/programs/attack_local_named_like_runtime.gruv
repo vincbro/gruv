@@ -1,0 +1,9 @@
+// exit: 6
+proc main() i32 {
+    let gruv = 1;
+    let gruv_panic = 2;
+    let g_x = 3;
+    let tmp = 0;
+    let result = 0;
+    return gruv + gruv_panic + g_x + tmp + result;
+}

@@ -1,0 +1,9 @@
+pub open struct Size {
+    w: @i32,
+    h: @i32,
+}
+Size has Copy;
+
+pub proc area(s: &Size) i32 {
+    return s.w * s.h;
+}

@@ -1,0 +1,10 @@
+// error: apply to a variable or a field
+struct P { x: @mut i32, }
+proc eat(p: @P) i32 { return p.x.copy(); }
+proc peek(p: &P) i32 { return p.x.copy(); }
+proc bump(p: &mut P) { p.x += 1; }
+
+proc make() @P { return P { x: 7 }; }
+proc main() i32 {
+    return peek(&make());
+}

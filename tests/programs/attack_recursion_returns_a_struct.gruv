@@ -1,0 +1,11 @@
+// exit: 15
+struct P { x: @i32, y: @i32, }
+proc mk(n: i32) @P {
+    if n == 0 { return P { x: 0, y: 0 }; }
+    let q = mk(n - 1);
+    return P { x: q.x + 1, y: q.y + 2 };
+}
+proc main() i32 {
+    let p = mk(5);
+    return p.x + p.y;
+}

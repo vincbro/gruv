@@ -1,0 +1,19 @@
+// exit: 6
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: @Point) i32 {
+    return p.x.copy();
+}
+
+proc main() i32 {
+    let mut p = Point { x: 2 };
+    let mut total = 0;
+    let mut i = 0;
+    while i < 3 : (i += 1) {
+        total += eat(@p);
+        p = Point { x: 2 };
+    }
+    return total.copy();
+}
