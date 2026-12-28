@@ -1,0 +1,27 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+struct Box {
+    data: @*c::void,
+}
+
+proc main() {
+    let mut b = Box { data: alloc(4) };
+    @b.free();
+    let mut i = 0;
+    while i < 2 {
+        i += 1;
+        b = Box { data: alloc(4) };
+        @b.free();
+    }
+}

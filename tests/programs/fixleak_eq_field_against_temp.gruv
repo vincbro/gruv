@@ -1,0 +1,18 @@
+// error: E0403
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+struct Box {
+    data: @*c::void,
+}
+
+proc main() {
+    let b = Box { data: alloc(4) };
+    let same = b.data == alloc(4);
+    @b.free();
+}

@@ -1,0 +1,27 @@
+// error: E0402
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+raw close(p: @*c::void) {
+    free(p);
+}
+
+struct Box {
+    data: @*c::void,
+}
+
+proc main() {
+    let mut p = alloc(4);
+    close(@p);
+    let mut i = 0;
+    while i < 2 {
+        i += 1;
+        p = alloc(4);
+    }
+    @p.free();
+}

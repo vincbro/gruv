@@ -1,4 +1,4 @@
-// error: is used after it was
+// error: E0402
 raw {
     #include <stdlib.h>
     #include <stdio.h>

@@ -1,0 +1,12 @@
+// error: E0403
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+proc main() {
+    let other = alloc(4) != alloc(4);
+}

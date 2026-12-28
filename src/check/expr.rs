@@ -147,7 +147,13 @@ impl Checker<'_> {
     /// place there, without moving or copying it.
     pub(super) fn operand(&mut self, expr: &ast::Expr, expected: Option<Type>) -> Result<ir::Expr> {
         if !matches!(expr.kind, ExprKind::Name(_) | ExprKind::Field(..)) {
-            return self.expr(expr, expected);
+            let value = self.expr(expr, expected)?;
+            // an operator reads its operand and takes no duty to free a temporary
+            if value.ty.is_some_and(|ty| self.module.declarations.owes(ty)) {
+                let what = "this operand".to_owned();
+                return Err(Error::DropsOwner(expr.position, what.into()));
+            }
+            return Ok(value);
         }
         let info = self.place(expr)?;
         if matches!(info.ty, Type::Struct(_) | Type::Enum(_)) {

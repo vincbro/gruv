@@ -1,0 +1,19 @@
+// exit: 0
+raw {
+    #include <stdlib.h>
+}
+
+raw alloc(n: usize) @*c::void {
+    return calloc(n, 1);
+}
+
+proc main() {
+    let p = alloc(4);
+    let q = alloc(4);
+    let same = p == q;
+    let other = p != q;
+    if p == q {
+    }
+    @p.free();
+    @q.free();
+}
