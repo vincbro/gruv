@@ -19,9 +19,9 @@ Nobody should need to learn mining terms to build a project.
 |--------------------|-------------|------------------------------------------|
 | Toolchain          | `gruv`      | The mine that everything belongs to      |
 | Package            | ore         | The thing you fetch and use              |
-| Package registry   | the Lode    | A deposit of ore                         |
+| Package index      | the Lode    | An optional index and mirror of ores (proposed); nobody publishes to it |
 | Workspace          | mine        | Holds several ores                       |
-| Dependency tree    | veins       | How ores connect                         |
+| Dependency tree    | veins       | How ores connect (`gruv tree`) |
 | Local cache        | stockpile   | Downloaded ores                          |
 | Compiler           | smelter     | Turns raw material into something usable |
 | Language server    | lamp        | Shows what's there, such as hover info   |
@@ -39,8 +39,13 @@ gruv run      # build and run
 gruv test     # run tests
 gruv fmt      # format code
 gruv lint     # lint code
-gruv tree     # show the dependency tree
+gruv tree     # show the dependency tree of ores
+gruv dep      # show how modules import and use each other (proposed, name not final)
 ```
+
+## Strict by default
+
+`gruv lint` is strict out of the box. A loose lint gives freedom and also room for drift: the more ways there are to write the same thing, the more a project written by many hands, human or model, looks like many projects, and the more bugs hide in the differences. So the defaults are the strict ones, there is one way to format (`gruv fmt` has no style options), and a rule is only loosened with a written reason a reader can find. Rules the compiler can enforce soundly are errors in the language itself, and not lints (a type without `@`, `&` or `#` is `E0417`). Neither `gruv fmt` nor `gruv lint` is built. Which rules exist, and whether any can be switched off, are open (see *Open questions* in the language spec).
 
 ## The language server and `raw`
 
@@ -87,12 +92,55 @@ Layout and comments are no change, so identical programs, or ones that differ on
 
 ```text
 json/
-  ore.toml       # name, version, dependencies
-  ore.lock       # exact resolved versions
+  build.gruv     # what the ore is: name, entry point, dependencies (proposed)
+  ore.toml       # resolved versions, checksums and trust (proposed)
+  gruv.toml      # the repository's rules (proposed)
   src/
     main.gruv
     parser.gruv  # accessed as parser::
 ```
+
+The draft before this one had `ore.toml` (name, version, dependencies) and `ore.lock` (exact versions). The proposals below move what the ore *is* into `build.gruv` and give `ore.toml` the lockfile's job. Nothing here is built.
+
+## Proposed: packages are repositories
+
+There is no `gruv publish` and no registry to publish to. As in Go, **any repository with a `build.gruv` is an ore**. Its identity is its repository URL and its versions are git tags, so `gruv add` takes a URL and a version.
+
+- **Every resolved dependency has a checksum in `ore.toml`.** A repository can be force-pushed or deleted, so a name and a tag are not enough. A changed hash is an error and never a silent update.
+- **The Lode is optional.** If it exists, it is an index and a mirror, so that a build survives a repository going away. It is not somewhere to publish, and an ore does not need it.
+- **Most ores need almost nothing in `build.gruv`.** A library of pure Gruv code only says what it is: its name, its entry point and its dependencies. Only an ore that builds C code, generates files or fetches things needs the second phase below.
+
+## Proposed: `build.gruv`
+
+`build.gruv` is a Gruv program, so a build is programmable and the compiler checks it like any other code: the same errors, `gruv explain` and language server. It has two phases.
+
+| Phase | Written as | May do | Runs |
+| --- | --- | --- | --- |
+| Describe | a `func` | Return data: the ore's name, entry point, dependencies, C sources and flags. No I/O. | Always, for any ore, trusted or not, including in the language server, `gruv tree`, `gruv dep` and `gruv add` |
+| Build | a `proc` | Anything: fetch, install, generate files, run tools | Only for an ore that the consumer trusts |
+
+- **The describe phase has to be safe, so it is held to more than `func` is.** A `func` may call a `raw` function, and a `raw` function can do anything (see `trust-spec.md`), so "a func is pure" is a promise and not a check. For the describe phase of an ore that is not trusted, neither `build.gruv` nor anything it imports may reach `raw`. The toolchain can check that with the raw reach report the trust spec already proposes.
+- **A `func` cannot allocate**, so the describe phase returns fixed-size frozen data, unless `func` changes. This limits how much a description can hold, and is open.
+- **Trust is the consumer's.** A grant is written in the consumer's `ore.toml` and never claimed by the ore itself. It is tied to the hash of the ore, so a new version that changes `build.gruv` is no longer trusted, and `gruv diff` shows what changed (a new `raw`, a `func` that became a `proc`).
+- **A trusted ore may do everything and an untrusted one may only describe itself** (the default taken for now). The build phase of a trusted ore can run unsafe things such as installing and fetching, and that is the part that has to be audited by a person. Finer capabilities (network only, one folder only) are a later option.
+- **What this does not protect.** Compiling vendored C runs a C compiler on code the ore chose, and the program that comes out is code the user then runs. Trust covers `gruv build`, `gruv tree`, `gruv dep` and opening a project in an editor, and nothing the finished program does.
+
+## Proposed: C libraries
+
+A C library is an ore like any other: it vendors the C source, or pins a repository and a hash for it, and the describe phase lists the sources and flags. Its bindings are `raw` functions, written by hand, with a safe `proc` or `func` layer over them in the same ore or in a wrapper ore. It is built with the C compiler Gruv already uses, from source, so there is one package manager and no second ecosystem. Generating bindings from a header waits until the compiler knows the types of C functions (see *C interop* in the language spec).
+
+## Proposed: `gruv tree` and `gruv dep`
+
+Two commands, two graphs:
+
+- **`gruv tree`** is the dependency tree of ores: which ore depends on which, with the resolved versions, and which ores contain `raw` or have a build phase.
+- **`gruv dep`** answers *is the shape of this program sound?* It shows which module imports which, and which `pub` items each module uses and from where. The compiler already has `calls` and `called_by` for each proc (`gruv inspect`). The name is not final: `dep` could be read as the ore dependencies, which is `tree`.
+
+`gruv dep` reports import cycles, `pub` items that nothing uses or that only their own module uses, and fan-in and fan-out for each module. It prints text, `--json`, and a graph format for drawing. Layering rules (for example, `ui` may not import `db`) are checked by `gruv lint` and written in `gruv.toml`.
+
+## Proposed: `gruv.toml`
+
+The repository's rules, apart from what the ore is: the lint set and layering rules, and anything else a reader of the repository should be able to find in one place. Every loosened rule carries a written reason. See the open question below on how this fits with a formatter that has no options.
 
 ## Proposed: mines
 
@@ -119,6 +167,15 @@ A `for` over a finite range or collection is bounded already. A `while` needs so
 - Which strictness levels exist, and can single rules be turned on by themselves?
 - How is a loop that is meant to run forever, such as a game or server loop, allowed at the highest level?
 - Must an ore's dependencies be at least as strict as the ore itself?
+- Is `ore.toml` the lockfile (versions, checksums, trust) with `ore.lock` dropped, and `build.gruv` where an ore says what it is? (Proposed: yes. This is one reading of the draft, to confirm.)
+- Can `gruv.toml` set indentation and other style, or only lints and layering? The *Strict by default* section says `gruv fmt` has no style options and a rule is loosened only with a written reason. A `gruv.toml` that sets indentation would contradict that. (Not decided.)
+- Is trust all or nothing for an ore, or per capability (network, files, running programs)? (Default taken: all or nothing.)
+- How does a consumer grant trust: a command, or editing `ore.toml`? Is a grant for a version, or for a hash, and what happens to a trusted ore's dependencies?
+- What can the describe phase return while `func` cannot allocate: fixed-size frozen data only, or does `func` get an arena at build time?
+- Must the describe phase of an untrusted ore forbid `raw` outright, including in the standard library it imports, or is the standard library trusted?
+- Does an ore with a trusted build phase also need to pin the compiler, the C compiler and the tools it runs?
+- Who checks the checksum, and what does a mirror serve if a repository is deleted? Is the Lode wanted at all?
+- Where are layering rules written, and what do they say? (Proposed: `gruv.toml`, as a list of modules or ores that may not import each other.)
 - What is the form of an error code? (Default taken: `E` and four digits, one per kind of error, by phase, never reused.)
 - Should `c` also map single statements, prototypes and the runtime to Gruv lines? (Default taken: no, only whole functions, structs and `raw` items.)
 - Should the checker report more than one error in a proc, and the errors of the declarations together? (Default taken: no, one per proc, and the declarations stop the check.)

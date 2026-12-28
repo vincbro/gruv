@@ -75,6 +75,8 @@ A struct is made with a literal that names every field once, in any order, as in
 
 ## Ownership, borrowing and mutability
 
+**Every written type says how its value is held.** A type is written `@T` (owned), `&T` (borrowed), `&mut T` or `#T` (frozen), and never bare: `let mut at: @usize = 0;`, `len: @mut usize`, `Maybe<@i32>`. A number is no exception. The mark is noise on a number, and it is there so a reader, human or model, never has to know a default. The exceptions are a type parameter, which stands for a whole written type with its own mode (`a: T`, `Maybe<T>`), and a pointer (`*c::void`), until the second kind of pointer is decided (see *Open questions*). A bare type anywhere else is `E0417`.
+
 **Nothing is passed as a bare named value.** Code passes a borrow, moves ownership or passes a fresh value, such as a literal or a function result. An existing borrow, or a plain `T` being forwarded in generic code, can be passed along as it is. Operators such as `a.level * a.strength` read values in place.
 
 | Written | Meaning | Requires |
@@ -580,7 +582,7 @@ raw print(input: &c::char) {
     fputs(input, stdout);
 }
 
-pub raw twice(n: i32) i32 {
+pub raw twice(n: @i32) @i32 {
     return n * 2;
 }
 ```
@@ -789,7 +791,8 @@ proc main() @Result<@i32, @AllocError> {
 - [ ] **Naming Gruv structs in `raw` text:** a struct is `gs_file__Name` in C. Is an alias for the current file's structs worth the risk of clashing with a header?
 - [ ] **A conversion between Gruv numbers that can fail:** `try_into`, wrapping and saturating forms, which need `Maybe` and `Result`.
 - [ ] **Borrowing a number mutably:** `&i32` works, and `&mut i32` is rejected until it is decided how to write through a borrow of a number (see the next question).
-- [ ] **`@` on bare types:** the V0 compiler reads `u32` in a parameter or field as `@u32`. Is the bare form allowed, or is `@` required?
+- [x] **`@` on bare types:** `@` is required, so a type is never written bare (`E0417`), for a number too. A type parameter is the exception. Open: a bare pointer (`*c::void`) is still allowed, until it is decided whether a non-owning pointer type exists and how it is written (see non-owning raw pointers).
+- [ ] **A strict lint by default:** the direction (see `toolchain-spec.md`) is that `gruv lint` is strict out of the box, with no settings that loosen it, so code written by different people and models looks alike. `gruv fmt` and `gruv lint` are not built. Which rules are lints and which are errors, and whether any can be turned off, are open.
 - [ ] **Methods and imports:** may you call `value.method()` when the file that defines the method is not imported? The V0 compiler requires the import.
 - [ ] **Assigning through a `&mut` parameter:** `p = Point { .. }` could replace what `p` points at, or reseat `p`. The V0 compiler rejects both and asks for field assignment.
 - [ ] **`func` and `proc` details:** `&mut` is left out of funcs for now, since owned-in and owned-out gives the same power. A func in a tag has to terminate, and how that is checked depends on how loops and recursion are. Which kind each ability function is, and whether a closure is a func or a proc, are open, and so is whether a func may take a proc as an argument. `main` has to be a `proc` for now. A panic is not an effect for now. See `trust-spec.md`.
