@@ -2,15 +2,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(n: usize) @*c::void {
+raw alloc(n: @usize) @*c::void {
     return calloc(n, 1);
 }
 
-raw put(p: &*c::void, v: u8) {
+raw put(p: &*c::void, v: @u8) {
     *(uint8_t *)*p = v;
 }
 
-raw get(p: &*c::void) u8 {
+raw get(p: &*c::void) @u8 {
     return *(uint8_t *)*p;
 }
 
@@ -31,11 +31,11 @@ pub proc make_slot() @Slot {
     return Slot::Full(alloc(4));
 }
 
-pub proc set(b: &Buffer, v: u8) {
+pub proc set(b: &Buffer, v: @u8) {
     put(&b.data, v.copy());
 }
 
-pub proc read(b: &Buffer) u8 {
+pub proc read(b: &Buffer) @u8 {
     return get(&b.data);
 }
 

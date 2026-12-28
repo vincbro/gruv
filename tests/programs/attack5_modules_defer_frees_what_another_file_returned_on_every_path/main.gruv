@@ -1,7 +1,7 @@
 // exit: 0
 import store;
 
-proc f(n: i32) i32 {
+proc f(n: @i32) @i32 {
     let b = store::make();
     defer @b.free();
     if n == 1 {
@@ -10,7 +10,7 @@ proc f(n: i32) i32 {
     return 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     if f(1) + f(2) == 3 {
         return 0;
     }
