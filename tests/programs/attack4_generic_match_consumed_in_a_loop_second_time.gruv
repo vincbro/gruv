@@ -1,6 +1,6 @@
 // error: `m` is moved in a loop
-proc main() i32 {
-    let m: Maybe<i32> = Maybe::Some(1);
+proc main() @i32 {
+    let m: @Maybe<@i32> = Maybe::Some(1);
     let mut i = 0;
     while i < 3 {
         match @m {

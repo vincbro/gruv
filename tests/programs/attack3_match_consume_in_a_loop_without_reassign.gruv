@@ -1,7 +1,7 @@
 // error: is moved in a loop
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 

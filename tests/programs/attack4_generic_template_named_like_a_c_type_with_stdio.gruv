@@ -11,8 +11,8 @@ enum NULL<T> {
     Some(T),
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = FILE { inner: 3 };
-    let b: NULL<i32> = NULL::EOF;
+    let b: @NULL<@i32> = NULL::EOF;
     return a.inner.copy();
 }

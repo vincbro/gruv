@@ -3,8 +3,8 @@ enum Color {
     Red,
 }
 
-proc main() i32 {
-    let a: Maybe<Color> = Maybe::Some(Color::Red);
+proc main() @i32 {
+    let a: @Maybe<@Color> = Maybe::Some(Color::Red);
     if &a is Maybe::Some(c) {
         return 1;
     }

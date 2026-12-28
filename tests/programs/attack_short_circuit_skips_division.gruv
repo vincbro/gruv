@@ -1,5 +1,5 @@
 // exit: 2
-proc main() i32 {
+proc main() @i32 {
     let zero = 0;
     if zero != 0 && 10 / zero > 1 {
         return 1;

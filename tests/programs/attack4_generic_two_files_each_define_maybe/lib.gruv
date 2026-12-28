@@ -3,6 +3,6 @@ pub enum Maybe<T> {
     Nothing,
 }
 
-pub proc nothing() Maybe<i32> {
+pub proc nothing() @Maybe<@i32> {
     return Maybe::Nothing;
 }

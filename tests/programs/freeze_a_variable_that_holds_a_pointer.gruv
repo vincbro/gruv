@@ -1,5 +1,5 @@
 // error: `Handle` is not pure data, its field `p` is a pointer
-raw alloc(bytes: usize) *c::void {
+raw alloc(bytes: @usize) *c::void {
     return 0;
 }
 

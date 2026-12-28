@@ -1,11 +1,11 @@
 // error: 
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = E::C;
     let b = E::C;
     if a != b { return 1; }

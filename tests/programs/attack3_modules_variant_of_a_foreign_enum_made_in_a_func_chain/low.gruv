@@ -1,6 +1,6 @@
 pub enum Cell {
-    Full(i32),
+    Full(@i32),
     Empty,
 }
 
-pub func mid() Cell { return Cell::Full(5); }
+pub func mid() @Cell { return Cell::Full(5); }

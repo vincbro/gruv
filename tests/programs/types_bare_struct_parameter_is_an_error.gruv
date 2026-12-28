@@ -1,0 +1,10 @@
+// error: E0417
+struct Point {
+    x: @i32,
+}
+
+proc eat(p: Point) {}
+
+proc main() @i32 {
+    return 0;
+}

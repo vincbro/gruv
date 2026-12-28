@@ -2,7 +2,7 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
 enum Light {
@@ -11,7 +11,7 @@ enum Light {
     Green,
 }
 
-func next(l: @Light) Light {
+func next(l: @Light) @Light {
     match @l {
         Light::Red => { return Light::Amber; }
         Light::Amber => { return Light::Green; }

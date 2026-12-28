@@ -1,6 +1,6 @@
 // error: unknown type `Missing`
 struct Box<T> {
-    held: Missing,
+    held: @Missing,
 }
 
 proc main() i32 {

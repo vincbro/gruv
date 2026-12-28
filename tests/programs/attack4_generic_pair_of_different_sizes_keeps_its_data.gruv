@@ -4,10 +4,10 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
-    let p: Pair<u8, i64> = Pair { first: 200, second: 5000000000 };
-    let q: Pair<i64, u8> = Pair { first: 7000000000, second: 100 };
-    let m: Maybe<f64> = Maybe::Some(2.5);
+proc main() @i32 {
+    let p: @Pair<@u8, @i64> = Pair { first: 200, second: 5000000000 };
+    let q: @Pair<@i64, @u8> = Pair { first: 7000000000, second: 100 };
+    let m: @Maybe<@f64> = Maybe::Some(2.5);
     if p.first != 200 { return 1; }
     if p.second != 5000000000 { return 2; }
     if q.first != 7000000000 { return 3; }

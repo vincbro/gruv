@@ -2,10 +2,10 @@
 import lib;
 
 pub struct Mine {
-    n: i32,
+    n: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let m = lib::wrap(Mine { n: 9 });
     match @m {
         Maybe::Some(x) => { return x.n.copy(); }

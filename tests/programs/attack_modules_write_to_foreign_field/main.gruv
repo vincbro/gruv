@@ -1,7 +1,7 @@
 // error: is private to `token`
 import token;
 
-proc main() i32 {
+proc main() @i32 {
     let t = mut token::make(4);
     t.value = 5;
     return token::peek(&t);

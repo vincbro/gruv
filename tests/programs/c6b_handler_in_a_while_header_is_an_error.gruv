@@ -4,11 +4,11 @@ raw {
     #include <stdio.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw say(c: i32) {
+raw say(c: @i32) {
     putchar(c);
 }
 
@@ -25,21 +25,21 @@ proc make() @Buf {
     return Buf { data: @data };
 }
 
-proc pick(fail: bool) @Result<i32, i32> {
+proc pick(fail: @bool) @Result<@i32, @i32> {
     if fail {
         return Result::Err(7);
     }
     return Result::Ok(5);
 }
 
-proc make_or(fail: bool) @Result<Buf, i32> {
+proc make_or(fail: @bool) @Result<@Buf, @i32> {
     if fail {
         return Result::Err(9);
     }
     return Result::Ok(make());
 }
 
-proc code(r: @Result<i32, i32>) i32 {
+proc code(r: @Result<@i32, @i32>) @i32 {
     match @r {
         Result::Ok(v) => {
             return v.copy();
@@ -57,6 +57,6 @@ proc main() {
     }
 }
 
-proc more() @Result<bool, i32> {
+proc more() @Result<@bool, @i32> {
     return Result::Ok(true);
 }

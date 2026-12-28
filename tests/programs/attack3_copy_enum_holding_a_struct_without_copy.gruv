@@ -1,7 +1,7 @@
 // error: `E` cannot have `Copy`, its field `A.0` does not
 struct P { x: @i32, }
 enum E {
-    A(P),
+    A(@P),
     B,
 }
 E has Copy;

@@ -1,11 +1,11 @@
 // exit: 2
 enum Step {
     Skip,
-    Add(i32),
+    Add(@i32),
     Stop,
 }
 
-func step(n: i32) Step {
+func step(n: @i32) @Step {
     if n == 2 {
         return Step::Skip;
     }
@@ -15,7 +15,7 @@ func step(n: i32) Step {
     return Step::Add(1);
 }
 
-proc main() i32 {
+proc main() @i32 {
     let mut n = 0;
     let mut total = 0;
     while true {

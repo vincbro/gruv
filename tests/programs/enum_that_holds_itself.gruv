@@ -1,7 +1,7 @@
 // error: `Tree` contains itself
 enum Tree {
     Leaf,
-    Node(Tree),
+    Node(@Tree),
 }
 
 proc main() i32 {

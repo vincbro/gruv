@@ -15,7 +15,7 @@ proc keep<BUFSIZ>(x: BUFSIZ) BUFSIZ {
     return x;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Box { inner: 1 };
     let p = Pair { a: 1, b: 2 };
     let k = keep(1);

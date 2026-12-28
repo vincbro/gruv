@@ -3,7 +3,7 @@ enum U {
     Only,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let u = U::Only;
     match &u {
         U::Only => { return 1; }

@@ -4,14 +4,14 @@ struct Point {
 }
 
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
 proc eat(p: @Point) { }
 
-proc main() i32 {
+proc main() @i32 {
     let s = Point { x: 1 };
     let a = Shape::Circle(1);
     match &a {

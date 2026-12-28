@@ -609,7 +609,7 @@ proc main() {
 
     #[test]
     fn a_program_with_errors_gives_the_errors_at_or_before_the_line() {
-        let text = "proc f() {\n    let a: i32 = true;\n}\n\nproc g() {\n    let b: i32 = true;\n}\n\nproc main() {\n}\n";
+        let text = "proc f() {\n    let a: @i32 = true;\n}\n\nproc g() {\n    let b: @i32 = true;\n}\n\nproc main() {\n}\n";
         let target = |line| Target::Line { line, column: None };
         let early = inspect(source(text), &[], target(2)).unwrap_err();
         assert_eq!(early.len(), 1);
@@ -624,7 +624,7 @@ proc main() {
 
     #[test]
     fn an_enum_is_found_by_its_name_and_its_bindings_are_borrows() {
-        let text = "enum Shape {\n    Circle(i32),\n    Empty,\n}\n\nproc main() {\n    let a = Shape::Circle(1);\n    match &a {\n        Shape::Circle(r) => {\n            let n = 1;\n        }\n        Shape::Empty => { }\n    }\n}\n";
+        let text = "enum Shape {\n    Circle(@i32),\n    Empty,\n}\n\nproc main() {\n    let a = Shape::Circle(1);\n    match &a {\n        Shape::Circle(r) => {\n            let n = 1;\n        }\n        Shape::Empty => { }\n    }\n}\n";
         let by_name = inspect(source(text), &[], Target::Name("Shape")).unwrap();
         let [shape] = &*by_name.enums else {
             panic!("one enum, got {:?}", by_name.enums);

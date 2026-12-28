@@ -2,6 +2,6 @@
 import stdio;
 import math;
 import limits;
-proc main() i32 {
+proc main() @i32 {
     return stdio::f() + math::f() + limits::f();
 }

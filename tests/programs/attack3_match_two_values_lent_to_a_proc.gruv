@@ -2,10 +2,10 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 enum E {
-    Two(i32, i32),
+    Two(@i32, @i32),
     C,
 }
 proc show(a: &i32, b: &i32) { t(a + 0); t(b + 0); }

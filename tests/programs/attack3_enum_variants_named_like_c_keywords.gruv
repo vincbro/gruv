@@ -2,36 +2,36 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
 enum Keyword {
-    Static(i32),
-    Int(i32),
-    Void(i32),
-    Bool(i32),
-    Default(i32),
-    Double(i32),
-    Register(i32),
-    Union(i32),
-    Signed(i32),
-    Typedef(i32),
-    Extern(i32),
-    Inline(i32),
-    Restrict(i32),
-    Const(i32),
-    Volatile(i32),
-    Goto(i32),
-    Switch(i32),
-    Case(i32),
-    Char(i32),
-    Float(i32),
-    Long(i32),
-    Short(i32),
-    Sizeof(i32),
-    Struct(i32),
-    Enum(i32),
-    Auto(i32),
+    Static(@i32),
+    Int(@i32),
+    Void(@i32),
+    Bool(@i32),
+    Default(@i32),
+    Double(@i32),
+    Register(@i32),
+    Union(@i32),
+    Signed(@i32),
+    Typedef(@i32),
+    Extern(@i32),
+    Inline(@i32),
+    Restrict(@i32),
+    Const(@i32),
+    Volatile(@i32),
+    Goto(@i32),
+    Switch(@i32),
+    Case(@i32),
+    Char(@i32),
+    Float(@i32),
+    Long(@i32),
+    Short(@i32),
+    Sizeof(@i32),
+    Struct(@i32),
+    Enum(@i32),
+    Auto(@i32),
 }
 
 proc main() {

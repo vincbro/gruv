@@ -1,5 +1,5 @@
 // error: `*c::void` is not pure data, it is a pointer
-raw alloc(bytes: usize) *c::void {
+raw alloc(bytes: @usize) *c::void {
     return 0;
 }
 

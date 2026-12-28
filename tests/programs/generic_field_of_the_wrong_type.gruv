@@ -4,7 +4,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
-    let p = Pair<i32, i32> { first: true, second: 2 };
+proc main() @i32 {
+    let p = Pair<@i32, @i32> { first: true, second: 2 };
     return 0;
 }

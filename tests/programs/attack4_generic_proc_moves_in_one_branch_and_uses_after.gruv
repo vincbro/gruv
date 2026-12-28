@@ -3,14 +3,14 @@ proc eat<T>(a: T) {
     return;
 }
 
-proc pick<T>(a: T, flag: bool) T {
+proc pick<T>(a: T, flag: @bool) T {
     if flag {
         eat(a);
     }
     return a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = pick(3, true);
     return 0;
 }

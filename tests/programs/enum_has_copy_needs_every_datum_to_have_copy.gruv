@@ -4,7 +4,7 @@ struct Point {
 }
 
 enum Item {
-    At(Point),
+    At(@Point),
     Nowhere,
 }
 Item has Copy;

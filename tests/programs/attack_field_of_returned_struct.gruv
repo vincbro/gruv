@@ -7,6 +7,6 @@ proc make() @Box {
     return Box { n: 5 };
 }
 
-proc main() i32 {
+proc main() @i32 {
     return make().n;
 }

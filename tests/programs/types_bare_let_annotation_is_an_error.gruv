@@ -1,0 +1,5 @@
+// error: E0417
+proc main() @i32 {
+    let at: usize = 0;
+    return 0;
+}

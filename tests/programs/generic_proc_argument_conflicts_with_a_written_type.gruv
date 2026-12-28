@@ -3,7 +3,7 @@ proc keep<T>(a: @T) T {
     return @a;
 }
 
-proc main() i32 {
-    let x = keep<u8>(true);
+proc main() @i32 {
+    let x = keep<@u8>(true);
     return 0;
 }

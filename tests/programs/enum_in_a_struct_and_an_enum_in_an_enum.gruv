@@ -1,11 +1,11 @@
 // exit: 6
 enum Kind {
     Small,
-    Big(i32),
+    Big(@i32),
 }
 
 enum Wrapped {
-    Some(Kind),
+    Some(@Kind),
     Nothing,
 }
 
@@ -13,7 +13,7 @@ struct Holder {
     wrapped: @Wrapped,
 }
 
-func size(wrapped: &Wrapped) i32 {
+func size(wrapped: &Wrapped) @i32 {
     match wrapped {
         Wrapped::Some(kind) => {
             match kind {
@@ -25,7 +25,7 @@ func size(wrapped: &Wrapped) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let h = Holder { wrapped: Wrapped::Some(Kind::Big(6)) };
     return size(&h.wrapped);
 }

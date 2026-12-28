@@ -1,5 +1,5 @@
 // exit: 6
-proc main() i32 {
+proc main() @i32 {
     let gruv = 1;
     let gruv_panic = 2;
     let g_x = 3;

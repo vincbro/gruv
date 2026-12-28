@@ -3,23 +3,23 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc peek(p: &Point) i32 {
+proc peek(p: &Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3 };
     return take_field(&p);
 }
 
-proc take_field(p: &Point) i32 {
+proc take_field(p: &Point) @i32 {
     return grab(@p.x);
 }
 
-proc grab(n: @i32) i32 {
+proc grab(n: @i32) @i32 {
     return n.copy();
 }

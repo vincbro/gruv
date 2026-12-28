@@ -5,7 +5,7 @@ struct Branch {
 
 enum Tree {
     Leaf,
-    Node(Branch),
+    Node(@Branch),
 }
 
 proc main() i32 {

@@ -1,14 +1,14 @@
 // exit: 0
 // Enums with data, `match` and `if ... is`. Exits with 0 if the areas add up.
 enum Shape {
-    Circle(i32),
-    Rect(i32, i32),
-    Triangle(i32, i32),
+    Circle(@i32),
+    Rect(@i32, @i32),
+    Triangle(@i32, @i32),
     Empty,
 }
 
 // `match shape` looks at a borrow: `radius`, `width` and the like borrow the data inside it.
-func area(shape: &Shape) i32 {
+func area(shape: &Shape) @i32 {
     match shape {
         Shape::Circle(radius) => { return 3 * radius.copy() * radius.copy(); }
         Shape::Rect(width, height) => { return width.copy() * height.copy(); }
@@ -18,7 +18,7 @@ func area(shape: &Shape) i32 {
 }
 
 // `match @shape` consumes the shape, and what it binds is owned by the arm.
-proc corners(shape: @Shape) i32 {
+proc corners(shape: @Shape) @i32 {
     match @shape {
         Shape::Circle(_) => { return 0; }
         Shape::Rect(_, _) => { return 4; }
@@ -27,7 +27,7 @@ proc corners(shape: @Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let circle = Shape::Circle(2);
     let rect = Shape::Rect(3, 4);
     let triangle = Shape::Triangle(6, 5);

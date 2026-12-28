@@ -2,7 +2,7 @@
 proc keep<T>(a: T) {
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = 1;
     keep(&x);
     return 0;

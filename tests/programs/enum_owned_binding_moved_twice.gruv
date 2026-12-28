@@ -4,13 +4,13 @@ struct Point {
 }
 
 enum Item {
-    At(Point),
+    At(@Point),
     Nowhere,
 }
 
 proc eat(p: @Point) { }
 
-proc main() i32 {
+proc main() @i32 {
     let item = Item::At(Point { x: 1 });
     match @item {
         Item::At(p) => {

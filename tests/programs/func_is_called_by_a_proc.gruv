@@ -3,11 +3,11 @@ raw {
     #include <stdio.h>
 }
 
-raw show(n: i32) {
+raw show(n: @i32) {
     printf("%d\n", n);
 }
 
-func square(n: @i32) i32 {
+func square(n: @i32) @i32 {
     return n * n;
 }
 

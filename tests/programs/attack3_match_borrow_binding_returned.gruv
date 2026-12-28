@@ -1,7 +1,7 @@
 // error: a proc cannot return a borrow yet
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 

@@ -1,6 +1,6 @@
 // exit: 4
-proc main() i32 {
-    let mut m: Maybe<i32> = Maybe::None;
+proc main() @i32 {
+    let mut m: @Maybe<@i32> = Maybe::None;
     let mut i = 0;
     let mut total = 0;
     while i < 3 {

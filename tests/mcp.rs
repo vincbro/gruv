@@ -59,7 +59,8 @@ mod tests {
 
     #[test]
     fn a_client_can_initialize_list_and_call_every_tool() {
-        let source = "proc main() i32 {\n    let a = 3;\n    let b = a;\n    return a.copy();\n}\n";
+        let source =
+            "proc main() @i32 {\n    let a = 3;\n    let b = a;\n    return a.copy();\n}\n";
         let answers = session(&[
             request(
                 1,
@@ -128,8 +129,8 @@ mod tests {
     #[test]
     fn a_use_after_move_reports_where_the_value_moved() {
         let source = "struct P { x: @i32, }\n\
-                      proc eat(p: @P) i32 { return p.x.copy(); }\n\
-                      proc main() i32 {\n    let p = P { x: 1 };\n    let a = eat(@p);\n    return p.x.copy();\n}\n";
+                      proc eat(p: @P) @i32 { return p.x.copy(); }\n\
+                      proc main() @i32 {\n    let p = P { x: 1 };\n    let a = eat(@p);\n    return p.x.copy();\n}\n";
         let answers = session(&[call(1, "check", &json!({"source": source}))]);
         let report: Value = serde_json::from_str(text(&answers[0])).unwrap();
         let error = &report["errors"][0];
@@ -188,22 +189,22 @@ mod tests {
 
     const SHAPES: &str = "struct Counter { n: @mut u32 }
 
-proc bump(c: &mut Counter, by: u32) {
+proc bump(c: &mut Counter, by: @u32) {
     c.n = c.n + by;
 }
 
-raw show(n: i32) {
+raw show(n: @i32) {
     printf(\"%d\\n\", n);
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }
 ";
 
     #[test]
     fn a_client_can_ask_for_c_and_signatures() {
-        let broken = "proc main() { let x: i32 = true; }";
+        let broken = "proc main() { let x: @i32 = true; }";
         let answers = session(&[
             call(1, "c", &json!({"source": SHAPES, "item": "bump"})),
             call(2, "c", &json!({"source": SHAPES, "lines": "7-9"})),
@@ -249,11 +250,11 @@ proc main() i32 {
     const FROZEN: &str = "struct P { x: @i32, y: @i32, }
 P has Copy;
 
-func total(p: #P) i32 {
+func total(p: #P) @i32 {
     return p.x + p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = #P { x: 3, y: 4 };
     return total(a);
 }
@@ -270,11 +271,11 @@ enum Opt<T> {
     None,
 }
 
-proc wrap<A, B>(a: @A, b: @B) Pair<A, B> {
+proc wrap<A, B>(a: @A, b: @B) @Pair<A, B> {
     return Pair { first: @a, second: @b };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = wrap(1, true);
     return 0;
 }
@@ -364,7 +365,7 @@ proc main() i32 {
         let (ok, _, stderr) = run(&["signature", path, "nope"]);
         assert!(!ok && stderr.contains("error[E0009]"), "{stderr}");
 
-        fs::write(&file, "proc main() { let x: i32 = true; }").unwrap();
+        fs::write(&file, "proc main() { let x: @i32 = true; }").unwrap();
         let (ok, stdout, stderr) = run(&["signature", path]);
         assert!(
             !ok && stdout.is_empty() && stderr.contains("error[E0312]"),
@@ -398,7 +399,7 @@ proc main() {
             call(
                 3,
                 "inspect",
-                &json!({"source": "proc main() { let x: i32 = true; }", "line": 1}),
+                &json!({"source": "proc main() { let x: @i32 = true; }", "line": 1}),
             ),
         ]);
         let parsed =
@@ -438,7 +439,7 @@ proc main() {
         let (ok, _, stderr) = run(&["inspect", path, "0"]);
         assert!(!ok && stderr.contains("not a line"), "{stderr}");
 
-        fs::write(&file, "proc main() {\n    let x: i32 = true;\n}\n").unwrap();
+        fs::write(&file, "proc main() {\n    let x: @i32 = true;\n}\n").unwrap();
         let (ok, stdout, stderr) = run(&["inspect", path, "2"]);
         assert!(
             !ok && stdout.is_empty() && stderr.contains("error[E0312]"),

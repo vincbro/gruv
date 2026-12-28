@@ -1,11 +1,11 @@
 // exit: 5
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-func radius(shape: &Shape) i32 {
+func radius(shape: &Shape) @i32 {
     match shape {
         Shape::Circle(r) => { return r.copy(); }
         Shape::Square(s) => { return s.copy(); }
@@ -13,7 +13,7 @@ func radius(shape: &Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Square(2);
     match &a {
         Shape::Circle(r) => { return 1; }

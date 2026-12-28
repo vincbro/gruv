@@ -1,0 +1,8 @@
+// error: E0417
+proc double(n: i32) @i32 {
+    return n + n;
+}
+
+proc main() @i32 {
+    return double(2);
+}

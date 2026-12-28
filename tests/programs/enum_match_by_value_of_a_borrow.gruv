@@ -1,11 +1,11 @@
 // error: `shape` is a borrow, so it cannot be moved
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-func radius(shape: &Shape) i32 {
+func radius(shape: &Shape) @i32 {
     match @shape {
         Shape::Circle(r) => { return r.copy(); }
         Shape::Square(s) => { return s.copy(); }
@@ -13,6 +13,6 @@ func radius(shape: &Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }

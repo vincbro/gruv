@@ -4,7 +4,7 @@ struct Config {
 }
 Config has Copy;
 
-proc main() i32 {
+proc main() @i32 {
     let config = #Config { x: 4 };
     let mine = mut config.copy();
     mine.x += 5;

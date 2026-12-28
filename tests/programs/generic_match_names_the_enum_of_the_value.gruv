@@ -9,8 +9,8 @@ enum Either<L, R> {
     Right(R),
 }
 
-proc main() i32 {
-    let q: Opt<i32> = Opt::None;
+proc main() @i32 {
+    let q: @Opt<@i32> = Opt::None;
     match &q {
         Either::Left(n) => { return 1; }
         Either::Right(b) => { return 2; }

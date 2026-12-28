@@ -4,7 +4,7 @@ enum Maybe<T> {
     Nothing,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let m = Maybe::Just(2);
     match @m {
         Maybe::Just(n) => { return n.copy(); }

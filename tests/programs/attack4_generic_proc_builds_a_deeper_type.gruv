@@ -1,9 +1,9 @@
 // exit: 4
-proc outer<T>(a: T) Maybe<Maybe<T>> {
+proc outer<T>(a: T) @Maybe<@Maybe<T>> {
     return Maybe::Some(Maybe::Some(a));
 }
 
-proc main() i32 {
+proc main() @i32 {
     let m = outer(4);
     match @m {
         Maybe::Some(inner) => {

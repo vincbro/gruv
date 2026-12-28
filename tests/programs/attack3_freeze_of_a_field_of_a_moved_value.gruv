@@ -2,7 +2,7 @@
 struct P { x: @i32, }
 proc eat(p: @P) { }
 
-proc main() i32 {
+proc main() @i32 {
     let p = P { x: 1 };
     eat(@p);
     let f = #p.x;

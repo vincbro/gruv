@@ -126,7 +126,7 @@ mod tests {
         let file = folder.join("main.gruv");
         fs::write(
             &file,
-            "proc first() { let x = nothing; }\nproc second() { let y: i32 = true; }\nproc main() { }\n",
+            "proc first() { let x = nothing; }\nproc second() { let y: @i32 = true; }\nproc main() { }\n",
         )
         .unwrap();
         file
@@ -144,7 +144,7 @@ mod tests {
             "the first error is first: {stderr}"
         );
         assert!(
-            lines[1].ends_with("main.gruv:2:30: expected `i32`, found `bool`"),
+            lines[1].ends_with("main.gruv:2:31: expected `i32`, found `bool`"),
             "the second proc is checked too: {stderr}"
         );
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
@@ -164,7 +164,7 @@ mod tests {
                 "{stderr}"
             );
             assert!(
-                lines[1].starts_with("error[E0312]: ") && lines[1].contains("main.gruv:2:30: "),
+                lines[1].starts_with("error[E0312]: ") && lines[1].contains("main.gruv:2:31: "),
                 "{stderr}"
             );
             assert!(!stderr.contains("Error:"), "{command}: {stderr}");
@@ -195,20 +195,20 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         fs::write(
             folder.join("shapes.gruv"),
-            "pub proc one() i32 { return 1; }\n",
+            "pub proc one() @i32 { return 1; }\n",
         )
         .unwrap();
         let main = folder.join("main.gruv");
         fs::write(
             &main,
-            "import shapes;\nproc main() i32 { return shapes.one(); }\n",
+            "import shapes;\nproc main() @i32 { return shapes.one(); }\n",
         )
         .unwrap();
         let output = gruv().arg("run").arg(&main).output().unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(1), "{stderr}");
         assert!(
-            stderr.contains("main.gruv:2:26: unknown variable `shapes`"),
+            stderr.contains("main.gruv:2:27: unknown variable `shapes`"),
             "{stderr}"
         );
         assert_eq!(stderr.lines().count(), 1, "{stderr}");
@@ -294,7 +294,7 @@ mod tests {
         let file = folder.join("main.gruv");
         fs::write(
             &file,
-            "proc twice(a: i32) i32 {\n    return a * 2;\n}\n\nproc main() { }\n",
+            "proc twice(a: @i32) @i32 {\n    return a * 2;\n}\n\nproc main() { }\n",
         )
         .unwrap();
         let by_name = gruv()

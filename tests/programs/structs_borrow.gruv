@@ -4,11 +4,11 @@ struct Point {
     y: @i32,
 }
 
-proc area(p: &Point) i32 {
+proc area(p: &Point) @i32 {
     return p.x * p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3, y: 4 };
     let first = area(&p);
     let second = area(&p);

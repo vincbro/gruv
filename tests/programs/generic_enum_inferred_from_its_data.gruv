@@ -4,7 +4,7 @@ enum Opt<T> {
     None,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let q = Opt::Some(5);
     match &q {
         Opt::Some(v) => { return v.copy(); }

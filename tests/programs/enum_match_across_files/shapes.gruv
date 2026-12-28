@@ -1,8 +1,8 @@
 pub enum Shape {
-    Square(i32),
+    Square(@i32),
     Empty,
 }
 
-pub proc make(n: i32) Shape {
+pub proc make(n: @i32) @Shape {
     return Shape::Square(n.copy());
 }

@@ -23,11 +23,11 @@ struct Point {
     y: @i32,
 }
 
-proc sum(p: &Point) i32 {
+proc sum(p: &Point) @i32 {
     return p.x + p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3, y: 4 };
     return sum(&p);
 }
@@ -50,11 +50,11 @@ pub struct Rect {
     h: @i32,
 }
 
-pub proc make(w: i32, h: i32) Rect {
+pub proc make(w: @i32, h: @i32) @Rect {
     return Rect { w: w.copy(), h: h.copy() };
 }
 
-pub proc area(r: &Rect) i32 {
+pub proc area(r: &Rect) @i32 {
     return r.w * r.h;
 }
 ```
@@ -63,7 +63,7 @@ pub proc area(r: &Rect) i32 {
 // exit: 12
 import shapes;
 
-proc main() i32 {
+proc main() @i32 {
     let r = shapes::make(3, 4);
     return shapes::area(&r);
 }
@@ -75,22 +75,22 @@ proc main() i32 {
 
 ```gruv
 // before
-func twice(n: i32) i32 {
+func twice(n: @i32) @i32 {
     return n + n;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return twice(2);
 }
 ```
 
 ```gruv
 // after
-proc twice(n: i32) i32 {
+proc twice(n: @i32) @i32 {
     return n.copy() + n.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     return twice(2);
 }
 ```
@@ -108,7 +108,7 @@ Three patterns come up all the time, so learn them first:
 - Operators read in place, so `x = x + 1;`, `a * b` and `n < 10` need no mark.
 - Any other value is marked at every use: `@p`, `&p`, `&mut p`, `p.copy()`.
 
-A return type needs no `@`: `proc make() Rect` and `proc make() @Rect` are the same, and the primer writes the short form. A parameter of a number type is owned too (`n: i32` means `n: @i32`).
+Every written type says how its value is held: `@` owned, `&` borrowed, `#` frozen. A return type, a parameter, a field, a `let` annotation and a type argument are all written with it, numbers too (`n: @i32`, `let mut at: @usize = 0;`, `Maybe<@i32>`), and a bare one is `E0417`. A type parameter (`T`) and a pointer (`*c::void`) are the exceptions.
 
 A value that is not a plain number is never used bare. Every use says what happens to it:
 
@@ -121,7 +121,7 @@ A value that is not a plain number is never used bare. Every use says what happe
 
 The same goes for numbers, which are values like any other: `let b = a;` is an error (`E0341`), write `let b = a.copy();` or `let b = @a;`. Arithmetic and comparisons read in place and need no mark: `a + 1`, `n * factorial(n.copy() - 1)`. A fresh value such as `n - 1` or `5` needs none either.
 
-- A parameter `p: @Point` owns the value (for numbers a bare `u32` means `@u32`), `&Point` and `&mut Point` borrow it. The caller repeats the mark at the call: `eat(@p)`, `look(&p)`, `poke(&mut p)`. A missing or wrong mark is an error (`E0352`, `E0353`).
+- A parameter `p: @Point` owns the value (a number too: `n: @u32`), `&Point` and `&mut Point` borrow it. The caller repeats the mark at the call: `eat(@p)`, `look(&p)`, `poke(&mut p)`. A missing or wrong mark is an error (`E0352`, `E0353`).
 - A borrow lasts for one call. `let view = &p;`, a field of type `&T` and a proc that returns `&T` are errors for now.
 - Moves are tracked through branches and loops: moved in one branch means moved afterwards, and moving a variable inside a loop is an error unless the loop ends there.
 - Assigning a new value to a `let mut` variable brings a moved one back.
@@ -137,12 +137,12 @@ A variant is always written with its enum, to make it and to look at it. A varia
 ```gruv
 // exit: 6
 enum Shape {
-    Circle(i32),
-    Rect(i32, i32),
+    Circle(@i32),
+    Rect(@i32, @i32),
     Empty,
 }
 
-func area(shape: &Shape) i32 {
+func area(shape: &Shape) @i32 {
     match shape {
         Shape::Circle(r) => { return 3 * r.copy() * r.copy(); }
         Shape::Rect(w, h) => { return w.copy() * h.copy(); }
@@ -150,7 +150,7 @@ func area(shape: &Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Rect(2, 3);
     if &a is Shape::Circle(r) {
         return 1;
@@ -179,14 +179,14 @@ proc keep<T>(a: T) T {
     return a;
 }
 
-proc find(key: i32) Maybe<i32> {
+proc find(key: @i32) @Maybe<@i32> {
     if key == 1 {
         return Maybe::Some(4);
     }
     return Maybe::None;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 1, second: true };
     let found = find(1);
     match &found {
@@ -205,20 +205,20 @@ proc main() i32 {
 `value?` is the data of the `Some` or the `Ok`, and a `None` or an `Err` ends the proc right there with the same `None` or `Err`, so the proc returns the same kind (`Maybe` or `Result`) with the same error type: nothing is converted (`E0411`). It works on a call or on a moved variable (`@r?`), and nowhere else (`E0410`, an enum of your own too). It is an exit like `return`: whatever the proc still owns has to be freed, moved or leaked on that path or deferred (`E0400`, naming the `?`), and the `defer`s run. A `?` cannot follow an operand in the same expression that holds an owner built earlier (`take(make(), count()?)` is `E0412`): bind it with `let` first. A `?` cannot be in a deferred block (`E0407`).
 
 ```gruv
-proc half(n: i32) @Result<i32, i32> {
+proc half(n: @i32) @Result<@i32, @i32> {
     if n % 2 == 1 {
         return Result::Err(n.copy());
     }
     return Result::Ok(n / 2);
 }
 
-proc quarter(n: i32) @Result<i32, i32> {
+proc quarter(n: @i32) @Result<@i32, @i32> {
     let h = half(n.copy())?;
     let q = half(h.copy())?;
     return Result::Ok(q.copy());
 }
 
-proc main() i32 {
+proc main() @i32 {
     let n = half(7)? (odd) {
         out odd.copy() + 100;
     };
@@ -242,7 +242,7 @@ raw {
     #include <stdio.h>
 }
 
-raw print_int(n: i32) {
+raw print_int(n: @i32) {
     printf("%d\n", n);
 }
 

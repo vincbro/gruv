@@ -118,17 +118,17 @@ mod tests {
     }
 
     const PLAYER: &str = "pub struct Player { hp: @mut i32, }\n\
-                          pub proc spawn(hp: i32) Player {\n    return Player { hp: hp };\n}\n";
+                          pub proc spawn(hp: @i32) @Player {\n    return Player { hp: hp };\n}\n";
     /// Line 2 has an emoji, which takes two UTF-16 units, before the error: the error is at
     /// `missing`, which is at column 52 of characters and 53 of units.
-    const BROKEN: &str = "import player;\nproc main() i32 {\n    let s = \"😀é\"; let p = player::spawn(1); let n = missing;\n    let q = s.copy();\n    return 0;\n}\n";
+    const BROKEN: &str = "import player;\nproc main() @i32 {\n    let s = \"😀é\"; let p = player::spawn(1); let n = missing;\n    let q = s.copy();\n    return 0;\n}\n";
 
     #[test]
     fn an_editor_gets_errors_hover_and_definitions_and_shuts_the_server_down() {
         let folder = folder("session");
         let (main, player) = (folder.join("main.gruv"), folder.join("player.gruv"));
         fs::write(&player, PLAYER).unwrap();
-        fs::write(&main, "proc main() i32 { return 0; }\n").unwrap();
+        fs::write(&main, "proc main() @i32 { return 0; }\n").unwrap();
         let mut client = Client::start();
         let params = json!({"processId": null, "capabilities": {}, "rootUri": null});
         let init = client.request(1, "initialize", &params);
@@ -196,7 +196,10 @@ mod tests {
         assert!(shown.contains("let s: &c::char"), "{shown}");
         let hover = client.at(3, "textDocument/hover", main, 2, 36);
         let shown = hover["contents"]["value"].as_str().unwrap();
-        assert!(shown.contains("pub proc spawn(hp: i32) Player"), "{shown}");
+        assert!(
+            shown.contains("pub proc spawn(hp: @i32) @Player"),
+            "{shown}"
+        );
 
         let across = client.at(4, "textDocument/definition", main, 2, 36);
         assert_eq!(across["uri"], uri(player));
@@ -212,13 +215,13 @@ mod tests {
     }
 
     /// Line 3 forgets `p`, and line 8 frees `q` in a `defer`.
-    const OWNERS: &str = "raw {\n    #include <stdlib.h>\n}\nraw alloc(n: usize) @*c::void {\n    return malloc(n);\n}\nproc main() {\n    let p = alloc(4);\n    let q = alloc(4);\n    defer @q.free();\n}\n";
+    const OWNERS: &str = "raw {\n    #include <stdlib.h>\n}\nraw alloc(n: @usize) @*c::void {\n    return malloc(n);\n}\nproc main() {\n    let p = alloc(4);\n    let q = alloc(4);\n    defer @q.free();\n}\n";
 
     #[test]
     fn a_forgotten_owner_is_a_diagnostic_and_a_deferred_name_has_a_definition() {
         let folder = folder("owners");
         let main = folder.join("main.gruv");
-        fs::write(&main, "proc main() i32 { return 0; }\n").unwrap();
+        fs::write(&main, "proc main() @i32 { return 0; }\n").unwrap();
         let mut client = Client::start();
         let params = json!({"processId": null, "capabilities": {}, "rootUri": null});
         client.request(1, "initialize", &params);

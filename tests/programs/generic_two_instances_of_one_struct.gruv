@@ -4,7 +4,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Pair { first: 1, second: 2 };
     let b = Pair { first: true, second: 3 };
     if b.first {

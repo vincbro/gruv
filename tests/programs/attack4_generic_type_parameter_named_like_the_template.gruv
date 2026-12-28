@@ -3,7 +3,7 @@ struct Box<Box> {
     inner: Box,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = Box { inner: 3 };
     return b.inner.copy();
 }

@@ -5,7 +5,7 @@ struct Pair<A, B> {
 }
 
 struct List<T> {
-    rest: Pair<List<T>, i32>,
+    rest: @Pair<@List<T>, @i32>,
 }
 
 proc main() i32 {

@@ -3,11 +3,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 4 };
     let mut a = 0;
     if true {

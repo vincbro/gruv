@@ -18,16 +18,16 @@ proc level_up(player: &mut Player) {
     player.stats.level += 1;
 }
 
-proc power(player: &Player) i32 {
+proc power(player: &Player) @i32 {
     return player.stats.level * player.stats.strength;
 }
 
 // Takes ownership, so the caller has to give the player away with `@`.
-proc retire(player: @Player) i32 {
+proc retire(player: @Player) @i32 {
     return player.id.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let hero = mut new(7, 10);
     hero.level_up();
     hero.level_up();

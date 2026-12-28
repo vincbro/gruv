@@ -1,7 +1,7 @@
 // exit: 1
-proc main() i32 {
-    let a: u32 = 4000000000;
-    let b: u32 = 1;
+proc main() @i32 {
+    let a: @u32 = 4000000000;
+    let b: @u32 = 1;
     if a > b {
         return 1;
     }

@@ -1,11 +1,11 @@
 // exit: 2
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 
-func f(e: &E) i32 {
+func f(e: &E) @i32 {
     match e {
         E::A(n) => { return 1; }
         E::B(n) => { return 2; }
@@ -13,7 +13,7 @@ func f(e: &E) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let e = E::B(0);
     return f(&e);
 }

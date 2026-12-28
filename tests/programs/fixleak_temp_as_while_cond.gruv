@@ -3,7 +3,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(n: usize) @*c::void {
+raw alloc(n: @usize) @*c::void {
     return calloc(n, 1);
 }
 

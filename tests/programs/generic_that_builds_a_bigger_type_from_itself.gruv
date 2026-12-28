@@ -5,7 +5,7 @@ struct Pair<A, B> {
 }
 
 struct Grow<T> {
-    deeper: Grow<Pair<T, T>>,
+    deeper: @Grow<@Pair<T, T>>,
 }
 
 proc main() i32 {

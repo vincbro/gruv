@@ -3,11 +3,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) bool {
+proc eat(p: @Point) @bool {
     return true;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     while eat(@p) {
         return 1;

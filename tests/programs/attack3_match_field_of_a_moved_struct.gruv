@@ -1,7 +1,7 @@
 // error: `h` was moved and cannot be used
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 struct H { e: @E, }

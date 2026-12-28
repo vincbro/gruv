@@ -4,11 +4,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc twice<T>(a: T) Pair<T, T> {
+proc twice<T>(a: T) @Pair<T, T> {
     return Pair { first: a, second: a };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = twice(3);
     return 0;
 }

@@ -9,11 +9,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc wrap<A, B>(a: @A, b: @B) Pair<A, B> {
+proc wrap<A, B>(a: @A, b: @B) @Pair<A, B> {
     return Pair { first: @a, second: @b };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let w = wrap(3, true);
     let v = wrap(true, 5);
     return w.first + v.second;

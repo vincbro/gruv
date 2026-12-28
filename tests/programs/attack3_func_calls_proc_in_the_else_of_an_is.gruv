@@ -1,6 +1,6 @@
 // error: a `func` cannot call the proc `log`
 enum Cell {
-    Full(i32),
+    Full(@i32),
     Empty,
 }
 

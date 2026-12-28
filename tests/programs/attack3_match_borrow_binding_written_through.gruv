@@ -1,6 +1,6 @@
 // error: `n` is a borrow, assign to one of its fields instead
 enum E {
-    A(i32),
+    A(@i32),
     B,
 }
 

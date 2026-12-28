@@ -3,6 +3,6 @@ proc same<T>(a: @T, b: @T) T {
     return @a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return same(1, true);
 }

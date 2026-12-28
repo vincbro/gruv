@@ -3,11 +3,11 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(n: usize) @*c::void {
+raw alloc(n: @usize) @*c::void {
     return calloc(n, 1);
 }
 
-proc same() bool {
+proc same() @bool {
     return alloc(4) != alloc(4);
 }
 

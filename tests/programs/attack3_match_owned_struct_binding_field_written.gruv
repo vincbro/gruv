@@ -1,7 +1,7 @@
 // error: `p` is read-only here
 struct P { x: @mut i32, }
 enum E {
-    A(P),
+    A(@P),
     B,
 }
 

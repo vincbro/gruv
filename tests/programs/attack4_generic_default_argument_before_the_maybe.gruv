@@ -6,7 +6,7 @@ proc unwrap_or<T>(d: T, m: @Maybe<T>) T {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = unwrap_or(5, Maybe::None);
     return a.copy();
 }

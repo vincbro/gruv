@@ -4,7 +4,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-func sum(p: #Pair<i32, *c::void>) i32 {
+func sum(p: #Pair<@i32, *c::void>) i32 {
     return 1;
 }
 

@@ -3,7 +3,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
@@ -11,7 +11,7 @@ raw release(p: *c::void) {
     free(p);
 }
 
-raw first(p: &Buffer) i32 {
+raw first(p: &Buffer) @i32 {
     return ((uint8_t *)p->data)[0] + 5;
 }
 
@@ -19,7 +19,7 @@ struct Buffer {
     data: @*c::void,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let buffer = Buffer { data: alloc(4) };
     let got = first(&buffer);
     @buffer.free();

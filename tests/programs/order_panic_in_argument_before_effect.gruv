@@ -3,12 +3,12 @@ raw {
     #include <stdio.h>
 }
 
-raw loud(n: i32) i32 {
+raw loud(n: @i32) @i32 {
     printf("loud\n");
     return n;
 }
 
-proc pair(a: i32, b: i32) i32 {
+proc pair(a: @i32, b: @i32) @i32 {
     return a + b;
 }
 

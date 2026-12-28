@@ -3,15 +3,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(n: usize) @*c::void {
+raw alloc(n: @usize) @*c::void {
     return calloc(n, 1);
 }
 
-raw put(p: &*c::void, v: u8) {
+raw put(p: &*c::void, v: @u8) {
     *(uint8_t *)*p = v;
 }
 
-raw get(p: &*c::void) u8 {
+raw get(p: &*c::void) @u8 {
     return *(uint8_t *)*p;
 }
 
@@ -19,7 +19,7 @@ raw close(p: @*c::void) {
     free(p);
 }
 
-proc make() @Result<@*c::void, i32> {
+proc make() @Result<@*c::void, @i32> {
     let x = alloc(4);
     defer (&output) {
         @x.free();

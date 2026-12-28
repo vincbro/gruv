@@ -1,1 +1,1 @@
-pub proc five() i32 { return 5; }
+pub proc five() @i32 { return 5; }

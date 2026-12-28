@@ -2,6 +2,6 @@ pub struct Box<T> {
     inner: T,
 }
 
-pub proc make() Box<i32> {
+pub proc make() @Box<@i32> {
     return Box { inner: 1 };
 }

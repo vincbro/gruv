@@ -9,12 +9,12 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc some<T>(a: @T) Opt<T> {
+proc some<T>(a: @T) @Opt<T> {
     return Opt::Some(@a);
 }
 
-proc main() i32 {
-    let x = some<u8>(9);
+proc main() @i32 {
+    let x = some<@u8>(9);
     if &x is Opt::Some(n) {
         return 9;
     }

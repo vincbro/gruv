@@ -1,7 +1,7 @@
 // exit: 31
 import a;
 import b;
-proc main() i32 {
+proc main() @i32 {
     let x = a::make();
     let y = b::make();
     return a::get(&x) + b::get(&y);

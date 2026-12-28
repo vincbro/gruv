@@ -1,6 +1,6 @@
 // panic: integer overflow
 enum E {
-    A(i32),
+    A(@i32),
     B,
 }
 

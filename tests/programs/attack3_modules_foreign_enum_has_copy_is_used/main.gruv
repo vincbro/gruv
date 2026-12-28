@@ -1,7 +1,7 @@
 // exit: 4
 import shapes;
 
-proc main() i32 {
+proc main() @i32 {
     let s = shapes::Shape::Square(2);
     let c = s.copy();
     return shapes::side(&s) + shapes::side(&c);

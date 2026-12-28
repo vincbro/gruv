@@ -6,15 +6,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw put(p: &*c::void, value: u8) {
+raw put(p: &*c::void, value: @u8) {
     *(uint8_t *)*p = value;
 }
 
-raw get(p: &*c::void) u8 {
+raw get(p: &*c::void) @u8 {
     return *(uint8_t *)*p;
 }
 
@@ -29,7 +29,7 @@ proc load() @Config {
     return Config { table: @table, scale: 7 };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let config = load();
     let answer = get(&config.table) * config.scale.copy();
     // read until the program ends, so there is nothing to free it for

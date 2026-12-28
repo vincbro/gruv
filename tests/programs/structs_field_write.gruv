@@ -4,7 +4,7 @@ struct Point {
     y: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = mut Point { x: 3, y: 4 };
     p.x = 5;
     p.x += p.y;

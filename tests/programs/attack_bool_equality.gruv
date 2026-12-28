@@ -1,5 +1,5 @@
 // exit: 1
-proc main() i32 {
+proc main() @i32 {
     let a = true;
     let b = 1 < 2;
     if a == b && a != false { return 1; }

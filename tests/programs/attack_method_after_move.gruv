@@ -3,24 +3,24 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc peek(p: &Point) i32 {
+proc peek(p: &Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3 };
     let a = @p.consume();
     return p.get() + a;
 }
 
-proc consume(p: @Point) i32 {
+proc consume(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc get(p: &Point) i32 {
+proc get(p: &Point) @i32 {
     return p.x.copy();
 }

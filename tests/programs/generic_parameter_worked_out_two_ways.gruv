@@ -4,7 +4,7 @@ struct Twin<A> {
     second: A,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Twin { first: 1, second: true };
     return 0;
 }

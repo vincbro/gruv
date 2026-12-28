@@ -3,11 +3,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc peek(p: &Point) i32 {
+proc peek(p: &Point) @i32 {
     return p.x.copy();
 }
 
@@ -15,7 +15,7 @@ struct Wrap {
     inner: @Point,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3 };
     let w = Wrap { inner: @p };
     return p.x + w.inner.x;

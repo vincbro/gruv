@@ -2,14 +2,14 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
 enum Count {
-    N(i32),
+    N(@i32),
 }
 
-func inc(c: @Count) Count {
+func inc(c: @Count) @Count {
     match @c {
         Count::N(n) => { return Count::N(n + 1); }
     }

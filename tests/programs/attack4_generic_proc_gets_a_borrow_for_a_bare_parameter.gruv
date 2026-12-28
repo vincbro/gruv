@@ -3,7 +3,7 @@ proc keep<T>(a: T) T {
     return a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = 3;
     let y = keep(&x);
     return 0;

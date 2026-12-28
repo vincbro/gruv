@@ -1,5 +1,5 @@
 // exit: 8
-proc main() i32 {
+proc main() @i32 {
     let mut sum = 0;
     let mut i = 0;
     while i < 5 : (i += 1) {

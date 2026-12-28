@@ -1,19 +1,19 @@
 // exit: 9
-raw widen(n: c::uint8_t) c::int64_t {
+raw widen(n: @c::uint8_t) @c::int64_t {
     return n * 3;
 }
 
-raw narrow(n: c::int64_t) c::int32_t {
+raw narrow(n: @c::int64_t) @c::int32_t {
     return (int32_t)n;
 }
 
-proc main() i32 {
-    let a: c::uint8_t = byte();
-    let b: c::int64_t = widen(a.copy());
-    let c: c::int32_t = narrow(b.copy());
+proc main() @i32 {
+    let a: @c::uint8_t = byte();
+    let b: @c::int64_t = widen(a.copy());
+    let c: @c::int32_t = narrow(b.copy());
     return 9;
 }
 
-raw byte() c::uint8_t {
+raw byte() @c::uint8_t {
     return 3;
 }

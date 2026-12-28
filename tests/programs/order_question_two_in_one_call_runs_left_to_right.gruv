@@ -4,11 +4,11 @@ raw {
     #include <stdio.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw say(c: i32) {
+raw say(c: @i32) {
     putchar(c);
 }
 
@@ -25,21 +25,21 @@ proc make() @Buf {
     return Buf { data: @data };
 }
 
-proc pick(fail: bool) @Result<i32, i32> {
+proc pick(fail: @bool) @Result<@i32, @i32> {
     if fail {
         return Result::Err(7);
     }
     return Result::Ok(5);
 }
 
-proc make_or(fail: bool) @Result<Buf, i32> {
+proc make_or(fail: @bool) @Result<@Buf, @i32> {
     if fail {
         return Result::Err(9);
     }
     return Result::Ok(make());
 }
 
-proc code(r: @Result<i32, i32>) i32 {
+proc code(r: @Result<@i32, @i32>) @i32 {
     match @r {
         Result::Ok(v) => {
             return v.copy();
@@ -50,29 +50,29 @@ proc code(r: @Result<i32, i32>) i32 {
     }
 }
 
-raw mark(c: i32) { putchar(c); }
+raw mark(c: @i32) { putchar(c); }
 
-proc g() @Result<i32, i32> {
+proc g() @Result<@i32, @i32> {
     mark(103);
     return Result::Ok(1);
 }
 
-proc h() @Result<i32, i32> {
+proc h() @Result<@i32, @i32> {
     mark(104);
     return Result::Ok(2);
 }
 
-proc f(a: i32, b: i32) i32 {
+proc f(a: @i32, b: @i32) @i32 {
     mark(102);
     return a + b;
 }
 
-proc run() @Result<i32, i32> {
+proc run() @Result<@i32, @i32> {
     let n = f(g()?, h()?);
     return Result::Ok(n.copy());
 }
 
-proc main() i32 {
+proc main() @i32 {
     let r = run();
     say(120);
     end();

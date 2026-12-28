@@ -3,11 +3,11 @@ raw {
     #include <stdlib.h>
     #include <stdbool.h>
 }
-raw alloc(bytes: usize) *c::void { return malloc(bytes); }
+raw alloc(bytes: @usize) *c::void { return malloc(bytes); }
 raw release(p: *c::void) { free(p); }
 
-raw is_big(n: u32) bool { return n > 100; }
-proc main() i32 {
+raw is_big(n: @u32) @bool { return n > 100; }
+proc main() @i32 {
     if is_big(500) && !is_big(5) { return 3; }
     return 0;
 }

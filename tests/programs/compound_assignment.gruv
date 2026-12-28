@@ -1,5 +1,5 @@
 // exit: 3
-proc main() i32 {
+proc main() @i32 {
     let mut x = 10;
     x -= 2;
     x *= 5;

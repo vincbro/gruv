@@ -1,6 +1,6 @@
 // exit: 1
-proc main() i32 {
-    let inner: Maybe<i32> = Maybe::None;
+proc main() @i32 {
+    let inner: @Maybe<@i32> = Maybe::None;
     let outer = Maybe::Some(@inner);
     match @outer {
         Maybe::Some(m) => {

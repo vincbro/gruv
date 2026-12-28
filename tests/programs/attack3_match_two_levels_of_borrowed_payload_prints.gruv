@@ -2,19 +2,19 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 struct In { e: @E, }
 enum Out {
-    Has(In),
+    Has(@In),
     Empty,
 }
-func dig(o: &Out) i32 {
+func dig(o: &Out) @i32 {
     match o {
         Out::Has(i) => {
             match &i.e {

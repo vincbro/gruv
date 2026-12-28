@@ -85,6 +85,8 @@ A struct is made with a literal that names every field once, as in `Stats { leve
 
 ## Ownership and borrowing
 
+Every written type says how its value is held: `@u32` for an owned one, `&User` for a borrow, `#Config` for a frozen one. This goes for numbers too (`let mut at: @usize = 0;`), and a bare type is an error (`E0417`). The only types that are written bare are a type parameter, which stands for a whole written type (`a: T`), and a pointer for now (`*c::void`). The mark is there so a reader, human or model, never has to know a default.
+
 Nothing is passed as a bare named value. Code passes a borrow, moves ownership or passes a fresh value, such as a literal or a function result.
 
 | Written | Meaning | Requires |
@@ -478,24 +480,30 @@ gruv run      # build and run
 gruv test     # run tests
 gruv fmt      # format code
 gruv lint     # lint code
-gruv tree     # show the dependency tree
+gruv tree     # show the dependency tree of ores
+gruv dep      # show how modules import and use each other (proposed)
 ```
 
-An ore is a package. Its layout:
+`gruv lint` is meant to be strict by default, with one way to format and no settings that loosen it, so code written by different people and models looks alike. Neither `gruv fmt` nor `gruv lint` is built yet (see the toolchain spec).
+
+An ore is a package. Any repository with a `build.gruv` is one, as in Go: there is no publish step, and a version is a git tag. None of this is built yet, and the draft's details are in [`toolchain-spec.md`](../toolchain-spec.md). The proposed layout:
 
 ```text
 json/
-  ore.toml       # name, version, dependencies
-  ore.lock       # exact resolved versions
+  build.gruv     # what the ore is: name, entry point, dependencies
+  ore.toml       # resolved versions, checksums and trust
+  gruv.toml      # the repository's rules
   src/
     main.gruv
     parser.gruv  # accessed as parser::
 ```
 
+`build.gruv` has two phases. A `func` describes the ore and is always safe to run. A `proc` that builds, fetches or generates things runs only for an ore you have trusted in your `ore.toml`. An ore you have not trusted can only describe itself.
+
 | Concept | Name |
 | --- | --- |
 | Package | ore |
-| Package registry | the Lode |
+| Package index (optional, proposed) | the Lode |
 | Workspace (several ores in one repository, proposed) | mine |
 | Dependency tree | veins |
 | Local cache | stockpile |

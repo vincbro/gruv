@@ -1,6 +1,6 @@
 // exit: 0
 enum Shape {
-    Circle(i32),
+    Circle(@i32),
     Empty,
 }
 

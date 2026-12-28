@@ -1,10 +1,10 @@
 // exit: 1
-proc make<T>() Maybe<T> {
+proc make<T>() @Maybe<T> {
     return Maybe::None;
 }
 
-proc main() i32 {
-    let a = make<i32>();
+proc main() @i32 {
+    let a = make<@i32>();
     if &a is Maybe::None {
         return 1;
     }

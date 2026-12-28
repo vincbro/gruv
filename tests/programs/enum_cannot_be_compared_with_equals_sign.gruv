@@ -4,7 +4,7 @@ enum Light {
     Green,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Light::Red;
     let b = Light::Green;
     if a == b {

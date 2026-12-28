@@ -4,10 +4,10 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc grow<T>(n: i32) {
-    grow<Pair<T, T>>(n.copy());
+proc grow<T>(n: @i32) {
+    grow<@Pair<T, T>>(n.copy());
 }
 
 proc main() {
-    grow<i32>(1);
+    grow<@i32>(1);
 }

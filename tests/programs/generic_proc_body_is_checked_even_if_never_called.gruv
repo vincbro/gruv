@@ -3,6 +3,6 @@ proc broken<T>(a: @T) T {
     return missing;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }

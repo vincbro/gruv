@@ -1,10 +1,10 @@
 // error: contains itself
 enum A {
-    X(B),
+    X(@B),
     Y,
 }
 enum B {
-    X(A),
+    X(@A),
     Y,
 }
 

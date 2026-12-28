@@ -1,9 +1,9 @@
 // exit: 4
 enum Only {
-    One(i32),
+    One(@i32),
 }
 
-proc main() i32 {
+proc main() @i32 {
     let o = Only::One(4);
     match @o {
         Only::One(n) => { return n.copy(); }

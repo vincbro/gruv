@@ -2,15 +2,15 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
 enum Cell {
-    Full(i32),
+    Full(@i32),
     Empty,
 }
 
-func fill(c: @Cell) Cell {
+func fill(c: @Cell) @Cell {
     match @c {
         Cell::Full(n) => { return Cell::Full(n + 8); }
         Cell::Empty => { return Cell::Full(8); }

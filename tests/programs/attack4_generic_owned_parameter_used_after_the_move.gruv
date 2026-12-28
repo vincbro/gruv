@@ -8,7 +8,7 @@ proc both<T>(a: @T) @T {
     return @a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = both(1);
     return 0;
 }

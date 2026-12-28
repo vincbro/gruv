@@ -1,9 +1,9 @@
 pub enum Shape {
-    Square(i32),
+    Square(@i32),
     Empty,
 }
 
-pub func side(shape: &Shape) i32 {
+pub func side(shape: &Shape) @i32 {
     match shape {
         Shape::Square(s) => { return s.copy(); }
         Shape::Empty => { return 0; }

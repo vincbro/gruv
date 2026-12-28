@@ -210,8 +210,10 @@ pub(crate) enum Error {
         "{0}: the C text of a raw function names the parameter `{1}`, which is a C keyword. Rename it"
     )]
     CKeywordParam(Position, Box<str>),
-    #[error("{0}: a variable's type is written without `@` or `&`")]
-    LocalModifier(Position),
+    #[error(
+        "{0}: a variable owns its value, so its type is written `@T` or `#T`, never `&T` or `@mut T` (`let mut` makes it writable)"
+    )]
+    LocalBorrowType(Position),
     #[error("{0}: `.copy()` takes no arguments")]
     CopyArguments(Position),
     #[error("{0}: a `func` cannot call the proc `{1}`, make the caller a `proc` or `{1}` a `func`")]
@@ -365,6 +367,10 @@ pub(crate) enum Error {
     )]
     TryInFlight(Position),
     #[error(
+        "{0}: `{1}` has no `@`, `&` or `#`: write `@{1}` for a value that is owned, or `&{1}` for a borrow"
+    )]
+    BareType(Position, Box<str>),
+    #[error(
         "{0}: the handler block can reach its end: end it with `out value;`, or leave with `return`, `break` or `continue`"
     )]
     HandlerFallsThrough(Position),
@@ -465,7 +471,7 @@ impl Error {
             Self::StringNeedsBorrow(..) => Code::StringNeedsBorrow,
             Self::StringType(..) => Code::StringType,
             Self::CKeywordParam(..) => Code::CKeywordParam,
-            Self::LocalModifier(..) => Code::LocalModifier,
+            Self::LocalBorrowType(..) => Code::LocalBorrowType,
             Self::CopyArguments(..) => Code::CopyArguments,
             Self::FuncCallsProc(..) => Code::FuncCallsProc,
             Self::FuncMutBorrow(..) => Code::FuncMutBorrow,
@@ -507,6 +513,7 @@ impl Error {
             Self::TryOperand(..) => Code::TryOperand,
             Self::TryReturn(..) => Code::TryReturn,
             Self::TryInFlight(..) => Code::TryInFlight,
+            Self::BareType(..) => Code::BareType,
             Self::HandlerFallsThrough(..) => Code::HandlerFallsThrough,
             Self::OutOutside(..) => Code::OutOutside,
             Self::HandlerInHeader(..) => Code::HandlerInHeader,
@@ -600,7 +607,7 @@ impl Error {
             | Self::StringNeedsBorrow(position, ..)
             | Self::StringType(position, ..)
             | Self::CKeywordParam(position, ..)
-            | Self::LocalModifier(position, ..)
+            | Self::LocalBorrowType(position, ..)
             | Self::CopyArguments(position, ..)
             | Self::FuncCallsProc(position, ..)
             | Self::FuncMutBorrow(position, ..)
@@ -633,6 +640,7 @@ impl Error {
             | Self::TryOperand(position, ..)
             | Self::TryReturn(position, ..)
             | Self::TryInFlight(position, ..)
+            | Self::BareType(position, ..)
             | Self::HandlerFallsThrough(position, ..)
             | Self::OutOutside(position, ..)
             | Self::HandlerInHeader(position, ..)

@@ -1,11 +1,11 @@
 // exit: 4
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Square(4);
     if &a is Shape::Circle(r) {
         return r.copy();

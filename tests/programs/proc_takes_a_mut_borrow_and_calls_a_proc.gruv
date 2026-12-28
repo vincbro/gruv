@@ -12,7 +12,7 @@ proc twice(p: &mut Point) {
     bump(&mut p);
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = mut Point { x: 1 };
     twice(&mut p);
     return p.x.copy();

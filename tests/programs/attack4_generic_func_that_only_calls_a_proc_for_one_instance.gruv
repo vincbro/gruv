@@ -9,12 +9,12 @@ func f<T>(a: T) T {
     return a;
 }
 
-func g() i32 {
+func g() @i32 {
     shout();
     return 0;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = f(1);
     return g();
 }

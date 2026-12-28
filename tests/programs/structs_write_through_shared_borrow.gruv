@@ -7,6 +7,6 @@ proc poke(p: &Point) {
     p.x = 1;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }
