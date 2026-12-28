@@ -4,11 +4,11 @@ raw {
     #include <stdio.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw say(c: i32) {
+raw say(c: @i32) {
     putchar(c);
 }
 
@@ -25,21 +25,21 @@ proc make() @Buf {
     return Buf { data: @data };
 }
 
-proc pick(fail: bool) @Result<i32, i32> {
+proc pick(fail: @bool) @Result<@i32, @i32> {
     if fail {
         return Result::Err(7);
     }
     return Result::Ok(5);
 }
 
-proc make_or(fail: bool) @Result<Buf, i32> {
+proc make_or(fail: @bool) @Result<@Buf, @i32> {
     if fail {
         return Result::Err(9);
     }
     return Result::Ok(make());
 }
 
-proc code(r: @Result<i32, i32>) i32 {
+proc code(r: @Result<@i32, @i32>) @i32 {
     match @r {
         Result::Ok(v) => {
             return v.copy();
@@ -50,19 +50,19 @@ proc code(r: @Result<i32, i32>) i32 {
     }
 }
 
-raw mark(c: i32) { putchar(c); }
+raw mark(c: @i32) { putchar(c); }
 
-proc yes() @Result<bool, i32> {
+proc yes() @Result<@bool, @i32> {
     mark(97);
     return Result::Ok(true);
 }
 
-proc no() @Result<bool, i32> {
+proc no() @Result<@bool, @i32> {
     mark(98);
     return Result::Ok(false);
 }
 
-proc run() @Result<bool, i32> {
+proc run() @Result<@bool, @i32> {
     let first = false && yes()?;
     let second = true && no()?;
     let third = true || yes()?;

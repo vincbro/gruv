@@ -305,7 +305,7 @@ mod tests {
             "proc main() {",
             "}}}}",
             "proc main() { let x = ; }",
-            "proc main() { let x: i32 = true; }",
+            "proc main() { let x: @i32 = true; }",
             "struct { }",
             "struct S { a: @i32, a: @i32, }",
             "proc main() { while true { break; } continue; }",
@@ -385,7 +385,7 @@ mod tests {
         let long_line = format!("proc main() {{ let x = 1; }}{spaces}\n");
         let many = "proc main() {}\n".repeat(100_000);
         let deep = format!(
-            "proc main() i32 {{ return {}1{}; }}",
+            "proc main() @i32 {{ return {}1{}; }}",
             "(".repeat(200_000),
             ")".repeat(200_000)
         );
@@ -535,8 +535,8 @@ mod tests {
         let folder = folder("return-in-expression");
         let file = folder.join("main.gruv");
         let programs = [
-            "proc add(a: i32, b: i32) i32 { return a + b; }\nproc main() i32 {\n    let r = add(1, return 2);\n    return r.copy();\n}\n",
-            "proc main() i32 {\n    if 1 == return 3 {\n        return 1;\n    }\n    return 0;\n}\n",
+            "proc add(a: @i32, b: @i32) @i32 { return a + b; }\nproc main() @i32 {\n    let r = add(1, return 2);\n    return r.copy();\n}\n",
+            "proc main() @i32 {\n    if 1 == return 3 {\n        return 1;\n    }\n    return 0;\n}\n",
         ];
         for program in programs {
             fs::write(&file, program).unwrap();
@@ -574,7 +574,7 @@ mod tests {
         let folder = folder("huge-file");
         let file = folder.join("main.gruv");
         let deep = format!(
-            "proc main() i32 {{ return {}1{}; }}",
+            "proc main() @i32 {{ return {}1{}; }}",
             "(".repeat(200_000),
             ")".repeat(200_000)
         );
@@ -781,10 +781,10 @@ mod tests {
 
     #[test]
     fn lsp_reads_text_with_crlf_and_an_emoji_before_the_cursor() {
-        let crlf = "proc main() i32 {\r\n    let a = 1;\r\n    return a.copy();\r\n}\r\n";
+        let crlf = "proc main() @i32 {\r\n    let a = 1;\r\n    return a.copy();\r\n}\r\n";
         // line 1 has an emoji, which takes two units of UTF-16 each: `a` is at column 24
         let emoji =
-            "proc main() i32 {\n    let s = \"😀😀\"; let a = 1;\n    return a.copy();\n}\n";
+            "proc main() @i32 {\n    let s = \"😀😀\"; let a = 1;\n    return a.copy();\n}\n";
         let answers = lsp_session(&[
             open(crlf, 1),
             at(2, "textDocument/hover", 2, 11),
@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn lsp_publishes_every_error_with_the_columns_of_a_crlf_file() {
-        let text = "proc first() {\r\n    let x = nope;\r\n}\r\nproc main() {\r\n    let y: i32 = true;\r\n}\r\n";
+        let text = "proc first() {\r\n    let x = nope;\r\n}\r\nproc main() {\r\n    let y: @i32 = true;\r\n}\r\n";
         let answers = lsp_session(&[open(text, 1)]);
         let published = answers
             .iter()
@@ -922,7 +922,7 @@ mod tests {
     fn lsp_takes_a_huge_document() {
         let source = format!("proc main() {{ let x = 1; }}{}\n", " ".repeat(5_000_000));
         let deep = format!(
-            "proc main() i32 {{ return {}1{}; }}",
+            "proc main() @i32 {{ return {}1{}; }}",
             "(".repeat(200_000),
             ")".repeat(200_000)
         );

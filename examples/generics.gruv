@@ -12,12 +12,12 @@ proc keep<T>(a: T) T {
 }
 
 // `Pair<T, T>` is a type made of a parameter
-proc same<T>(p: &Pair<T, T>) i32 {
+proc same<T>(p: &Pair<T, T>) @i32 {
     return 1;
 }
 
 // `Maybe<i32>` is a generic enum from the prelude: a lookup that can miss
-proc find(key: i32) Maybe<i32> {
+proc find(key: @i32) @Maybe<@i32> {
     if key == 1 {
         return Maybe::Some(10);
     }
@@ -27,7 +27,7 @@ proc find(key: i32) Maybe<i32> {
     return Maybe::None;
 }
 
-proc halve(n: i32) Result<i32, i32> {
+proc halve(n: @i32) @Result<@i32, @i32> {
     if n % 2 == 0 {
         return Result::Ok(n / 2);
     }
@@ -35,7 +35,7 @@ proc halve(n: i32) Result<i32, i32> {
 }
 
 // a chain of two steps by hand: the first error ends it (there is no `?` yet)
-proc quarter(n: i32) Result<i32, i32> {
+proc quarter(n: @i32) @Result<@i32, @i32> {
     let first = halve(n.copy());
     match @first {
         Result::Ok(h) => { return halve(h.copy()); }
@@ -43,7 +43,7 @@ proc quarter(n: i32) Result<i32, i32> {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 3, second: 4 };
     let q = Pair { first: true, second: false };
     let total = keep(same(&p) + same(&q));

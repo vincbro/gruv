@@ -1,11 +1,11 @@
 // exit: 9
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 
-proc find(e: @E) i32 {
+proc find(e: @E) @i32 {
     match @e {
         E::A(n) => {
             let mut j = 0;
@@ -19,7 +19,7 @@ proc find(e: @E) i32 {
     return 0;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let e = E::A(5);
     return find(@e);
 }

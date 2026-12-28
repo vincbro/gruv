@@ -1,6 +1,6 @@
 // error: unknown type `Missing`
 enum Shape {
-    Circle(Missing),
+    Circle(@Missing),
 }
 
 proc main() i32 {

@@ -1,5 +1,5 @@
 // error: raw_error_points_at_the_gruv_line.gruv:7:
-raw broken() i32 {
+raw broken() @i32 {
     int fine = 1;
     return fine;
 
@@ -7,6 +7,6 @@ raw broken() i32 {
     this is not C;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return broken();
 }

@@ -1,4 +1,4 @@
-proc double_it(n: i32) i32 {
+proc double_it(n: @i32) @i32 {
     return n + n;
 }
 

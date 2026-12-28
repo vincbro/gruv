@@ -437,7 +437,7 @@ mod tests {
             "never `.`",
             "return n.copy();",
             "x = x + 1;",
-            "no `@`",
+            "`E0417`",
             "ok: no errors in FILE",
             "## Mistakes to expect",
         ] {
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn check_returns_the_codes_as_json() {
-        let source = "proc main() i32 { let a = 1; let b = a; return a.copy(); }";
+        let source = "proc main() @i32 { let a = 1; let b = a; return a.copy(); }";
         let text = check(&args(&json!({"source": source}))).unwrap();
         let report: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(report["ok"], false);
@@ -476,7 +476,7 @@ mod tests {
         assert!(matches!(check(&bad), Err(Error::WrongType("source", _))));
     }
 
-    const TWO: &str = "proc twice(a: i32) i32 {\n    return a * 2;\n}\n\nproc main() { }\n";
+    const TWO: &str = "proc twice(a: @i32) @i32 {\n    return a * 2;\n}\n\nproc main() { }\n";
 
     fn json_call(tool: &str, value: &Value) -> Value {
         serde_json::from_str(&call(tool, &args(value)).unwrap()).unwrap()
@@ -506,7 +506,7 @@ mod tests {
     fn c_of_a_program_with_errors_is_its_diagnostics() {
         let report = json_call(
             "c",
-            &json!({"source": "proc main() { let x: i32 = true; }"}),
+            &json!({"source": "proc main() { let x: @i32 = true; }"}),
         );
         assert_eq!(report["ok"], false);
         assert_eq!(report["errors"][0]["code"], "E0312");
@@ -534,8 +534,7 @@ mod tests {
 
     #[test]
     fn signature_returns_procs_and_structs_as_json() {
-        let source =
-            "struct P { x: @i32 }\n\nproc get(p: &P) i32 { return p.x.copy(); }\nproc main() { }\n";
+        let source = "struct P { x: @i32 }\n\nproc get(p: &P) @i32 { return p.x.copy(); }\nproc main() { }\n";
         let all = json_call("signature", &json!({"source": source}));
         assert_eq!(all["ok"], true);
         assert_eq!(all["procs"].as_array().unwrap().len(), 2);
@@ -593,7 +592,7 @@ mod tests {
         assert_eq!(before["variables"][0]["owner"], "still owned");
     }
 
-    const OWNED: &str = "raw {\n    #include <stdlib.h>\n}\n\nraw alloc(n: usize) @*c::void {\n    return malloc(n);\n}\n\nproc main() {\n    let p = alloc(4);\n    let n = 1;\n    @p.free();\n    let m = 2;\n    let q = alloc(4);\n    @q.leak();\n}\n";
+    const OWNED: &str = "raw {\n    #include <stdlib.h>\n}\n\nraw alloc(n: @usize) @*c::void {\n    return malloc(n);\n}\n\nproc main() {\n    let p = alloc(4);\n    let n = 1;\n    @p.free();\n    let m = 2;\n    let q = alloc(4);\n    @q.leak();\n}\n";
 
     #[test]
     fn inspect_says_what_is_still_due_to_be_freed_moved_or_leaked() {
@@ -619,7 +618,7 @@ mod tests {
         assert_eq!(leaked["variables"][3]["disposal"], "leaked");
     }
 
-    const TRIED: &str = "proc half(n: i32) @Result<i32, i32> {\n    return Result::Ok(n / 2);\n}\n\nproc run() @Result<i32, i32> {\n    let a = half(8)?;\n    let b = half(a.copy())? {\n        out 0;\n    };\n    return Result::Ok(b.copy());\n}\n\nproc main() {\n}\n";
+    const TRIED: &str = "proc half(n: @i32) @Result<@i32, @i32> {\n    return Result::Ok(n / 2);\n}\n\nproc run() @Result<@i32, @i32> {\n    let a = half(8)?;\n    let b = half(a.copy())? {\n        out 0;\n    };\n    return Result::Ok(b.copy());\n}\n\nproc main() {\n}\n";
 
     #[test]
     fn inspect_shows_what_is_declared_by_a_question_mark_and_its_handler() {
@@ -663,7 +662,7 @@ mod tests {
 
     #[test]
     fn inspect_with_errors_gives_diagnostics_and_bad_input_is_refused() {
-        let broken = "proc main() {\n    let x: i32 = true;\n}\n";
+        let broken = "proc main() {\n    let x: @i32 = true;\n}\n";
         let report = json_call("inspect", &json!({"source": broken, "line": 2}));
         assert_eq!(report["ok"], false);
         assert_eq!(report["errors"][0]["code"], "E0312");

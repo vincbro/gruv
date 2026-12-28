@@ -7,6 +7,6 @@ proc reset(p: &mut Point) {
     p = Point { x: 0 };
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }

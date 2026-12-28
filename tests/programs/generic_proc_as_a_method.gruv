@@ -9,11 +9,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc size<T>(p: &Pair<T, T>) i32 {
+proc size<T>(p: &Pair<T, T>) @i32 {
     return 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 1, second: 2 };
     return p.size();
 }

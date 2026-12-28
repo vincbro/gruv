@@ -4,8 +4,8 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
-    let p = Pair<u8, bool> { first: 5, second: true };
+proc main() @i32 {
+    let p = Pair<@u8, @bool> { first: 5, second: true };
     if p.second {
         return 5;
     }

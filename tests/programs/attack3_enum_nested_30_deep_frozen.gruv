@@ -1,64 +1,64 @@
 // exit: 7
 struct S0 { x: @i32, }
-enum E0 { A(S0), B, }
+enum E0 { A(@S0), B, }
 struct S1 { inner: @E0, }
-enum E1 { A(S1), B, }
+enum E1 { A(@S1), B, }
 struct S2 { inner: @E1, }
-enum E2 { A(S2), B, }
+enum E2 { A(@S2), B, }
 struct S3 { inner: @E2, }
-enum E3 { A(S3), B, }
+enum E3 { A(@S3), B, }
 struct S4 { inner: @E3, }
-enum E4 { A(S4), B, }
+enum E4 { A(@S4), B, }
 struct S5 { inner: @E4, }
-enum E5 { A(S5), B, }
+enum E5 { A(@S5), B, }
 struct S6 { inner: @E5, }
-enum E6 { A(S6), B, }
+enum E6 { A(@S6), B, }
 struct S7 { inner: @E6, }
-enum E7 { A(S7), B, }
+enum E7 { A(@S7), B, }
 struct S8 { inner: @E7, }
-enum E8 { A(S8), B, }
+enum E8 { A(@S8), B, }
 struct S9 { inner: @E8, }
-enum E9 { A(S9), B, }
+enum E9 { A(@S9), B, }
 struct S10 { inner: @E9, }
-enum E10 { A(S10), B, }
+enum E10 { A(@S10), B, }
 struct S11 { inner: @E10, }
-enum E11 { A(S11), B, }
+enum E11 { A(@S11), B, }
 struct S12 { inner: @E11, }
-enum E12 { A(S12), B, }
+enum E12 { A(@S12), B, }
 struct S13 { inner: @E12, }
-enum E13 { A(S13), B, }
+enum E13 { A(@S13), B, }
 struct S14 { inner: @E13, }
-enum E14 { A(S14), B, }
+enum E14 { A(@S14), B, }
 struct S15 { inner: @E14, }
-enum E15 { A(S15), B, }
+enum E15 { A(@S15), B, }
 struct S16 { inner: @E15, }
-enum E16 { A(S16), B, }
+enum E16 { A(@S16), B, }
 struct S17 { inner: @E16, }
-enum E17 { A(S17), B, }
+enum E17 { A(@S17), B, }
 struct S18 { inner: @E17, }
-enum E18 { A(S18), B, }
+enum E18 { A(@S18), B, }
 struct S19 { inner: @E18, }
-enum E19 { A(S19), B, }
+enum E19 { A(@S19), B, }
 struct S20 { inner: @E19, }
-enum E20 { A(S20), B, }
+enum E20 { A(@S20), B, }
 struct S21 { inner: @E20, }
-enum E21 { A(S21), B, }
+enum E21 { A(@S21), B, }
 struct S22 { inner: @E21, }
-enum E22 { A(S22), B, }
+enum E22 { A(@S22), B, }
 struct S23 { inner: @E22, }
-enum E23 { A(S23), B, }
+enum E23 { A(@S23), B, }
 struct S24 { inner: @E23, }
-enum E24 { A(S24), B, }
+enum E24 { A(@S24), B, }
 struct S25 { inner: @E24, }
-enum E25 { A(S25), B, }
+enum E25 { A(@S25), B, }
 struct S26 { inner: @E25, }
-enum E26 { A(S26), B, }
+enum E26 { A(@S26), B, }
 struct S27 { inner: @E26, }
-enum E27 { A(S27), B, }
+enum E27 { A(@S27), B, }
 struct S28 { inner: @E27, }
-enum E28 { A(S28), B, }
+enum E28 { A(@S28), B, }
 struct S29 { inner: @E28, }
-enum E29 { A(S29), B, }
+enum E29 { A(@S29), B, }
 S0 has Copy;
 E0 has Copy;
 S1 has Copy;
@@ -120,17 +120,17 @@ E28 has Copy;
 S29 has Copy;
 E29 has Copy;
 
-func read0(e: #E0) i32 {
+func read0(e: #E0) @i32 {
     match e {
         E0::A(s) => { return s.x.copy(); }
         E0::B => { return 0; }
     }
 }
-func deep(e: #E29) i32 {
+func deep(e: #E29) @i32 {
     return 7;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let e = #E29::A(S29 { inner: E28::A(S28 { inner: E27::A(S27 { inner: E26::A(S26 { inner: E25::A(S25 { inner: E24::A(S24 { inner: E23::A(S23 { inner: E22::A(S22 { inner: E21::A(S21 { inner: E20::A(S20 { inner: E19::A(S19 { inner: E18::A(S18 { inner: E17::A(S17 { inner: E16::A(S16 { inner: E15::A(S15 { inner: E14::A(S14 { inner: E13::A(S13 { inner: E12::A(S12 { inner: E11::A(S11 { inner: E10::A(S10 { inner: E9::A(S9 { inner: E8::A(S8 { inner: E7::A(S7 { inner: E6::A(S6 { inner: E5::A(S5 { inner: E4::A(S4 { inner: E3::A(S3 { inner: E2::A(S2 { inner: E1::A(S1 { inner: E0::A(S0 { x: 7 }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) });
     return deep(e);
 }

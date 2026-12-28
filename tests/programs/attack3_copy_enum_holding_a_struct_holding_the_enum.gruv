@@ -1,7 +1,7 @@
 // error: contains itself
 struct S { e: @E, }
 enum E {
-    A(S),
+    A(@S),
     B,
 }
 S has Copy;

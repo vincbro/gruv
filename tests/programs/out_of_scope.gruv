@@ -1,5 +1,5 @@
 // error: unknown variable `x`
-proc main() i32 {
+proc main() @i32 {
     if true {
         let x = 1;
     }

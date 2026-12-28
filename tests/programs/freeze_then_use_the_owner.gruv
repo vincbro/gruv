@@ -3,11 +3,11 @@ struct Config {
     x: @i32,
 }
 
-func get(c: #Config) i32 {
+func get(c: #Config) @i32 {
     return c.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let data = Config { x: 1 };
     let config = #data;
     return data.x + get(config);

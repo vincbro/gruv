@@ -17,6 +17,6 @@ proc through<T>(a: @T) T {
     return keep(@a);
 }
 
-proc main() i32 {
+proc main() @i32 {
     return through(4);
 }

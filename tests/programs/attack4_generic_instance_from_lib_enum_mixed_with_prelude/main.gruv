@@ -1,8 +1,8 @@
 // exit: 8
 import lib;
 
-proc main() i32 {
-    let a: Result<lib::Maybe<i32>, i32> = Result::Ok(lib::Maybe::Just(8));
+proc main() @i32 {
+    let a: @Result<@lib::Maybe<@i32>, @i32> = Result::Ok(lib::Maybe::Just(8));
     match @a {
         Result::Ok(m) => {
             match @m {

@@ -4,10 +4,10 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
-    let a = Maybe<i32>::None;
-    let p = Pair<u8, bool> { first: 5, second: true };
-    let r = Result<i32, bool>::Ok(1);
+proc main() @i32 {
+    let a = Maybe<@i32>::None;
+    let p = Pair<@u8, @bool> { first: 5, second: true };
+    let r = Result<@i32, @bool>::Ok(1);
     if &a is Maybe::None {
         return 6;
     }

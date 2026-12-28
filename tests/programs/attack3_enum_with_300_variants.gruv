@@ -302,7 +302,7 @@ enum Many {
     V299,
 }
 
-func pick(m: &Many) i32 {
+func pick(m: &Many) @i32 {
     match m {
         Many::V0 => { return 0; }
         Many::V1 => { return 1; }
@@ -607,7 +607,7 @@ func pick(m: &Many) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let m = Many::V244;
     return pick(&m);
 }

@@ -1,11 +1,11 @@
 // exit: 3
 E has Copy;
 enum E {
-    A(i32),
+    A(@i32),
     B,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = E::A(3);
     let b = a.copy();
     match @b {

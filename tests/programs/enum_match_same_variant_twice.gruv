@@ -1,11 +1,11 @@
 // error: `Shape::Circle` is matched twice
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Empty;
     match &a {
         Shape::Circle(r) => { }

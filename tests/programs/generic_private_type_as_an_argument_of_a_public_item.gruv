@@ -5,10 +5,10 @@ struct Pair<A, B> {
 }
 
 struct Secret {
-    code: i32,
+    code: @i32,
 }
 
-pub proc show(p: &Pair<Secret, i32>) {
+pub proc show(p: &Pair<@Secret, @i32>) {
 }
 
 proc main() i32 {

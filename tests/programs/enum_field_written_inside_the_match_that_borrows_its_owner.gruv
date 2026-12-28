@@ -4,12 +4,12 @@ struct Holder {
     count: @mut i32,
 }
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let h = mut Holder { shape: Shape::Empty, count: 0 };
     match &h.shape {
         Shape::Circle(r) => { }

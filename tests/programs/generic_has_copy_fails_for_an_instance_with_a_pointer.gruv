@@ -5,7 +5,7 @@ struct Pair<A, B> {
 }
 Pair<A, B> has Copy;
 
-proc keep(p: @Pair<i32, *c::void>) {
+proc keep(p: @Pair<@i32, *c::void>) {
 }
 
 proc main() i32 {

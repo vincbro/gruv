@@ -1,6 +1,6 @@
 // error: a `func` cannot take a `&mut`
 enum Counter {
-    At(i32),
+    At(@i32),
     Done,
 }
 

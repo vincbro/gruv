@@ -2,11 +2,11 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 
@@ -24,7 +24,7 @@ proc main() {
     end();
 }
 
-func if_pick(i: i32) E {
+func if_pick(i: @i32) @E {
     if i == 0 { return E::A(0); }
     if i == 1 { return E::B(2); }
     if i == 2 { return E::A(4); }

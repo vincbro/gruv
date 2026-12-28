@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 
-raw t(n: i32) i32 {
+raw t(n: @i32) @i32 {
     printf("%d", n);
     return n;
 }
@@ -17,7 +17,7 @@ struct Counter {
     value: @mut i32,
 }
 
-proc scale(c: &Counter, a: i32, b: i32) i32 {
+proc scale(c: &Counter, a: @i32, b: @i32) @i32 {
     return c.value * a * b;
 }
 

@@ -4,10 +4,10 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc twin<T>(a: T) Pair<T, T> {
+proc twin<T>(a: T) @Pair<T, T> {
     return Pair { first: a, second: a };
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }

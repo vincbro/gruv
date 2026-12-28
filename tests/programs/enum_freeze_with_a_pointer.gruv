@@ -4,7 +4,7 @@ enum Item {
     Nothing,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = #Item::Nothing;
     return 0;
 }

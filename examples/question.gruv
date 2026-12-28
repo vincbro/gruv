@@ -6,15 +6,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw put(p: &*c::void, at: usize, value: u8) {
+raw put(p: &*c::void, at: @usize, value: @u8) {
     ((uint8_t *)*p)[at] = value;
 }
 
-raw get(p: &*c::void, at: usize) i32 {
+raw get(p: &*c::void, at: @usize) @i32 {
     return ((uint8_t *)*p)[at];
 }
 
@@ -24,7 +24,7 @@ struct Buffer {
 }
 
 // the value of a digit, or the character that is not one
-proc digit(c: i32) @Result<i32, i32> {
+proc digit(c: @i32) @Result<@i32, @i32> {
     if c < 48 || c > 57 {
         return Result::Err(c.copy());
     }
@@ -32,28 +32,28 @@ proc digit(c: i32) @Result<i32, i32> {
 }
 
 // each `?` returns the same `Err` from this proc
-proc two_digits(a: i32, b: i32) @Result<i32, i32> {
+proc two_digits(a: @i32, b: @i32) @Result<@i32, @i32> {
     let tens = digit(a.copy())?;
     let ones = digit(b.copy())?;
     return Result::Ok(tens * 10 + ones);
 }
 
-proc find_port(key: i32) @Maybe<i32> {
+proc find_port(key: @i32) @Maybe<@i32> {
     if key == 1 {
         return Maybe::Some(8080);
     }
-    return Maybe<i32>::None;
+    return Maybe<@i32>::None;
 }
 
 // the handler block gives the value of the `?` when there is no port
-proc port_or_default(key: i32) i32 {
+proc port_or_default(key: @i32) @i32 {
     let port = find_port(key.copy())? {
         out 80;
     };
     return port.copy();
 }
 
-proc make(len: usize) @Result<Buffer, i32> {
+proc make(len: @usize) @Result<@Buffer, @i32> {
     if len == 0 {
         return Result::Err(1);
     }
@@ -62,7 +62,7 @@ proc make(len: usize) @Result<Buffer, i32> {
 }
 
 // `buf` is freed by its `defer` on every way out, including the `?` that returns early
-proc checksum(len: usize, a: i32, b: i32) @Result<i32, i32> {
+proc checksum(len: @usize, a: @i32, b: @i32) @Result<@i32, @i32> {
     let buf = make(len.copy())?;
     defer @buf.free();
     let n = two_digits(a.copy(), b.copy())?;
@@ -72,14 +72,14 @@ proc checksum(len: usize, a: i32, b: i32) @Result<i32, i32> {
 }
 
 // the failure is handled here, and bound to a name that the block owns
-proc checksum_or_minus_one(len: usize, a: i32, b: i32) i32 {
+proc checksum_or_minus_one(len: @usize, a: @i32, b: @i32) @i32 {
     let sum = checksum(len.copy(), a.copy(), b.copy())? (error) {
         out 0 - error;
     };
     return sum.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let ok = two_digits(52, 50);
     match @ok {
         Result::Ok(n) => {

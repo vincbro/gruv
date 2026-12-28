@@ -4,10 +4,10 @@ struct Box<T> {
 }
 
 struct Inner {
-    n: i32,
+    n: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = Box { inner: Inner { n: 1 } };
     let i = @b.inner;
     return 0;

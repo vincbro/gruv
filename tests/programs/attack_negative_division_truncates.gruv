@@ -1,5 +1,5 @@
 // exit: 3
-proc main() i32 {
+proc main() @i32 {
     let a = -7;
     let b = 2;
     let q = a / b;

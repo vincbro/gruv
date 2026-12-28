@@ -711,11 +711,11 @@ mod tests {
         let imported = check_sources(
             Source {
                 name: "main",
-                text: "import shapes;\nproc main() i32 { return shapes.area(); }",
+                text: "import shapes;\nproc main() @i32 { return shapes.area(); }",
             },
             &[Source {
                 name: "shapes",
-                text: "pub proc area() i32 { return 1; }",
+                text: "pub proc area() @i32 { return 1; }",
             }],
         );
         assert_eq!(imported[0].code.as_str(), "E0307");
@@ -730,7 +730,7 @@ mod tests {
             imported[0].message
         );
 
-        let not_imported = check_one("proc main() i32 { return shapes.area(); }");
+        let not_imported = check_one("proc main() @i32 { return shapes.area(); }");
         assert_eq!(not_imported[0].code.as_str(), "E0307");
         assert!(
             not_imported[0].message.contains("import shapes;"),
@@ -738,14 +738,14 @@ mod tests {
             not_imported[0].message
         );
 
-        let field = check_one("proc main() i32 { return shapes.width; }");
+        let field = check_one("proc main() @i32 { return shapes.width; }");
         assert!(
             field[0].message.contains("`shapes::item`"),
             "{}",
             field[0].message
         );
 
-        let plain = check_one("proc main() i32 { return nothing; }");
+        let plain = check_one("proc main() @i32 { return nothing; }");
         assert_eq!(
             plain[0].message, "unknown variable `nothing`",
             "a name that is not before a dot gets no hint"
@@ -756,7 +756,7 @@ mod tests {
     fn two_broken_procs_give_two_errors_with_codes() {
         let diagnostics = check_one(
             "proc first() { let x = nothing; }
-             proc second() { let y: i32 = true; }
+             proc second() { let y: @i32 = true; }
              proc main() { }",
         );
         let codes: Vec<_> = diagnostics
@@ -874,9 +874,9 @@ mod tests {
     }
 
     const TWO_ITEMS: &str = "\
-struct P { x: i32 }
+struct P { x: @i32 }
 
-proc twice(a: i32) i32 {
+proc twice(a: @i32) @i32 {
     return a * 2;
 }
 
@@ -931,11 +931,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc wrap<A, B>(a: @A, b: @B) Pair<A, B> {
+proc wrap<A, B>(a: @A, b: @B) @Pair<A, B> {
     return Pair { first: @a, second: @b };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = wrap(1, true);
     let q = wrap(true, 2);
     return 0;
@@ -1013,7 +1013,7 @@ proc main() i32 {
     fn c_is_only_for_a_program_without_errors() {
         let broken = Source {
             name: "main",
-            text: "proc main() { let x: i32 = true; }",
+            text: "proc main() { let x: @i32 = true; }",
         };
         let errors = c_for(broken, &[], &Selection::Whole).unwrap_err();
         assert_eq!(errors[0].code, Code::Mismatch);
@@ -1035,23 +1035,23 @@ Point has Copy;
 
 struct Counter { n: @mut u32 }
 
-pub proc sum(p: &Point) i32 {
+pub proc sum(p: &Point) @i32 {
     return p.x + p.y;
 }
 
-proc bump(c: &mut Counter, by: u32) {
+proc bump(c: &mut Counter, by: @u32) {
     c.n = c.n + by;
 }
 
-proc finish(c: @Counter) u32 {
+proc finish(c: @Counter) @u32 {
     return c.n.copy();
 }
 
-raw show(n: i32) {
+raw show(n: @i32) {
     printf(\"%d\\n\", n);
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }";
 
@@ -1062,7 +1062,7 @@ proc main() i32 {
         };
         let other = Source {
             name: "util",
-            text: "pub proc sum(a: i32, b: i32) i32 { return a + b; }",
+            text: "pub proc sum(a: @i32, b: @i32) @i32 { return a + b; }",
         };
         signatures(source, &[other], name)
     }
@@ -1137,7 +1137,7 @@ proc main() i32 {
     fn signatures_are_only_for_a_program_without_errors() {
         let broken = Source {
             name: "main",
-            text: "proc main() { let x: i32 = true; }",
+            text: "proc main() { let x: @i32 = true; }",
         };
         let errors = signatures(broken, &[], None).unwrap_err();
         assert_eq!(errors[0].code, Code::Mismatch);
@@ -1152,13 +1152,13 @@ proc main() i32 {
 
     const ENUMS: &str = "\
 pub enum Shape {
-    Circle(i32),
-    Rect(i32, i32),
+    Circle(@i32),
+    Rect(@i32, @i32),
     Empty,
 }
 Shape has Copy;
 
-pub func area(shape: &Shape) i32 {
+pub func area(shape: &Shape) @i32 {
     match shape {
         Shape::Circle(r) => { return r.copy(); }
         Shape::Rect(w, h) => { return w.copy() * h.copy(); }
@@ -1166,7 +1166,7 @@ pub func area(shape: &Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }";
 

@@ -8,7 +8,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc f(x: #Maybe<Pair<i32, Holder>>) {
+proc f(x: #Maybe<@Pair<@i32, @Holder>>) {
     return;
 }
 

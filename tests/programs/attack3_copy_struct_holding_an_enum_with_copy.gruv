@@ -1,13 +1,13 @@
 // exit: 4
 enum E {
-    A(i32),
+    A(@i32),
     B,
 }
 E has Copy;
 struct S { e: @E, }
 S has Copy;
 
-proc main() i32 {
+proc main() @i32 {
     let s = S { e: E::A(4) };
     let c = s.copy();
     match &c.e {

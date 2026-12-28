@@ -6,15 +6,15 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw put(p: &*c::void, at: usize, value: u8) {
+raw put(p: &*c::void, at: @usize, value: @u8) {
     ((uint8_t *)*p)[at] = value;
 }
 
-raw get(p: &*c::void, at: usize) u8 {
+raw get(p: &*c::void, at: @usize) @u8 {
     return ((uint8_t *)*p)[at];
 }
 
@@ -28,22 +28,22 @@ enum Slot {
     Empty,
 }
 
-proc make(len: usize) @Buffer {
+proc make(len: @usize) @Buffer {
     let data = alloc(len.copy());
     return Buffer { data: @data, len: @len };
 }
 
 proc fill(b: &Buffer) {
-    let mut at: usize = 0;
+    let mut at: @usize = 0;
     while at < b.len.copy() {
         put(&b.data, at.copy(), 1);
         at += 1;
     }
 }
 
-proc total(b: &Buffer) u8 {
-    let mut sum: u8 = 0;
-    let mut at: usize = 0;
+proc total(b: &Buffer) @u8 {
+    let mut sum: @u8 = 0;
+    let mut at: @usize = 0;
     while at < b.len.copy() {
         sum += get(&b.data, at.copy());
         at += 1;
@@ -52,7 +52,7 @@ proc total(b: &Buffer) u8 {
 }
 
 // `scratch` is freed on every way out of the proc: the early return and the end.
-proc checked(len: usize, want: u8) bool {
+proc checked(len: @usize, want: @u8) @bool {
     let scratch = make(@len);
     defer @scratch.free();
     fill(&scratch);
@@ -62,7 +62,7 @@ proc checked(len: usize, want: u8) bool {
     return true;
 }
 
-proc slot_total(slot: @Slot) u8 {
+proc slot_total(slot: @Slot) @u8 {
     match @slot {
         Slot::Full(b) => {
             let sum = total(&b);
@@ -75,7 +75,7 @@ proc slot_total(slot: @Slot) u8 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     if !checked(8, 8) {
         return 1;
     }

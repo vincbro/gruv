@@ -1,6 +1,6 @@
 // exit: 3
-proc main() i32 {
-    let mut a: u8 = 10;
+proc main() @i32 {
+    let mut a: @u8 = 10;
     a -= 3;
     a *= 3;
     a /= 2;

@@ -4,7 +4,7 @@ struct Box<T> {
     as: T,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = Maybe::Some(Box { tag: 4, as: 5 });
     match @b {
         Maybe::Some(x) => { return x.tag + x.as; }

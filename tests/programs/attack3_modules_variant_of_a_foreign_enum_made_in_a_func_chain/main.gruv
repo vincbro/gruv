@@ -3,9 +3,9 @@ import low;
 raw {
     #include <stdio.h>
 }
-raw show(n: i32) { printf("%d\n", n); }
+raw show(n: @i32) { printf("%d\n", n); }
 
-func top() low::Cell { return low::mid(); }
+func top() @low::Cell { return low::mid(); }
 
 proc main() {
     let c = top();

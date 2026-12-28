@@ -136,32 +136,32 @@ mod tests {
     const PARSE_ERRORS: [(&str, &str, &str); 6] = [
         (
             "a_while_that_asks_if_it_is_a_variant",
-            "enum E { A(i32), C, }\nproc main() i32 {\n    let a = E::A(1);\n    while &a is E::A(n) {\n        return 1;\n    }\n    return 0;\n}\n",
+            "enum E { A(@i32), C, }\nproc main() @i32 {\n    let a = E::A(1);\n    while &a is E::A(n) {\n        return 1;\n    }\n    return 0;\n}\n",
             "expected `{`, found `is`",
         ),
         (
             "has_copy_on_a_name_of_another_file",
-            "import shapes;\n\nshapes::Shape has Copy;\n\nproc main() i32 { return 0; }\n",
+            "import shapes;\n\nshapes::Shape has Copy;\n\nproc main() @i32 { return 0; }\n",
             "found `shapes`",
         ),
         (
             "two_is_joined_by_and",
-            "enum E { A(i32), C, }\nproc main() i32 {\n    let a = E::A(1);\n    let b = E::A(2);\n    if &a is E::A(n) && &b is E::A(m) { return 1; }\n    return 0;\n}\n",
+            "enum E { A(@i32), C, }\nproc main() @i32 {\n    let a = E::A(1);\n    let b = E::A(2);\n    if &a is E::A(n) && &b is E::A(m) { return 1; }\n    return 0;\n}\n",
             "expected `{`, found `&&`",
         ),
         (
             "is_in_parentheses",
-            "enum E { A(i32), C, }\nproc main() i32 {\n    let a = E::A(1);\n    if (&a is E::A(n)) { return 1; }\n    return 0;\n}\n",
+            "enum E { A(@i32), C, }\nproc main() @i32 {\n    let a = E::A(1);\n    if (&a is E::A(n)) { return 1; }\n    return 0;\n}\n",
             "expected `)`, found `is`",
         ),
         (
             "is_negated",
-            "enum E { A(i32), C, }\nproc main() i32 {\n    let a = E::A(1);\n    if !(&a is E::A(n)) { return 1; }\n    return 0;\n}\n",
+            "enum E { A(@i32), C, }\nproc main() @i32 {\n    let a = E::A(1);\n    if !(&a is E::A(n)) { return 1; }\n    return 0;\n}\n",
             "expected `)`, found `is`",
         ),
         (
             "is_as_a_value",
-            "enum E { A(i32), C, }\nproc main() i32 {\n    let a = E::A(1);\n    let b = &a is E::A(n);\n    return 0;\n}\n",
+            "enum E { A(@i32), C, }\nproc main() @i32 {\n    let a = E::A(1);\n    let b = &a is E::A(n);\n    return 0;\n}\n",
             "expected `;`, found `is`",
         ),
     ];

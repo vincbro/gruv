@@ -4,14 +4,14 @@ enum Opt<T> {
     None,
 }
 
-proc find(wanted: i32) Opt<i32> {
+proc find(wanted: @i32) @Opt<@i32> {
     if wanted == 3 {
         return Opt::Some(30);
     }
     return Opt::None;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = find(3);
     let b = find(4);
     let mut total = 0;

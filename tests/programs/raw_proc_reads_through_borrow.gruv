@@ -4,11 +4,11 @@ struct Point {
     y: @i32,
 }
 
-raw sum(p: &Point) i32 {
+raw sum(p: &Point) @i32 {
     return p->x + p->y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 4, y: 5 };
     return sum(&p);
 }

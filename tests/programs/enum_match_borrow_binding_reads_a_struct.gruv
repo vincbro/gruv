@@ -5,11 +5,11 @@ struct Point {
 }
 
 enum Item {
-    At(Point),
+    At(@Point),
     Nowhere,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let item = Item::At(Point { x: 3, y: 4 });
     match &item {
         Item::At(p) => { return p.x + p.y; }

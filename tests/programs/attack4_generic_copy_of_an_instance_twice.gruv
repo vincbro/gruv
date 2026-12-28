@@ -5,7 +5,7 @@ struct Pair<A, B> {
 }
 Pair<A, B> has Copy;
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 1, second: 2 };
     let q = p.copy();
     let r = p.copy();

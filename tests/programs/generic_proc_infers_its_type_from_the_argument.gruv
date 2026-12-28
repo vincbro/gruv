@@ -9,11 +9,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc some<T>(a: T) Opt<T> {
+proc some<T>(a: T) @Opt<T> {
     return Opt::Some(a);
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = some(4);
     match &x {
         Opt::Some(n) => { return n.copy(); }

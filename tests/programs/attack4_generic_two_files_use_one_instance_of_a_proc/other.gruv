@@ -1,10 +1,10 @@
 import lib;
 
-pub proc three() i32 {
+pub proc three() @i32 {
     return lib::keep(3);
 }
 
-pub proc flag() i32 {
+pub proc flag() @i32 {
     let f = lib::keep(true);
     if f {
         return 1;

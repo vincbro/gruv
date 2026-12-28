@@ -4,7 +4,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc f(p: &Pair<i32, i32>) Maybe<&i32> {
+proc f(p: &Pair<@i32, @i32>) @Maybe<&i32> {
     return Maybe::None;
 }
 

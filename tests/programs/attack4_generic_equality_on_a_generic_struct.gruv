@@ -3,7 +3,7 @@ struct Box<T> {
     inner: T,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Box { inner: 1 };
     let b = Box { inner: 1 };
     if a == b {

@@ -9,13 +9,13 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc nothing<T>() Opt<T> {
+proc nothing<T>() @Opt<T> {
     return Opt::None;
 }
 
-proc main() i32 {
-    let a: Opt<i32> = nothing();
-    let b = nothing<bool>();
+proc main() @i32 {
+    let a: @Opt<@i32> = nothing();
+    let b = nothing<@bool>();
     if &a is Opt::None {
         if &b is Opt::None {
             return 6;

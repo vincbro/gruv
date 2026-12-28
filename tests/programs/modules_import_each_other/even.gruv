@@ -1,5 +1,5 @@
 import odd;
-pub proc is_even(n: u32) bool {
+pub proc is_even(n: @u32) @bool {
     if n == 0 {
         return true;
     }

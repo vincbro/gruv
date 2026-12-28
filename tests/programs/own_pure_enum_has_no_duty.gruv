@@ -2,7 +2,7 @@
 
 enum Color {
     Red,
-    Green(i32),
+    Green(@i32),
 }
 
 proc main() {

@@ -6,7 +6,7 @@ enum Opt<T> {
 
 struct Node<T> {
     value: T,
-    next: Opt<Node<T>>,
+    next: @Opt<@Node<T>>,
 }
 
 proc main() i32 {

@@ -5,7 +5,7 @@ raw {
 }
 raw end() { printf("\n"); }
 
-func top() i32 { return low::mid(); }
+func top() @i32 { return low::mid(); }
 
 proc main() {
     top();

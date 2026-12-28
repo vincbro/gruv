@@ -4,7 +4,7 @@ enum E<Some> {
     None,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let e = E::Some(4);
     match @e {
         E::Some(n) => { return n.copy(); }

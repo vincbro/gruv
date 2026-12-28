@@ -1198,7 +1198,7 @@ mod tests {
 
     #[test]
     fn multiplication_binds_tighter_than_addition() {
-        let module = parse(&tokens("proc f() i32 { return 1 + 2 * 3; }")).unwrap();
+        let module = parse(&tokens("proc f() @i32 { return 1 + 2 * 3; }")).unwrap();
         let StmtKind::Return(Some(value)) = &first_stmt(&module).kind else {
             panic!("a return")
         };
@@ -1292,7 +1292,7 @@ mod tests {
 
     #[test]
     fn an_enum_a_match_and_an_is_are_read() {
-        let source = "enum Shape { Circle(i32), Rect(i32, i32), Empty }
+        let source = "enum Shape { Circle(@i32), Rect(@i32, @i32), Empty }
             proc f(a: &Shape) {
                 if a is Shape::Circle(r) { } else { }
                 match a { Shape::Rect(w, _) => return, shapes::Shape::Empty => { } }

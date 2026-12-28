@@ -1,11 +1,11 @@
 // error: unknown
 enum E {
-    A(i32),
-    B(i32),
+    A(@i32),
+    B(@i32),
     C,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let e = E::A(1);
     match &e {
         E::A(n) => { }

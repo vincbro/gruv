@@ -3,7 +3,7 @@ struct Config {
     x: @i32,
 }
 
-func get(c: &Config) i32 {
+func get(c: &Config) @i32 {
     return c.x.copy();
 }
 

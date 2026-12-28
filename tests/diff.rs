@@ -51,32 +51,32 @@ mod tests {
 
     const OLD: &str = "struct P { x: @i32 }
 
-func add(a: i32, b: i32) i32 {
+func add(a: @i32, b: @i32) @i32 {
     return a + b;
 }
 
 proc poke(p: &P) {
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }
 ";
 
     const NEW: &str = "struct P { x: @mut i32 }
 
-proc add(a: i32, b: i32) i32 {
+proc add(a: @i32, b: @i32) @i32 {
     return a.copy() + b.copy();
 }
 
 proc poke(p: &mut P) {
 }
 
-raw show(n: i32) {
+raw show(n: @i32) {
     printf(\"%d\\n\", n);
 }
 
-proc main() i32 {
+proc main() @i32 {
     return 0;
 }
 ";
@@ -107,7 +107,7 @@ proc main() i32 {
     #include <stdlib.h>
 }
 
-raw alloc(n: usize) @*c::void {
+raw alloc(n: @usize) @*c::void {
     return malloc(n);
 }
 
@@ -173,19 +173,19 @@ proc main() {
     #[test]
     fn a_generic_proc_is_one_item_however_often_it_is_called() {
         let dir = folder("generic");
-        let old = "proc keep<T>(a: @T) T {
+        let old = "proc keep<T>(a: @T) @T {
     return @a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return keep(1);
 }
 ";
-        let new = "proc keep<T>(a: @T) T {
+        let new = "proc keep<T>(a: @T) @T {
     return @a;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = keep(true);
     return keep(1);
 }
@@ -216,7 +216,7 @@ proc main() i32 {
     fn a_program_with_errors_gets_its_errors_and_no_diff() {
         let dir = folder("broken");
         let good = write(&dir, "good.gruv", OLD);
-        let bad = write(&dir, "bad.gruv", "proc main() { let x: i32 = true; }\n");
+        let bad = write(&dir, "bad.gruv", "proc main() { let x: @i32 = true; }\n");
         for (old, new) in [(&good, &bad), (&bad, &good)] {
             let (ok, stdout, stderr) = run(&[old, new]);
             assert!(!ok && stdout.is_empty());
@@ -370,9 +370,9 @@ proc main() i32 {
     fn the_tool_takes_source_with_imports_or_paths() {
         let dir = folder("tool");
         let (old, new) = (write(&dir, "old.gruv", OLD), write(&dir, "new.gruv", NEW));
-        let util_old = "pub func one() i32 { return 1; }";
-        let util_new = "pub proc one() i32 { return 1; }";
-        let main = "import util;\nproc main() i32 { return util::one(); }\n";
+        let util_old = "pub func one() @i32 { return 1; }";
+        let util_new = "pub proc one() @i32 { return 1; }";
+        let main = "import util;\nproc main() @i32 { return util::one(); }\n";
         let answers = session(&[
             call(
                 1,
@@ -388,7 +388,7 @@ proc main() i32 {
             ),
             call(
                 4,
-                &json!({"old": {"source": "proc main() { let x: i32 = true; }"}, "new": {"source": OLD}}),
+                &json!({"old": {"source": "proc main() { let x: @i32 = true; }"}, "new": {"source": OLD}}),
             ),
         ]);
         let first = report(&answers[0]);

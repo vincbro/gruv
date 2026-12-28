@@ -9,15 +9,15 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc some<T>(a: T) Opt<T> {
+proc some<T>(a: T) @Opt<T> {
     return Opt::Some(a);
 }
 
-proc twice<T>(a: T) Opt<Opt<T>> {
+proc twice<T>(a: T) @Opt<@Opt<T>> {
     return Opt::Some(some(a));
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = twice(6);
     match &x {
         Opt::Some(inner) => {

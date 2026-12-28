@@ -781,7 +781,7 @@ mod tests {
         run(old, new).into_iter().map(|(kind, _)| kind).collect()
     }
 
-    const MAIN: &str = "proc main() i32 { return 0; }\n";
+    const MAIN: &str = "proc main() @i32 { return 0; }\n";
 
     fn with(extra: &str) -> String {
         format!("{extra}\n{MAIN}")
@@ -799,12 +799,12 @@ mod tests {
         Case(
             "raw function added",
             "",
-            "raw show(n: i32) { printf(\"%d\", n); }",
+            "raw show(n: @i32) { printf(\"%d\", n); }",
             &[("item_added", "main::show"), ("raw_added", "main::show")],
         ),
         Case(
             "raw function removed",
-            "raw show(n: i32) { printf(\"%d\", n); }",
+            "raw show(n: @i32) { printf(\"%d\", n); }",
             "",
             &[
                 ("item_removed", "main::show"),
@@ -825,32 +825,32 @@ mod tests {
         ),
         Case(
             "a proc became a raw function",
-            "proc f(n: i32) { }",
-            "raw f(n: i32) { }",
+            "proc f(n: @i32) { }",
+            "raw f(n: @i32) { }",
             &[("raw_added", "main::f")],
         ),
         Case(
             "copy added to a proc",
-            "proc f(n: i32) i32 { return @n; }",
-            "proc f(n: i32) i32 { return n.copy(); }",
+            "proc f(n: @i32) @i32 { return @n; }",
+            "proc f(n: @i32) @i32 { return n.copy(); }",
             &[("copy_added", "main::f")],
         ),
         Case(
             "copy removed from a proc",
-            "proc f(n: i32) i32 { return n.copy(); }",
-            "proc f(n: i32) i32 { return @n; }",
+            "proc f(n: @i32) @i32 { return n.copy(); }",
+            "proc f(n: @i32) @i32 { return @n; }",
             &[("copy_removed", "main::f")],
         ),
         Case(
             "copy added inside a match arm",
-            "enum E { A(i32), B }\nproc f(e: &E, n: i32) i32 {\n    match e { E::A(x) => { return @n; }, E::B => { return @n; }, }\n}",
-            "enum E { A(i32), B }\nproc f(e: &E, n: i32) i32 {\n    match e { E::A(x) => { return n.copy(); }, E::B => { return @n; }, }\n}",
+            "enum E { A(@i32), B }\nproc f(e: &E, n: @i32) @i32 {\n    match e { E::A(x) => { return @n; }, E::B => { return @n; }, }\n}",
+            "enum E { A(@i32), B }\nproc f(e: &E, n: @i32) @i32 {\n    match e { E::A(x) => { return n.copy(); }, E::B => { return @n; }, }\n}",
             &[("copy_added", "main::f")],
         ),
         Case(
             "copy added in a variant's data",
-            "enum E { A(i32) }\nproc f(n: i32) E { return E::A(@n); }",
-            "enum E { A(i32) }\nproc f(n: i32) E { return E::A(n.copy()); }",
+            "enum E { A(@i32) }\nproc f(n: @i32) @E { return E::A(@n); }",
+            "enum E { A(@i32) }\nproc f(n: @i32) @E { return E::A(n.copy()); }",
             &[("copy_added", "main::f")],
         ),
         Case(
@@ -867,14 +867,14 @@ mod tests {
         ),
         Case(
             "func became proc",
-            "func f(n: i32) i32 { return n + 1; }",
-            "proc f(n: i32) i32 { return n + 1; }",
+            "func f(n: @i32) @i32 { return n + 1; }",
+            "proc f(n: @i32) @i32 { return n + 1; }",
             &[("func_became_proc", "main::f")],
         ),
         Case(
             "proc became func",
-            "proc f(n: i32) i32 { return n + 1; }",
-            "func f(n: i32) i32 { return n + 1; }",
+            "proc f(n: @i32) @i32 { return n + 1; }",
+            "func f(n: @i32) @i32 { return n + 1; }",
             &[("proc_became_func", "main::f")],
         ),
         Case(
@@ -945,14 +945,14 @@ mod tests {
         ),
         Case(
             "the return type changed",
-            "proc f() i32 { return 1; }",
-            "proc f() i64 { return 1; }",
+            "proc f() @i32 { return 1; }",
+            "proc f() @i64 { return 1; }",
             &[("signature_changed", "main::f")],
         ),
         Case(
             "a parameter was added",
             "proc f() { }",
-            "proc f(n: i32) { }",
+            "proc f(n: @i32) { }",
             &[("signature_changed", "main::f")],
         ),
         Case(
@@ -1043,8 +1043,8 @@ mod tests {
 
     #[test]
     fn changes_say_where_and_what_in_a_stable_order() {
-        let old = "proc a() i32 { return 1; }\nproc b() i32 { return 1; }\nproc main() { }\n";
-        let new = "proc a() i64 { return 1; }\nproc b() i64 { return 1; }\nproc main() { }\n\nproc c() { }\n";
+        let old = "proc a() @i32 { return 1; }\nproc b() @i32 { return 1; }\nproc main() { }\n";
+        let new = "proc a() @i64 { return 1; }\nproc b() @i64 { return 1; }\nproc main() { }\n\nproc c() { }\n";
         let source = |text| Source { name: "main", text };
         let changes = diff((source(old), &[]), (source(new), &[])).unwrap();
         let shown: Vec<_> = changes.iter().map(ToString::to_string).collect();
@@ -1062,8 +1062,8 @@ mod tests {
 
     #[test]
     fn a_count_that_changes_says_the_new_count() {
-        let old = "proc f(a: i32, b: i32) i32 { return a.copy(); }";
-        let new = "proc f(a: i32, b: i32) i32 { return a.copy() + b.copy() + a.copy(); }";
+        let old = "proc f(a: @i32, b: @i32) @i32 { return a.copy(); }";
+        let new = "proc f(a: @i32, b: @i32) @i32 { return a.copy() + b.copy() + a.copy(); }";
         let source = |text| Source { name: "main", text };
         let changes = diff((source(&with(old)), &[]), (source(&with(new)), &[])).unwrap();
         assert_eq!(changes.len(), 1);
@@ -1072,8 +1072,9 @@ mod tests {
 
     #[test]
     fn layout_and_comments_are_no_change() {
-        let old = "proc f(n: i32) i32 {\n    return n + 1;\n}\nraw {\n    #include <stdio.h>\n}\n";
-        let new = "// what f does\nproc f(n: i32) i32 {\n\n  // add one\n  return n + 1;\n}\n\nraw { #include <stdio.h> }\n";
+        let old =
+            "proc f(n: @i32) @i32 {\n    return n + 1;\n}\nraw {\n    #include <stdio.h>\n}\n";
+        let new = "// what f does\nproc f(n: @i32) @i32 {\n\n  // add one\n  return n + 1;\n}\n\nraw { #include <stdio.h> }\n";
         assert_eq!(kinds(&with(old), &with(new)), Vec::<&str>::new());
     }
 
@@ -1088,7 +1089,7 @@ mod tests {
     #[test]
     fn a_program_with_errors_gets_its_diagnostics_and_no_diff() {
         let source = |text| Source { name: "main", text };
-        let broken = "proc main() { let x: i32 = true; }";
+        let broken = "proc main() { let x: @i32 = true; }";
         let errors = diff((source(broken), &[]), (source(MAIN), &[])).unwrap_err();
         assert_eq!(errors[0].code.as_str(), "E0312");
         let errors = diff((source(MAIN), &[]), (source(broken), &[])).unwrap_err();
@@ -1097,11 +1098,11 @@ mod tests {
 
     #[test]
     fn items_of_imported_files_are_matched_by_module_and_name() {
-        let main = "import util;\nproc main() i32 { return util::one(); }\n";
+        let main = "import util;\nproc main() @i32 { return util::one(); }\n";
         let source = |text| Source { name: "main", text };
         let file = |text| Source { name: "util", text };
-        let old = file("pub proc one() i32 { return 1; }");
-        let new = file("pub proc one() i32 { return 1; }\npub raw two() { }");
+        let old = file("pub proc one() @i32 { return 1; }");
+        let new = file("pub proc one() @i32 { return 1; }\npub raw two() { }");
         let changes = diff((source(main), &[old]), (source(main), &[new])).unwrap();
         let found: Vec<_> = changes
             .iter()
@@ -1118,17 +1119,20 @@ mod tests {
 
     #[test]
     fn a_new_item_counts_its_copies_and_freezes_from_nothing() {
-        let found = kinds(&with(""), &with("proc g(n: i32) i32 { return n.copy(); }"));
+        let found = kinds(
+            &with(""),
+            &with("proc g(n: @i32) @i32 { return n.copy(); }"),
+        );
         assert_eq!(found, ["item_added", "copy_added"]);
     }
 
-    const HALF: &str = "proc half(n: i32) @Result<i32, i32> { return Result::Ok(n / 2); }\n";
+    const HALF: &str = "proc half(n: @i32) @Result<@i32, @i32> { return Result::Ok(n / 2); }\n";
 
     #[test]
     fn a_question_mark_in_a_body_is_a_new_way_out() {
-        let plain = format!("{HALF}proc run() @Result<i32, i32> {{ return half(4); }}");
+        let plain = format!("{HALF}proc run() @Result<@i32, @i32> {{ return half(4); }}");
         let tried = format!(
-            "{HALF}proc run() @Result<i32, i32> {{ let n = half(4)?; return Result::Ok(n.copy()); }}"
+            "{HALF}proc run() @Result<@i32, @i32> {{ let n = half(4)?; return Result::Ok(n.copy()); }}"
         );
         let found = kinds(&with(&plain), &with(&tried));
         assert_eq!(found, ["copy_added", "try_added"]);
@@ -1139,10 +1143,10 @@ mod tests {
     #[test]
     fn a_handler_block_counts_the_question_marks_inside_it_too() {
         let source = format!(
-            "{HALF}proc run() i32 {{ let n = half(4)? {{ let m = half(2)? {{ out 1; }}; out m.copy(); }}; return n.copy(); }}"
+            "{HALF}proc run() @i32 {{ let n = half(4)? {{ let m = half(2)? {{ out 1; }}; out m.copy(); }}; return n.copy(); }}"
         );
         let report = run(
-            &with(&format!("{HALF}proc run() i32 {{ return 1; }}")),
+            &with(&format!("{HALF}proc run() @i32 {{ return 1; }}")),
             &with(&source),
         );
         assert_eq!(

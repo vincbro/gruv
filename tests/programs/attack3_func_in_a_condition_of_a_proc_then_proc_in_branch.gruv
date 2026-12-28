@@ -2,10 +2,10 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
-func yes() i32 { return t(1); }
+func yes() @i32 { return t(1); }
 proc go() { t(2); }
 
 proc main() {

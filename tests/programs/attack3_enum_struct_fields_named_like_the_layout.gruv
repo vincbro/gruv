@@ -2,12 +2,12 @@
 raw {
     #include <stdio.h>
 }
-raw t(n: i32) i32 { printf("%d", n); return n; }
+raw t(n: @i32) @i32 { printf("%d", n); return n; }
 raw end() { printf("\n"); }
 
 struct S { tag: @i32, as: @i32, _0: @i32, }
 enum E {
-    A(S),
+    A(@S),
     B,
 }
 

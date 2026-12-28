@@ -1,13 +1,13 @@
 // error: `a` is borrowed by the `match` or `is` it is in
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
 proc touch(s: &mut Shape) { }
 
-proc main() i32 {
+proc main() @i32 {
     let a = mut Shape::Empty;
     match &a {
         Shape::Circle(r) => { }

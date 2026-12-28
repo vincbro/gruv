@@ -1,7 +1,7 @@
 // exit: 4
 struct P { x: @i32, }
 
-proc main() i32 {
+proc main() @i32 {
     let mut f = #P { x: 3 };
     f = #P { x: 4 };
     return f.x.copy();

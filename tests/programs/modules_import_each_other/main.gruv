@@ -1,6 +1,6 @@
 // exit: 1
 import even;
-proc main() i32 {
+proc main() @i32 {
     if even::is_even(10) {
         return 1;
     }

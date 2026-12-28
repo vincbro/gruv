@@ -1,5 +1,5 @@
 // exit: 10
-proc main() i32 {
+proc main() @i32 {
     let a = 5;
     let b = - -a;
     let c = a - -b;

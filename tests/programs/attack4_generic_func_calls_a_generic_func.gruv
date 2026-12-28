@@ -7,7 +7,7 @@ func twice<T>(a: T) T {
     return keep(keep(a));
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = twice(4);
     return x.copy();
 }

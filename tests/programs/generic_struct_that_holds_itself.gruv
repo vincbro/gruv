@@ -1,7 +1,7 @@
 // error: contains itself
 struct Node<T> {
     value: T,
-    next: Node<T>,
+    next: @Node<T>,
 }
 
 proc main() i32 {

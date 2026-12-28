@@ -7,7 +7,7 @@ raw bump(c: &mut Counter) {
     c->value += 3;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let counter = mut Counter { value: 2 };
     bump(&mut counter);
     return counter.value.copy();

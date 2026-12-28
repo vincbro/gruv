@@ -2,11 +2,11 @@
 raw {
     #include <stdio.h>
 }
-raw show(a: i8, b: i16, c: i64, d: u8, e: u32, f: u64, g: usize, h: bool) {
+raw show(a: @i8, b: @i16, c: @i64, d: @u8, e: @u32, f: @u64, g: @usize, h: @bool) {
     printf("%d %d %lld %d %u %llu %zu %d\n", a, b, (long long)c, d, e, (unsigned long long)f, g, h);
 }
 enum E {
-    All(i8, i16, i64, u8, u32, u64, usize, bool),
+    All(@i8, @i16, @i64, @u8, @u32, @u64, @usize, @bool),
     None,
 }
 

@@ -2,9 +2,9 @@
 raw {
     #include <stdio.h>
 }
-raw show(a: f32, b: f64) { printf("%g %g\n", a, b); }
+raw show(a: @f32, b: @f64) { printf("%g %g\n", a, b); }
 enum E {
-    F(f32, f64),
+    F(@f32, @f64),
     None,
 }
 E has Copy;

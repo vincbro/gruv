@@ -4,14 +4,14 @@ enum Light {
     Green,
 }
 
-func code(light: &Light) i32 {
+func code(light: &Light) @i32 {
     match light {
         Light::Red => { return 1; }
         Light::Green => { return 2; }
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let light = Light::Green;
     return code(&light);
 }

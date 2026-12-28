@@ -3,11 +3,11 @@ struct Box<T> {
     inner: T,
 }
 
-proc get<T>(b: &Box<T>) i32 {
+proc get<T>(b: &Box<T>) @i32 {
     return 3;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = Box { inner: true };
     return b.get();
 }

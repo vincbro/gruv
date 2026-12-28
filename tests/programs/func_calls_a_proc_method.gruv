@@ -7,7 +7,7 @@ proc touch(p: &mut Point) {
     p.x += 1;
 }
 
-func look(p: @mut Point) i32 {
+func look(p: @mut Point) @i32 {
     p.touch();
     return p.x.copy();
 }

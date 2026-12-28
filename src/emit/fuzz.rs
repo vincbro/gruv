@@ -89,14 +89,14 @@ proptest! {
     fn generated_c_compiles(value in returned_value()) {
         let main = format!(
             "import other;
-             proc main() i32 {{
+             proc main() @i32 {{
                  let mut a = 5;
                  let p_main = 2;
                  while a < 9 : (a += 1) {{ if a == 7 {{ continue; }} }}
                  return {value};
              }}"
         );
-        let other = "pub proc helper() i32 { return hidden(); } proc hidden() i32 { return 3; }";
+        let other = "pub proc helper() @i32 { return hidden(); } proc hidden() @i32 { return 3; }";
         let (main_ast, other_ast) = (parse(&main), parse(other));
         let declarations = check::declare(&[("main", &main_ast), ("other", &other_ast)]).unwrap();
         let types = declarations.types();

@@ -2,11 +2,11 @@
 import shapes;
 
 enum Holder {
-    Has(shapes::Pt),
+    Has(@shapes::Pt),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let h = Holder::Has(shapes::origin());
     match &h {
         Holder::Has(p) => { return p.x.copy(); }

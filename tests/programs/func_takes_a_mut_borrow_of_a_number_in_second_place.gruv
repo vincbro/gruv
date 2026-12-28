@@ -3,7 +3,7 @@ struct Point {
     x: @mut i32,
 }
 
-func f(a: i32, p: &mut Point) i32 {
+func f(a: @i32, p: &mut Point) i32 {
     return a.copy();
 }
 

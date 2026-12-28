@@ -1,6 +1,6 @@
 // error: `b` holds a `i32`
-proc main() i32 {
-    let m: Maybe<i32> = Maybe::Some(1);
+proc main() @i32 {
+    let m: @Maybe<@i32> = Maybe::Some(1);
     match &m {
         Maybe::Some(b) => {
             let k = Maybe::Some(b);

@@ -1,13 +1,13 @@
 // error: `p` is frozen, pass it by its name
 struct P { x: @i32, }
 enum E {
-    A(P),
+    A(@P),
     B,
 }
 
-proc eat(p: @P) i32 { return p.x.copy(); }
+proc eat(p: @P) @i32 { return p.x.copy(); }
 
-proc main() i32 {
+proc main() @i32 {
     let e = #E::A(P { x: 3 });
     match e {
         E::A(p) => { return eat(@p); }

@@ -5,10 +5,10 @@ enum Opt<T> {
 }
 
 struct Slot<T> {
-    held: Opt<T>,
+    held: @Opt<T>,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let s = Slot { held: Opt::Some(2) };
     match &s.held {
         Opt::Some(n) => { return n.copy(); }

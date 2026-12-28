@@ -177,12 +177,12 @@ mod tests {
     const PARSE_ERRORS: [(&str, &str, &str); 2] = [
         (
             "ternary_is_not_in_the_language",
-            "proc main() i32 {\n    let n = true ? 1 : 2;\n    return 0;\n}\n",
+            "proc main() @i32 {\n    let n = true ? 1 : 2;\n    return 0;\n}\n",
             "expected `;`, found `1`",
         ),
         (
             "is_as_a_statement_with_a_handler_is_not_built",
-            "enum S { A(@i32), B }\nproc main() i32 {\n    let s = S::A(1);\n    &s is S::A(r)? (rest) {\n        return 1;\n    }\n    return 0;\n}\n",
+            "enum S { A(@i32), B }\nproc main() @i32 {\n    let s = S::A(1);\n    &s is S::A(r)? (rest) {\n        return 1;\n    }\n    return 0;\n}\n",
             "expected `;`, found `is`",
         ),
     ];

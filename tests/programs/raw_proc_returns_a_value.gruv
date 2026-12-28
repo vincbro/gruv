@@ -1,8 +1,8 @@
 // exit: 42
-raw twice(n: i32) i32 {
+raw twice(n: @i32) @i32 {
     return n * 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return twice(21);
 }

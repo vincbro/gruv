@@ -3,11 +3,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc peek(p: &Point) i32 {
+proc peek(p: &Point) @i32 {
     return p.x.copy();
 }
 
@@ -23,7 +23,7 @@ proc poke(o: &Outer) {
     o.inner.v = 5;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let o = mut Outer { inner: Inner { v: 1 } };
     poke(&o);
     return o.inner.v.copy();

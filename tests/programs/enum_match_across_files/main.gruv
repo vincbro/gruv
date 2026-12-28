@@ -1,7 +1,7 @@
 // exit: 7
 import shapes;
 
-proc main() i32 {
+proc main() @i32 {
     let a = shapes::make(7);
     match &a {
         shapes::Shape::Square(s) => { return s.copy(); }

@@ -1,5 +1,5 @@
 // exit: 3
-proc pick<T>(a: @T, b: @T, flag: bool) @T {
+proc pick<T>(a: @T, b: @T, flag: @bool) @T {
     if flag {
         @b.leak();
         return @a;
@@ -8,7 +8,7 @@ proc pick<T>(a: @T, b: @T, flag: bool) @T {
     return @b;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let x = pick(3, 4, true);
     return x.copy();
 }

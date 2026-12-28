@@ -8,11 +8,11 @@ raw null_ptr() *c::void {
     return 0;
 }
 
-proc dup<T>(b: &Box<T>) Box<T> {
+proc dup<T>(b: &Box<T>) @Box<T> {
     return b.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let b = Box { inner: null_ptr() };
     let c = dup(&b);
     return 0;

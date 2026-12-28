@@ -4,8 +4,8 @@ enum Opt<T> {
     None,
 }
 
-proc main() i32 {
-    let q: Opt<i32> = Opt::None;
+proc main() @i32 {
+    let q: @Opt<@i32> = Opt::None;
     match &q {
         Opt::Some(v) => { return v.copy(); }
         Opt::None => { return 3; }

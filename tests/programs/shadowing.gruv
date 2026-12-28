@@ -1,5 +1,5 @@
 // exit: 11
-proc main() i32 {
+proc main() @i32 {
     let x = 10;
     if true {
         let x = x + 1;

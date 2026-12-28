@@ -1,11 +1,11 @@
 // error: `&mut` and `@mut` are not supported yet
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = mut Shape::Empty;
     match &mut a {
         Shape::Circle(r) => { }

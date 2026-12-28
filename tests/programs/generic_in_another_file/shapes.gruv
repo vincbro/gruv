@@ -3,6 +3,6 @@ pub open struct Pair<A, B> {
     second: B,
 }
 
-pub proc make(a: i32, b: i32) Pair<i32, i32> {
+pub proc make(a: @i32, b: @i32) @Pair<@i32, @i32> {
     return Pair { first: @a, second: @b };
 }

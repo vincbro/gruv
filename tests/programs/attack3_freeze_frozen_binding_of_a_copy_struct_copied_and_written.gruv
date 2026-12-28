@@ -1,9 +1,9 @@
 // exit: 7
 struct P { x: @mut i32, }
 P has Copy;
-enum E { A(P), B, }
+enum E { A(@P), B, }
 
-proc main() i32 {
+proc main() @i32 {
     let e = #E::A(P { x: 1 });
     match e {
         E::A(p) => {

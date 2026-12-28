@@ -1,6 +1,6 @@
 // error: `n` is not mutable
 enum E {
-    A(i32),
+    A(@i32),
     B,
 }
 

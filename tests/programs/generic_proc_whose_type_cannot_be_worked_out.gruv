@@ -9,11 +9,11 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc nothing<T>() Opt<T> {
+proc nothing<T>() @Opt<T> {
     return Opt::None;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = nothing();
     return 0;
 }

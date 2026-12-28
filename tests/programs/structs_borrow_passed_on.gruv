@@ -4,15 +4,15 @@ struct Point {
     y: @i32,
 }
 
-proc inner(p: &Point) i32 {
+proc inner(p: &Point) @i32 {
     return p.x + p.y;
 }
 
-proc outer(p: &Point) i32 {
+proc outer(p: &Point) @i32 {
     return inner(p);
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 2, y: 4 };
     return outer(&p);
 }

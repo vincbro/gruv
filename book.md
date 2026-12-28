@@ -36,7 +36,7 @@ All the flags are collected in [the last chapter](#flags-the-questions-in-one-pl
 
 ```gruv
 // exit: 3
-proc main() i32 {
+proc main() @i32 {
     return 1 + 2;
 }
 ```
@@ -53,10 +53,10 @@ There are ten integer types (`i8` `i16` `i32` `i64` `isize`, `u8` `u16` `u32` `u
 
 ```gruv
 // exit: 12
-proc main() i32 {
+proc main() @i32 {
     let x = 10;                  // i32, because nothing says otherwise
-    let big: u64 = 5000000000;   // the annotation decides what the literal is
-    let mut count: u8 = 0;
+    let big: @u64 = 5000000000;   // the annotation decides what the literal is
+    let mut count: @u8 = 0;
     count = count + 2;
     if big > 1 {
         return x + 2;
@@ -73,13 +73,13 @@ proc main() i32 {
 ```gruv
 // error: expected `u8`, found `i32`
 proc main() {
-    let a: u8 = 1;
+    let a: @u8 = 1;
     let b = 2;
     let c = a + b;
 }
 ```
 
-Here `b` became an `i32`, and `a + b` mixes types. The compiler does not guess, and the fix is to write `let b: u8 = 2;`.
+Here `b` became an `i32`, and `a + b` mixes types. The compiler does not guess, and the fix is to write `let b: @u8 = 2;`.
 
 > **⚑ Flag 2: what the type of `let n = 0` should be.** The spec lists "the type of a literal" as undecided. The compiler does the Zig-ish thing: a literal takes its type from where it is used, and falls back to `i32` and `f64`. The fallback is the part that bothers me: `let n = 0;` followed by `xs[n]` would want `usize`. Should a literal with no context be an error instead, so every `let` of a number says its type or gets it from the value?
 
@@ -90,7 +90,7 @@ Here `b` became an `i32`, and `a + b` mixes types. The compiler does not guess, 
 ```gruv
 // panic: integer overflow
 proc main() {
-    let x: u8 = 255;
+    let x: @u8 = 255;
     let y = x + 1;
 }
 ```
@@ -99,8 +99,8 @@ proc main() {
 
 ```gruv
 // exit: 0
-proc main() i32 {
-    let x: u8 = 255;
+proc main() @i32 {
+    let x: @u8 = 255;
     let y = x +% 1;     // 256 doesn't fit, so it wraps around to 0
     if y == 0 {
         return 0;
@@ -115,7 +115,7 @@ proc main() i32 {
 
 ```gruv
 // exit: 55
-proc main() i32 {
+proc main() @i32 {
     let mut a = 0;
     let mut b = 1;
     let mut i = 0;
@@ -132,7 +132,7 @@ proc main() i32 {
 
 ```gruv
 // exit: 7
-proc main() i32 {
+proc main() @i32 {
     let mut i = 0;
     let mut sum = 0;
     while true : (i += 1) {
@@ -151,7 +151,7 @@ The condition must be a `bool`. Numbers are not truthy.
 
 ```gruv
 // error: expected `bool`, found `i32`
-proc main() i32 {
+proc main() @i32 {
     let n = 1;
     if n {
         return 1;
@@ -166,14 +166,14 @@ There is no `for` yet. The spec's `for (&xs) |x|` needs collections.
 
 ```gruv
 // exit: 120
-proc factorial(n: u32) u32 {
+proc factorial(n: @u32) @u32 {
     if n < 2 {
         return 1;
     }
     return n * factorial(n - 1);
 }
 
-proc main() i32 {
+proc main() @i32 {
     if factorial(5) == 120 {
         return 120;
     }
@@ -190,11 +190,11 @@ A function is a `func` or a `proc`, and the keyword is always written. **A `func
 
 ```gruv
 // exit: 9
-func square(n: @i32) i32 {
+func square(n: @i32) @i32 {
     return n * n;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return square(3);
 }
 ```
@@ -203,7 +203,7 @@ A `func` that calls a proc is `E0367`, a `func` that takes `&mut` is `E0368`, an
 
 > **⚑ Flag 4 (decided): numbers follow the same rule as everything else.** `.copy()` turns a `@T` or a `&T` into a new `@T` for any `T` that has `Copy`, and numbers have it built in. So `factorial(n)` with a variable is an error, `factorial(@n)` moves `n` and `factorial(n.copy())` keeps it. A `&i32` is read through by operators (`n + 1`) and `n.copy()` reads it out. Operators and conditions read in place and need neither (`n * factorial(n.copy() - 1)`).
 
-> **⚑ Flag 5: `u32` means `@u32`.** The spec writes `@u32` for an owned parameter and field, and the compiler accepts `@u32` too, but the plain `u32` I wrote everywhere above is read as the same thing. The spec doesn't say what a bare type means outside generics. Is the bare form allowed, or should `@` be required everywhere (and then be noise on every number)?
+> **⚑ Flag 5 (decided and built): a type is never written bare.** `@u32` for an owned parameter, field or `let` annotation, `&u32` for a borrow, `#T` for a frozen value, for a number too (`E0417`). The mark is noise on a number, and it is there so nobody has to know a default. A type parameter (`a: T`) is the exception, since the argument it stands for has its own mode, and so is a pointer (`*c::void`) until a second kind of pointer is decided.
 
 > **⚑ Flag 18 (decided and built, apart from what is open): `func` and `proc`.** A `func` is pure: it calls only other funcs and `raw` functions, takes no `&mut`, cannot allocate (a caller passes in an owned value with room, and the func changes it and hands it back), and reads no mutable global. A `proc` can do anything, and a func can be used where a proc is expected, never the reverse. The V0 compiler checks the call rule (`E0367`) and the `&mut` rule (`E0368`); nothing allocates or has global state yet, so the rest has nothing to check. Writing through a `&` borrow was already an error. Open: `&mut` in a func, how a func used in a tag is known to end, which kind a closure or an ability function is, whether a func may take a proc as an argument, and whether a panic is an effect (I assumed not). The V0 compiler has no function values, so "a func where a proc is expected" is only the call rule, and `main` has to be a `proc`.
 
@@ -220,7 +220,7 @@ struct Point {
     y: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3, y: 4 };
     return p.x + p.y;
 }
@@ -239,11 +239,11 @@ struct Point {
     x: @i32,
 }
 
-proc show(p: @Point) i32 {
+proc show(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     return show(p);
 }
@@ -268,7 +268,7 @@ struct Point {
     y: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = mut Point { x: 3, y: 4 };
     p.x = 5;
     p.x += p.y;
@@ -288,7 +288,7 @@ struct Point {
     x: @mut i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let mut p = Point { x: 1 };
     p.x = 2;
     return 0;
@@ -301,7 +301,7 @@ struct Point {
     x: @i32,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let mut p = Point { x: 1 };
     p = Point { x: 5 };          // replacing the whole value is what `let mut` allows
     return p.x.copy();
@@ -320,20 +320,20 @@ struct Counter {
     value: @mut i32,
 }
 
-proc add(c: &mut Counter, amount: i32) {
+proc add(c: &mut Counter, amount: @i32) {
     c.value += amount;
 }
 
-proc add_twice(c: &mut Counter, amount: i32) {
+proc add_twice(c: &mut Counter, amount: @i32) {
     add(c, amount.copy());          // c is already a borrow, so it is passed on as it is
     add(c, amount.copy());
 }
 
-proc read(c: &Counter) i32 {
+proc read(c: &Counter) @i32 {
     return c.value.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let c = mut Counter { value: 0 };
     add(&mut c, 3);
     add_twice(&mut c, 4);
@@ -357,7 +357,7 @@ proc twice(a: &mut Counter, b: &mut Counter) {
     b.value += 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let c = mut Counter { value: 0 };
     twice(&mut c, &mut c);       // the same counter twice, and that is allowed
     return c.value.copy();
@@ -374,7 +374,7 @@ proc poke(p: &mut Point) {
     p.x = 1;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     poke(&mut p);                // p was not made writable
     return 0;
@@ -394,11 +394,11 @@ struct Point {
     y: @i32,
 }
 
-proc sum(p: @Point) i32 {
+proc sum(p: @Point) @i32 {
     return p.x + p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 2, y: 3 };
     return sum(@p);
 }
@@ -410,11 +410,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     let a = eat(@p);
     return a + p.x;              // p is gone
@@ -433,11 +433,11 @@ struct Point {
 }
 Point has Copy;
 
-proc sum(p: @Point) i32 {
+proc sum(p: @Point) @i32 {
     return p.x + p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3, y: 5 };
     let first = sum(p.copy());
     let second = sum(p.copy());
@@ -455,11 +455,11 @@ struct Config {
 }
 Config has Copy;
 
-func total(c: #Config) i32 {
+func total(c: #Config) @i32 {
     return c.x + c.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let data = Config { x: 4, y: 11 };
     let config = #data;            // data is gone
     let mine = mut config.copy();  // a new value, which can be written
@@ -481,12 +481,12 @@ struct Counter {
     value: @mut i32,
 }
 
-proc bumped(c: @mut Counter) i32 {
+proc bumped(c: @mut Counter) @i32 {
     c.value += 10;
     return c.value.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let c = Counter { value: 0 };
     return bumped(@mut c);
 }
@@ -504,11 +504,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let mut p = Point { x: 4 };
     let first = eat(@p);
     p = Point { x: 5 };          // a new value, so p is back
@@ -522,11 +522,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 3 };
     let mut i = 0;
     let mut got = 0;
@@ -546,11 +546,11 @@ struct Point {
     x: @i32,
 }
 
-proc eat(p: @Point) i32 {
+proc eat(p: @Point) @i32 {
     return p.x.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     let mut i = 0;
     while i < 2 : (i += 1) {
@@ -568,11 +568,11 @@ struct Point {
     x: @i32,
 }
 
-proc both(a: &Point, b: @Point) i32 {
+proc both(a: &Point, b: @Point) @i32 {
     return a.x + b.x;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Point { x: 1 };
     return both(&p, @p);
 }
@@ -596,15 +596,15 @@ proc bump(c: &mut Counter) {
     c.value += 1;
 }
 
-proc get(c: &Counter) i32 {
+proc get(c: &Counter) @i32 {
     return c.value.copy();
 }
 
-proc finish(c: @Counter) i32 {
+proc finish(c: @Counter) @i32 {
     return c.value * 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let c = mut Counter { value: 4 };
     c.bump();                    // bump(&mut c)
     c.bump();
@@ -624,11 +624,11 @@ struct Counter {
     value: @i32,
 }
 
-proc finish(c: @Counter) i32 {
+proc finish(c: @Counter) @i32 {
     return c.value.copy();
 }
 
-proc main() i32 {
+proc main() @i32 {
     let c = Counter { value: 1 };
     return c.finish();
 }
@@ -657,11 +657,11 @@ proc level_up(player: &mut Player) {
     player.stats.level += 1;     // stats is mut, level is mut: ok
 }
 
-proc power(player: &Player) i32 {
+proc power(player: &Player) @i32 {
     return player.stats.level * player.stats.strength;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let player = mut Player { id: 1, stats: Stats { level: 1, strength: 3 } };
     level_up(&mut player);
     return power(&player);
@@ -678,7 +678,7 @@ struct Player {
     stats: @mut Stats,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = mut Player { stats: Stats { level: 1 } };
     p.stats.level = 2;
     return 0;
@@ -715,12 +715,12 @@ An enum is a value that is one of several variants, and a variant can hold data.
 ```gruv
 // exit: 12
 enum Shape {
-    Circle(i32),
-    Rect(i32, i32),
+    Circle(@i32),
+    Rect(@i32, @i32),
     Empty,
 }
 
-func area(shape: &Shape) i32 {
+func area(shape: &Shape) @i32 {
     match shape {
         Shape::Circle(radius) => { return 3 * radius.copy() * radius.copy(); }
         Shape::Rect(width, height) => { return width.copy() * height.copy(); }
@@ -728,7 +728,7 @@ func area(shape: &Shape) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Rect(3, 4);
     let b = Shape::Empty;
     return area(&a) + area(&b);
@@ -747,15 +747,15 @@ struct Point {
 }
 
 enum Item {
-    At(Point),
+    At(@Point),
     Nowhere,
 }
 
-proc sum(p: @Point) i32 {
+proc sum(p: @Point) @i32 {
     return p.x + p.y;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let item = Item::At(Point { x: 3, y: 4 });
     match @item {
         Item::At(p) => { return sum(@p); }
@@ -769,12 +769,12 @@ After `match @item`, `item` is moved, and using it is the usual error (`E0344`).
 ```gruv
 // error: this `match` does not cover `Shape::Square`, `Shape::Empty`
 enum Shape {
-    Circle(i32),
-    Square(i32),
+    Circle(@i32),
+    Square(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Empty;
     match &a {
         Shape::Circle(r) => { return r.copy(); }
@@ -788,11 +788,11 @@ proc main() i32 {
 ```gruv
 // exit: 5
 enum Shape {
-    Circle(i32),
+    Circle(@i32),
     Empty,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Circle(5);
     if &a is Shape::Circle(r) {
         return r.copy();
@@ -807,13 +807,13 @@ While the arms of a borrowing `match` (or the block of a borrowing `if ... is`) 
 ```gruv
 // error: `a` is borrowed by the `match` or `is` it is in
 enum Shape {
-    Circle(i32),
+    Circle(@i32),
     Empty,
 }
 
 proc eat(s: @Shape) { }
 
-proc main() i32 {
+proc main() @i32 {
     let a = Shape::Circle(1);
     match &a {
         Shape::Circle(r) => { eat(@a); }
@@ -855,9 +855,9 @@ enum Opt<T> {
     None,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 3, second: true };
-    let q: Opt<i32> = Opt::None;
+    let q: @Opt<@i32> = Opt::None;
     let r = Opt::Some(4);
     if &q is Opt::None {
         match &r {
@@ -879,7 +879,7 @@ proc keep<T>(a: T) T {
     return a;
 }
 
-proc size<T>(p: &Pair<T, T>) i32 {
+proc size<T>(p: &Pair<T, T>) @i32 {
     return 2;
 }
 
@@ -888,7 +888,7 @@ struct Pair<A, B> {
     second: B,
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = Pair { first: 1, second: 2 };
     let x = keep(3);
     return size(&p) + x;
@@ -903,21 +903,21 @@ An instance is pure data when its fields are, so `Pair<i32, i32>` can be frozen 
 
 ```gruv
 // exit: 3
-proc find(key: i32) Maybe<i32> {
+proc find(key: @i32) @Maybe<@i32> {
     if key == 1 {
         return Maybe::Some(3);
     }
     return Maybe::None;
 }
 
-proc halve(n: i32) Result<i32, i32> {
+proc halve(n: @i32) @Result<@i32, @i32> {
     if n % 2 == 0 {
         return Result::Ok(n / 2);
     }
     return Result::Err(n.copy());
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = find(1);
     let b = halve(5);
     match &b {
@@ -960,20 +960,20 @@ A bigger program with a lookup and a chain of two steps is `examples/generics.gr
 
 ```gruv
 // exit: 0
-proc half(n: i32) @Result<i32, i32> {
+proc half(n: @i32) @Result<@i32, @i32> {
     if n % 2 == 1 {
         return Result::Err(n.copy());
     }
     return Result::Ok(n / 2);
 }
 
-proc quarter(n: i32) @Result<i32, i32> {
+proc quarter(n: @i32) @Result<@i32, @i32> {
     let h = half(n.copy())?;
     let q = half(h.copy())?;
     return Result::Ok(q.copy());
 }
 
-proc code(r: @Result<i32, i32>) i32 {
+proc code(r: @Result<@i32, @i32>) @i32 {
     match @r {
         Result::Ok(v) => {
             return v.copy();
@@ -984,7 +984,7 @@ proc code(r: @Result<i32, i32>) i32 {
     }
 }
 
-proc main() i32 {
+proc main() @i32 {
     if code(quarter(12)) != 3 {
         return 1;
     }
@@ -998,18 +998,18 @@ A `?` is a way out of the proc like `return` is, so everything the proc still ow
 
 ```gruv
 // exit: 0
-proc lookup(key: i32) @Maybe<i32> {
+proc lookup(key: @i32) @Maybe<@i32> {
     if key == 1 {
         return Maybe::Some(10);
     }
-    return Maybe<i32>::None;
+    return Maybe<@i32>::None;
 }
 
-proc failing(n: i32) @Result<i32, i32> {
+proc failing(n: @i32) @Result<@i32, @i32> {
     return Result::Err(n.copy());
 }
 
-proc main() i32 {
+proc main() @i32 {
     let a = lookup(1)? {
         out 0;
     };
@@ -1059,7 +1059,7 @@ pub struct Player {
     strength: @i32,
 }
 
-pub proc new(level: i32, strength: i32) @Player {
+pub proc new(level: @i32, strength: @i32) @Player {
     return Player { level: level.copy(), strength: strength.copy() };
 }
 
@@ -1140,11 +1140,11 @@ proc main() {
 
 ```gruv
 // exit: 42
-raw twice(n: i32) i32 {
+raw twice(n: @i32) @i32 {
     return n * 2;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return twice(21);
 }
 ```
@@ -1161,7 +1161,7 @@ raw bump(c: &mut Counter) {
     c->value += 3;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let counter = mut Counter { value: 2 };
     bump(&mut counter);
     return counter.value.copy();
@@ -1203,7 +1203,7 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return malloc(bytes);
 }
 
@@ -1211,15 +1211,15 @@ raw release(p: @*c::void) {
     free(p);
 }
 
-raw store(p: &*c::void, at: usize, value: u8) {
+raw store(p: &*c::void, at: @usize, value: @u8) {
     ((uint8_t *)*p)[at] = value;
 }
 
-raw load(p: &*c::void, at: usize) u8 {
+raw load(p: &*c::void, at: @usize) @u8 {
     return ((uint8_t *)*p)[at];
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = alloc(16);
     store(&p, 3, 77);
     let got = load(&p, 3);
@@ -1239,11 +1239,11 @@ struct Point {
     x: @i32,
 }
 
-raw make(x: i32) @Point {
+raw make(x: @i32) @Point {
     return (Point){ .x = x };
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = make(6);
     return p.x.copy();
 }
@@ -1257,19 +1257,19 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return calloc(bytes, 1);
 }
 
-raw put(p: &*c::void, value: u8) {
+raw put(p: &*c::void, value: @u8) {
     *(uint8_t *)*p = value;
 }
 
-raw get(p: &*c::void) u8 {
+raw get(p: &*c::void) @u8 {
     return *(uint8_t *)*p;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = alloc(4);
     put(&p, 5);
     let got = get(&p);
@@ -1290,11 +1290,11 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return malloc(bytes);
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = alloc(4);
     if true {
         @p.free();
@@ -1313,11 +1313,11 @@ raw {
     #include <stdlib.h>
 }
 
-raw alloc(bytes: usize) @*c::void {
+raw alloc(bytes: @usize) @*c::void {
     return malloc(bytes);
 }
 
-proc pick(early: bool) i32 {
+proc pick(early: @bool) @i32 {
     let scratch = alloc(8);
     defer @scratch.free();
     if early {
@@ -1326,7 +1326,7 @@ proc pick(early: bool) i32 {
     return 4;
 }
 
-proc main() i32 {
+proc main() @i32 {
     return pick(true);
 }
 ```
@@ -1388,6 +1388,7 @@ A short catalogue. Each of these is a test in `tests/programs/`, and the name of
 | A `match` that leaves a variant out, or names one twice | `enum_match_missing_a_variant`, `enum_match_same_variant_twice` | Every variant is named once. |
 | Using a value that `match @value` consumed, or moving one that `match &value` borrows | `enum_value_used_after_match_consumed_it`, `enum_value_moved_inside_the_match_that_borrows_it` | The names in the arms hold its data. |
 | An enum that has `Copy` or is frozen and holds a pointer | `enum_has_copy_with_a_pointer`, `enum_freeze_with_a_pointer` | A pointer is not pure data. |
+| A type written without `@`, `&` or `#`, and a variable annotated `&T` | `types_bare_number_parameter_is_an_error`, `types_bare_let_annotation_is_an_error`, `types_a_let_annotation_is_owned_so_a_borrow_is_an_error` | Every type says how its value is held, and a variable owns its value (`E0417`, `E0365`). |
 | Private field, private construction, private type | `structs_private_field`, `structs_private_construction`, `structs_private_type` | `pub` is how a file chooses what to show. |
 
 Every kind of error has a code, `E0344` for a use after a move, and `gruv explain E0344` says what it means, with a program that gives it and the same program fixed. `gruv check file.gruv` prints every error of a program, one for each proc that has one, with its code and, for a moved value, the place it moved. The message text is what `gruv run` prints.
@@ -1432,7 +1433,7 @@ Things the spec has and the compiler doesn't, roughly in the order I'd do them:
 | 2 | A literal with no context: fall back to `i32`/`f64`, or be an error? | Open. The compiler falls back. |
 | 3 | Wrapping forms of `-` and `*`? A constant zero divisor as a compile error? | Open. Everything but `+%` panics. |
 | 4 | Numbers: pass freely, or `@n` and `n.copy()`? | **Decided and built:** `@n` or `n.copy()`; operators read in place; `&i32` works. |
-| 5 | Is a bare `u32` in a parameter or field allowed? | Open. It means `@u32`. |
+| 5 | Is a bare `u32` in a parameter or field allowed? | **Decided and built:** no, `@u32` (`E0417`). A type parameter and a pointer are the exceptions. |
 | 6 | Uppercase struct names and parenthesized literals in `if`/`while` headers? | **Decided and built.** |
 | 7 | Empty structs? | **Decided** the Rust way, not built. |
 | 8 | `==` on structs? | **Decided** through an ability (`has Eq`), not built. |

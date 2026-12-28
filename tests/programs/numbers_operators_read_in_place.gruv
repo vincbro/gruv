@@ -1,5 +1,5 @@
 // exit: 7
-proc main() i32 {
+proc main() @i32 {
     let a = 3;
     let b = 4;
     let ready = true;

@@ -4,7 +4,7 @@ enum Opt<T> {
     None,
 }
 
-proc main() i32 {
-    let q: Opt<i32> = Opt::Some(true);
+proc main() @i32 {
+    let q: @Opt<@i32> = Opt::Some(true);
     return 0;
 }

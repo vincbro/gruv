@@ -3,7 +3,7 @@ raw {
     #include <stdio.h>
 }
 enum Shape {
-    Circle(i32),
+    Circle(@i32),
     Empty,
 }
 raw make() @Shape {
@@ -13,7 +13,7 @@ raw make() @Shape {
     return s;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let s = make();
     match @s {
         Shape::Circle(n) => { raw_print(n.copy()); }
@@ -21,4 +21,4 @@ proc main() i32 {
     }
     return 0;
 }
-raw raw_print(n: i32) { printf("%d\n", n); }
+raw raw_print(n: @i32) { printf("%d\n", n); }

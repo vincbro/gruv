@@ -7,7 +7,7 @@ proc poke(p: &mut Point) {
     p.x = 1;
 }
 
-proc main() i32 {
+proc main() @i32 {
     let p = mut Point { x: 1 };
     poke(&p);
     return 0;

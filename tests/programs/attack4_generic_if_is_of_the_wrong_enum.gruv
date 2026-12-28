@@ -1,6 +1,6 @@
 // error: Result
-proc main() i32 {
-    let t: Maybe<i32> = Maybe::None;
+proc main() @i32 {
+    let t: @Maybe<@i32> = Maybe::None;
     if &t is Result::Ok(n) {
         return 1;
     }

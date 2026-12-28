@@ -5,7 +5,7 @@ struct Box<T> {
 
 enum Tree<T> {
     Leaf(T),
-    Node(Box<Tree<T>>),
+    Node(@Box<@Tree<T>>),
 }
 
 proc main() i32 {
