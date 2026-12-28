@@ -123,7 +123,7 @@ codes! {
     StringNeedsBorrow = "E0362", "A string literal is used where it cannot be a `&c::char`.";
     StringType = "E0363", "A string literal is given a type other than `&c::char`.";
     CKeywordParam = "E0364", "A parameter of a raw function has the name of a C keyword.";
-    LocalModifier = "E0365", "The type of a variable is written with `@` or `&`.";
+    LocalBorrowType = "E0365", "The type of a variable is written with `&` or `@mut`, which a variable cannot hold.";
     CopyArguments = "E0366", "`.copy()` is called with arguments.";
     FuncCallsProc = "E0367", "A `func` calls a `proc`, which may have effects.";
     FuncMutBorrow = "E0368", "A `func` takes a `&mut` parameter.";
@@ -170,6 +170,7 @@ codes! {
     OutOutside = "E0414", "`out` is written outside the handler block of a `?`.";
     HandlerInHeader = "E0415", "The handler block of a `?` is written in the header of a `while`, which is not built.";
     NoRest = "E0416", "`? (name)` binds the failure of a `Maybe`, which holds no data.";
+    BareType = "E0417", "A type is written without `@`, `&` or `#`, so it does not say how the value is held.";
 }
 
 #[cfg(test)]

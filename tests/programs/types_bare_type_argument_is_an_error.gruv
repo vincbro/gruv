@@ -1,0 +1,5 @@
+// error: E0417
+proc main() @i32 {
+    let a: @Maybe<i32> = Maybe::None;
+    return 0;
+}

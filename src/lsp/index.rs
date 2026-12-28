@@ -383,7 +383,9 @@ fn generics_text(generics: &[TypeParam]) -> String {
 /// How something of this type is held, in words.
 fn held(modifier: Modifier) -> &'static str {
     match modifier {
-        Modifier::Bare => "owned (a bare type reads as `@`)",
+        Modifier::Bare => {
+            "owned, as its type parameter or pointer is (only these are written bare)"
+        }
         Modifier::Own { mutable: false } => "owned, moved in (`@`)",
         Modifier::Own { mutable: true } => "owned and changeable, moved in (`@mut`)",
         Modifier::Borrow { mutable: false } => "borrowed, read only (`&`)",
@@ -538,7 +540,7 @@ fn describe_local(file: &File, stmt: &Stmt, scope: &[Binding<'_>], index: &Index
     let ty = annotation
         .as_ref()
         .map(type_text)
-        .or_else(|| infer(&value.kind, file, scope, index, INFERENCE_DEPTH));
+        .or_else(|| infer(&value.kind, file, scope, index, INFERENCE_DEPTH).map(owned));
     let shown = ty.as_deref().unwrap_or("_");
     let marks = if *mutable { "mut " } else { "" };
     let mut out = code_block(&format!("let {marks}{name}: {shown}"));
@@ -553,6 +555,15 @@ fn describe_local(file: &File, stmt: &Stmt, scope: &[Binding<'_>], index: &Index
         out.push_str(", can be written to");
     }
     out
+}
+
+/// A type as a variable holds it: owned, so written with `@`, unless it says otherwise.
+fn owned(ty: String) -> String {
+    if ty.starts_with(['@', '&', '#']) {
+        ty
+    } else {
+        format!("@{ty}")
+    }
 }
 
 /// The type of a value, where the parse tree and the names it can see say.
@@ -684,9 +695,9 @@ mod tests {
     use crate::driver;
 
     const MAIN: &str = "import player;\n\
-        struct Point { x: i32, y: @mut i32, }\n\
+        struct Point { x: @i32, y: @mut i32, }\n\
         Point has Copy;\n\
-        pub proc shift(p: &mut Point, by: i32) i32 {\n\
+        pub proc shift(p: &mut Point, by: @i32) @i32 {\n\
         \x20   let n = by;\n\
         \x20   return n;\n\
         }\n\
@@ -701,7 +712,7 @@ mod tests {
         \x20   let after = origin;\n\
         }\n";
     const PLAYER: &str = "pub struct Player { hp: @mut i32, }\n\
-        pub proc spawn(hp: i32) Player { return Player { hp: hp }; }\n";
+        pub proc spawn(hp: @i32) @Player { return Player { hp: hp }; }\n";
 
     fn index() -> Index {
         let parse = |name: &str, text: &str| {
@@ -746,14 +757,14 @@ mod tests {
     fn a_proc_says_how_it_takes_each_value() {
         let shown = hover("shift(&mut", 0).unwrap();
         assert!(
-            shown.contains("pub proc shift(p: &mut Point, by: i32) i32"),
+            shown.contains("pub proc shift(p: &mut Point, by: @i32) @i32"),
             "{shown}"
         );
         assert!(
             shown.contains("`p`: borrowed, can be written to (`&mut`)"),
             "{shown}"
         );
-        assert!(shown.contains("returns `i32`"), "{shown}");
+        assert!(shown.contains("returns `@i32`"), "{shown}");
     }
 
     #[test]
@@ -761,9 +772,9 @@ mod tests {
         let source = "\
 struct Pair<A, B> { first: A, second: B, }
 enum Opt<T> { Some(T), None, }
-proc first<T>(p: &Pair<T, T>) Opt<T> { return Opt::None; }
+proc first<T>(p: &Pair<T, T>) @Opt<T> { return Opt::None; }
 proc main() {
-    let p = Pair<i32, i32> { first: 1, second: 2 };
+    let p = Pair<@i32, @i32> { first: 1, second: 2 };
     let q = first(&p);
 }
 ";
@@ -784,13 +795,13 @@ proc main() {
         };
         let shown = hover("first(&p)").unwrap();
         assert!(
-            shown.contains("proc first<T>(p: &Pair<T, T>) Opt<T>"),
+            shown.contains("proc first<T>(p: &Pair<T, T>) @Opt<T>"),
             "{shown}"
         );
-        let shown = hover("Pair<i32").unwrap();
+        let shown = hover("Pair<@i32").unwrap();
         assert!(shown.contains("struct Pair<A, B> {"), "{shown}");
         let shown = hover("p = Pair").unwrap();
-        assert!(shown.contains("let p: Pair<i32, i32>"), "{shown}");
+        assert!(shown.contains("let p: @Pair<@i32, @i32>"), "{shown}");
         let shown = hover("q = first").unwrap();
         assert!(shown.contains("inferred, and not shown"), "{shown}");
     }
@@ -798,8 +809,8 @@ proc main() {
     #[test]
     fn a_question_mark_shows_the_type_of_what_it_gives() {
         let source = "\
-proc half(n: i32) @Result<i32, bool> { return Result::Ok(n / 2); }
-proc run() @Result<i32, bool> {
+proc half(n: @i32) @Result<@i32, @bool> { return Result::Ok(n / 2); }
+proc run() @Result<@i32, @bool> {
     let n = half(4)?;
     let m = half(n.copy())? {
         out 0;
@@ -824,9 +835,9 @@ proc main() {}
             index.hover("main", position, text).map(|found| found.0)
         };
         let shown = hover("n = half").unwrap();
-        assert!(shown.contains("let n: i32"), "{shown}");
+        assert!(shown.contains("let n: @i32"), "{shown}");
         let shown = hover("m = half").unwrap();
-        assert!(shown.contains("let m: i32"), "{shown}");
+        assert!(shown.contains("let m: @i32"), "{shown}");
     }
 
     #[test]
@@ -853,7 +864,10 @@ proc main() {}
     #[test]
     fn a_name_in_another_file_is_found_through_its_module() {
         let shown = hover("spawn", 0).unwrap();
-        assert!(shown.contains("pub proc spawn(hp: i32) Player"), "{shown}");
+        assert!(
+            shown.contains("pub proc spawn(hp: @i32) @Player"),
+            "{shown}"
+        );
         assert!(shown.contains("in `player.gruv`"), "{shown}");
         let target = definition("spawn", 0).unwrap();
         assert_eq!(&*target.file, "player");
@@ -866,7 +880,7 @@ proc main() {}
     #[test]
     fn a_variable_shows_its_type_and_how_it_is_held_and_leads_to_its_let() {
         let shown = hover("origin, 3", 0).unwrap();
-        assert!(shown.contains("let origin: Point"), "{shown}");
+        assert!(shown.contains("let origin: @Point"), "{shown}");
         assert!(shown.contains("local variable, owned"), "{shown}");
         let target = definition("origin, 3", 0).unwrap();
         assert_eq!(
@@ -874,16 +888,16 @@ proc main() {}
             (Position { line: 9, col: 9 }, 15)
         );
         let total = hover("total = inner", 0).unwrap();
-        assert!(total.contains("let mut total: i32"), "{total}");
+        assert!(total.contains("let mut total: @i32"), "{total}");
         assert!(total.contains("can be assigned again"), "{total}");
         let made = hover("q = player", 0).unwrap();
-        assert!(made.contains("let q: Player"), "{made}");
+        assert!(made.contains("let q: @Player"), "{made}");
     }
 
     #[test]
     fn a_parameter_shows_how_it_is_taken_and_leads_to_the_proc_header() {
         let shown = hover("by;", 0).unwrap();
-        assert!(shown.contains("by: i32"), "{shown}");
+        assert!(shown.contains("by: @i32"), "{shown}");
         let target = definition("by;", 0).unwrap();
         assert_eq!(
             (target.start, target.end_col),
@@ -931,7 +945,7 @@ proc main() {}
 
     #[test]
     fn an_enum_shows_its_variants_and_leads_to_its_declaration() {
-        let text = "pub enum Shape {\n    Circle(i32),\n    Rect(i32, i32),\n    Empty,\n}\n\
+        let text = "pub enum Shape {\n    Circle(@i32),\n    Rect(@i32, @i32),\n    Empty,\n}\n\
             proc main() {\n    let a = Shape::Empty;\n    match &a {\n        \
             Shape::Circle(r) => { }\n        Shape::Rect(_, _) => { }\n        \
             Shape::Empty => { }\n    }\n}\n";
@@ -944,14 +958,14 @@ proc main() {}
         let position = Position { line: 7, col: 14 };
         let (shown, _) = index.hover("main", position, line).unwrap();
         assert!(shown.contains("pub enum Shape {"), "{shown}");
-        assert!(shown.contains("    Rect(i32, i32),"), "{shown}");
+        assert!(shown.contains("    Rect(@i32, @i32),"), "{shown}");
         assert!(shown.contains("    Empty,"), "{shown}");
         let target = index.definition("main", position, line).unwrap();
         assert_eq!(target.start, Position { line: 1, col: 10 });
         let local = index
             .hover("main", Position { line: 7, col: 9 }, line)
             .unwrap();
-        assert!(local.0.contains("let a: Shape"), "{}", local.0);
+        assert!(local.0.contains("let a: @Shape"), "{}", local.0);
         let arm = "        Shape::Circle(r) => { }";
         let on_binding = Position { line: 10, col: 24 };
         assert!(

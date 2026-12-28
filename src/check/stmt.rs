@@ -104,11 +104,14 @@ impl Checker<'_> {
         }
         let annotated = annotation
             .map(|annotation| {
+                // a bare type passes here so that `resolve_written` says `E0417` for it
                 if !matches!(
                     annotation.modifier,
-                    ast::Modifier::Bare | ast::Modifier::Frozen
+                    ast::Modifier::Own { mutable: false }
+                        | ast::Modifier::Frozen
+                        | ast::Modifier::Bare
                 ) {
-                    return Err(Error::LocalModifier(annotation.position));
+                    return Err(Error::LocalBorrowType(annotation.position));
                 }
                 let declarations = self.module.declarations;
                 declarations.resolve_written(self.scope(), annotation)

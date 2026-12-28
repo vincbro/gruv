@@ -598,6 +598,7 @@ impl Declarations {
 
     /// The type a written type name stands for, as seen from `scope`.
     pub(super) fn resolve_type(&self, scope: Scope<'_>, name: &ast::TypeName) -> Result<Type> {
+        Self::require_modifier(scope, name)?;
         if name.module.as_deref() == Some("c") {
             return Self::resolve_c_type(name);
         }
@@ -635,6 +636,28 @@ impl Declarations {
                     .map(Type::Enum)
             }
         }
+    }
+
+    /// Fails if a type is written bare. Every type says how its value is held, `@`, `&` or `#`.
+    /// A type parameter is the exception, since the argument it stands for carries its own mode,
+    /// and so is a pointer, which has no non-owning form to tell it from yet.
+    fn require_modifier(scope: Scope<'_>, name: &ast::TypeName) -> Result<()> {
+        if name.modifier != Modifier::Bare || name.pointer {
+            return Ok(());
+        }
+        let is_parameter = name.module.is_none()
+            && scope
+                .generics
+                .iter()
+                .any(|(written, _)| **written == *name.name);
+        if is_parameter {
+            return Ok(());
+        }
+        let written = match &name.module {
+            Some(module) => format!("{module}::{}", name.name),
+            None => name.name.to_string(),
+        };
+        Err(Error::BareType(name.position, written.into()))
     }
 
     /// Fails if a type that is not generic is written with type arguments.
